@@ -1,9 +1,10 @@
 // App UI round 2 (owner phone findings, 28 Nov): a long plant name adapts inside the plant list card, so the name and the status chips never overflow the card (FR-A06).
 // Mocked backend only: fake plants, no network, no device. Layout is checked through the props and styles of the rendered elements, not on a phone.
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, fireEvent } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PlantsProvider } from '../plants/PlantsContext';
+import { PlantDetailScreen } from '../screens/PlantDetailScreen';
 import { createFakePlants, sampleFixture } from '../plants/fakePlants';
 import { PlantsScreen } from '../screens/PlantsScreen';
 import { t } from '../i18n';
@@ -38,5 +39,64 @@ describe('plant list: long names adapt (FR-A06)', () => {
     await render(<SafeAreaProvider initialMetrics={frame}><PlantsProvider service={createFakePlants({ plants: [short] })}><PlantsScreen onOpen={() => undefined} /></PlantsProvider></SafeAreaProvider>);
     const name = await screen.findByText('Basil');
     expect(name.props.numberOfLines).toBe(2);   // the limit is the same for every name; a short name fits on one line
+  });
+});
+
+// Plant page: name, location, room or area, and soil type are editable with Save and Cancel (FR-A04, NFR-06). The write uses the user's session (RLS).
+describe('plant page edit (FR-A04)', () => {
+  const openBasil = async (opts: Parameters<typeof createFakePlants>[0] = {}) => {
+    const svc = createFakePlants({ now: () => now, ...opts });
+    await render(<SafeAreaProvider initialMetrics={frame}><PlantsProvider service={svc}><PlantDetailScreen plantId="p-basil" onBack={() => undefined} onRemove={() => undefined} onGallery={() => undefined} now={() => now} /></PlantsProvider></SafeAreaProvider>);
+    await screen.findByRole('header', { name: 'Basil' });
+    return svc;
+  };
+
+  test('Edit shows the four fields; an empty name or room blocks Save with the create-form messages', async () => {
+    await openBasil();
+    await fireEvent.press(screen.getByRole('button', { name: t('plant.edit.button') }));
+    await fireEvent.changeText(screen.getByLabelText(t('setup.details.name')), '');
+    expect(screen.getByText(t('validation.plantName.required'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('plant.edit.save') }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    await fireEvent.changeText(screen.getByLabelText(t('setup.details.name')), 'Basil');
+    await fireEvent.changeText(screen.getByLabelText(t('setup.details.area')), '');
+    expect(screen.getByText(t('validation.area.required'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('plant.edit.save') }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+  });
+
+  test('Save writes the four fields through updatePlant and returns to the read view with the new values', async () => {
+    const svc = await openBasil();
+    const update = jest.spyOn(svc, 'updatePlant');
+    await fireEvent.press(screen.getByRole('button', { name: t('plant.edit.button') }));
+    await fireEvent.changeText(screen.getByLabelText(t('setup.details.name')), 'Basil 2');
+    await fireEvent.changeText(screen.getByLabelText(t('setup.details.area')), 'Kitchen table');
+    await fireEvent.press(screen.getByRole('radio', { name: t('setup.location.balcony') }));
+    await fireEvent.press(screen.getByRole('radio', { name: t('setup.soil.sand') }));
+    await fireEvent.press(screen.getByRole('button', { name: t('plant.edit.save') }));
+    expect(update).toHaveBeenCalledWith('p-basil', { name: 'Basil 2', locationType: 'balcony', area: 'Kitchen table', soilType: 'sand' });
+    expect(await screen.findByRole('header', { name: 'Basil 2' })).toBeTruthy();
+    expect(screen.queryByLabelText(t('setup.details.name'))).toBeNull();
+    expect(svc.plants[0]).toEqual(expect.objectContaining({ name: 'Basil 2', locationType: 'balcony', area: 'Kitchen table', soilType: 'sand' }));
+  });
+
+  test('Cancel leaves the plant unchanged and sends nothing', async () => {
+    const svc = await openBasil();
+    const update = jest.spyOn(svc, 'updatePlant');
+    await fireEvent.press(screen.getByRole('button', { name: t('plant.edit.button') }));
+    await fireEvent.changeText(screen.getByLabelText(t('setup.details.name')), 'Changed');
+    await fireEvent.press(screen.getByRole('button', { name: t('common.cancel') }));
+    expect(screen.queryByLabelText(t('setup.details.name'))).toBeNull();
+    expect(screen.getByRole('header', { name: 'Basil' })).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+    expect(svc.plants[0].name).toBe('Basil');
+  });
+
+  test('a failed save changes nothing, says so, and keeps the form open with the typed values', async () => {
+    const svc = await openBasil({ failUpdate: true });
+    await fireEvent.press(screen.getByRole('button', { name: t('plant.edit.button') }));
+    await fireEvent.changeText(screen.getByLabelText(t('setup.details.name')), 'Basil 2');
+    await fireEvent.press(screen.getByRole('button', { name: t('plant.edit.save') }));
+    expect(await screen.findByText(t('plant.edit.error'))).toBeTruthy();
+    expect(screen.getByLabelText(t('setup.details.name')).props.value).toBe('Basil 2');
+    expect(svc.plants[0].name).toBe('Basil');
   });
 });
