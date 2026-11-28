@@ -175,34 +175,27 @@ describe('export before delete (A-022, NFR-07) and photo objects in storage', ()
   const typeName = (name: string) => fireEvent.changeText(screen.getByLabelText('Type the plant name to confirm'), name);
   const deleteBtn = () => screen.getByRole('button', { name: 'Delete plant and all its data' });
 
-  test('a failed export keeps the delete blocked and says so; a retry unlocks it', async () => {
+  test('a failed export does not block the delete (the export is optional, owner decision 28 Nov); the error still shows', async () => {
     const svc = createFakePlants({ now: () => NOW, failExport: true });
     await open(svc);
     await press('Export JSON');
     expect(await screen.findByText('The export failed. Nothing was removed. Try again.')).toBeTruthy();
     await typeName('Basil');
-    expect(deleteBtn().props.accessibilityState.disabled).toBe(true);
-    await fireEvent.press(deleteBtn());
-    expect(svc.deleted).toEqual([]);
-    expect(screen.getByRole('header', { name: 'Remove Basil?' })).toBeTruthy();
-    svc.options.failExport = false;
-    await press('Export JSON');
-    await screen.findByText(/^Export ready: plant-monitor-export-\S+\.zip \(your data and 15 photos\)\. You can delete now\.$/); // account-wide: Basil 12 + Fern 3
     expect(deleteBtn().props.accessibilityState.disabled).toBe(false);
-    expect(svc.exports).toEqual([expect.objectContaining({ format: 'json', photoCount: 15 })]);
+    await fireEvent.press(deleteBtn());
+    expect(await screen.findByRole('header', { name: 'Basil was removed' })).toBeTruthy();
+    expect(svc.deleted).toEqual(['p-basil']);
   });
 
-  test('CSV export does NOT unlock the delete (no photos inside, A-107); delete after the JSON export removes every returned photo path from storage (NFR-07)', async () => {
+  test('a CSV export is optional and says the photos are not inside; delete after it removes every returned photo path from storage (NFR-07)', async () => {
     const svc = createFakePlants({ now: () => NOW });
     await open(svc);
     await press('Export CSV');
-    await screen.findByText(/CSV lists your photos but does not contain them, so delete stays locked/);
+    await screen.findByText(/The CSV lists your photos but does not contain them/);
     await typeName('Basil');
-    expect(deleteBtn().props.accessibilityState.disabled).toBe(true);
-    await fireEvent.press(deleteBtn());
-    expect(svc.deleted).toEqual([]);
+    expect(deleteBtn().props.accessibilityState.disabled).toBe(false);
     await press('Export JSON');
-    await screen.findByText(/You can delete now/);
+    await screen.findByText(/^Export ready: plant-monitor-export-\S+\.zip/);
     await press('Delete plant and all its data');
     expect(await screen.findByRole('header', { name: 'Basil was removed' })).toBeTruthy();
     expect(svc.deleted).toEqual(['p-basil']);
@@ -215,7 +208,7 @@ describe('export before delete (A-022, NFR-07) and photo objects in storage', ()
     const svc = createFakePlants({ now: () => NOW, failPhotoRemoval: true });
     await open(svc);
     await press('Export JSON');
-    await screen.findByText(/You can delete now/);
+    await screen.findByText(/^Export ready/);
     await typeName('Basil');
     await press('Delete plant and all its data');
     expect(await screen.findByText('12 photo(s) could not be deleted from storage yet.')).toBeTruthy();

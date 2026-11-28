@@ -2,7 +2,7 @@
 // "+ Add" / "Add your first sensor" (S10, FR-A03) is 4.A3 and not wired here.
 // Alerts are reached from the footer tab (4.A5, FR-A07). Pull down at the top of the list to refresh (owner feedback 28 Nov).
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Body, Button, Notice, Screen } from '../ui/primitives';
 import { StatusChip } from '../ui/StatusChip';
 import { Card, Caption, EmptyState } from '../ui/kit';
@@ -53,10 +53,13 @@ function PlantRow({ plant, onOpen }: { plant: PlantSummary; onOpen: () => void }
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onOpen}>
       <Card>
         <Row between align="flex-start" gap="md">
-          <Column gap="xs">
-            <Type variant="h3" flex>{plant.name}</Type>
-            <Caption>{plant.area ?? t('plants.noArea')}</Caption>
-          </Column>
+          {/* the name wraps to two lines and then ends with an ellipsis, so a long name never pushes the chips out of the card */}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Column gap="xs">
+              <Type variant="h3" lines={2}>{plant.name}</Type>
+              <Caption>{plant.area ?? t('plants.noArea')}</Caption>
+            </Column>
+          </View>
           <Row gap="sm" wrap>
             <Type variant="bodyStrong">{value}</Type>
             {chips.map((c) => <StatusChip key={c} kind={c} />)}

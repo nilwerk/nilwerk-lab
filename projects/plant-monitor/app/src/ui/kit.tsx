@@ -148,15 +148,17 @@ export function Row({ gap = 'sm', wrap, align = 'center', between, children, tes
 }
 
 /** Text with a type token and a colour token. `header` marks a heading; `mono` switches to the mono face (keys, codes). */
-export function Type({ variant = 'body', tone = 'ink', mono, header, center, right, children, testID, accessibilityLabel, selectable, flex, width }: {
+/** lines: at most this many lines, then an ellipsis (long names inside a card). */
+export function Type({ variant = 'body', tone = 'ink', mono, header, center, right, children, testID, accessibilityLabel, selectable, flex, width, lines }: {
   variant?: TypeVariant; tone?: Tone; mono?: boolean; header?: boolean; center?: boolean; right?: boolean; children: React.ReactNode;
-  testID?: string; accessibilityLabel?: string; selectable?: boolean; flex?: boolean; width?: number;
+  testID?: string; accessibilityLabel?: string; selectable?: boolean; flex?: boolean; width?: number; lines?: number;
 }) {
   const th = useTheme();
   const font = mono ? { fontFamily: th.fontFamily.mono } : {};
   return (
     <Text testID={testID} accessibilityLabel={accessibilityLabel} accessibilityRole={header ? 'header' : undefined} selectable={selectable}
-      style={{ color: th.color[tone], ...th.type[variant], ...font, textAlign: center ? 'center' : right ? 'right' : undefined, flexGrow: flex ? 1 : undefined, width }}>
+      numberOfLines={lines} ellipsizeMode={lines ? 'tail' : undefined}
+      style={{ color: th.color[tone], ...th.type[variant], ...font, textAlign: center ? 'center' : right ? 'right' : undefined, flexGrow: flex ? 1 : undefined, flexShrink: lines ? 1 : undefined, width }}>
       {children}
     </Text>
   );

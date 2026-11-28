@@ -1,5 +1,17 @@
 // Export-before-delete gate (NFR-07; plant removal A-022 + openapi /plants/{id}; account delete openapi /account "Export before deleting is the app's job"). Pure logic, no UI.
-import { canDelete } from '../export/exportGate';
+import { canDelete, canDeletePlant } from '../export/exportGate';
+
+// Plant removal (owner decision 28 Nov, supersedes A-106): the typed name is the only gate; an export is optional.
+describe('canDeletePlant (plant removal, no export gate)', () => {
+  test('allowed as soon as the exact plant name is typed, with no export', () => {
+    expect(canDeletePlant({ typed: 'Basil', expected: 'Basil' })).toBe(true);
+    expect(canDeletePlant({ typed: '  Basil ', expected: 'Basil' })).toBe(true);
+  });
+  test('blocked while the name is empty, different or in another case', () => {
+    expect(canDeletePlant({ typed: '', expected: 'Basil' })).toBe(false);
+    expect(canDeletePlant({ typed: 'basil', expected: 'Basil' })).toBe(false);
+  });
+});
 
 describe('canDelete (export before delete)', () => {
   test('blocked before any export, even with the exact name typed', () => {

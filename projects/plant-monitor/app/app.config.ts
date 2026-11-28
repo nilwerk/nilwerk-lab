@@ -27,10 +27,11 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        image: './assets/splash-light-1284x2778.png',
+        // cropped to the logo (the full-screen originals put the logo at about 50 dp wide); imageWidth 240 dp = about 190 dp logo
+        image: './assets/splash-light-logo.png',
         backgroundColor: '#f6f4ef',
-        imageWidth: 200,
-        dark: { image: './assets/splash-dark-1284x2778.png', backgroundColor: '#101317' },
+        imageWidth: 240,
+        dark: { image: './assets/splash-dark-logo.png', backgroundColor: '#101317' },
       },
     ],
   ],
