@@ -18,10 +18,20 @@ Updated in the Friday retro PR; max ~60 rules. Never relaxes TEAM.md §5 hard ru
 - Builders cannot open PRs (no gh): the Lead opens them with the MCP PR tool right after the builder reports. *Why:* branches without PRs are invisible to Arsany. *Source:* 2026-11-06.
 - Plan: first sprint 20 tasks committed, 3 Done by Plan (+ many In review). Reviews, not building, were the bottleneck; Done needs Arsany's merge — batch merge requests early in the week. *Source:* S1 review.
 
+- Before writing any builder brief, check origin/main and branch ancestry: the task is not already merged (`git merge-base --is-ancestor <sha> origin/main`), the base is main, and the Plan row matches the PR state. *Why:* two S4 briefs (4.A6b, 4.F7b) came from stale Plan rows, and both runs were no-ops. *Source:* S4 report 27 Nov.
+- Count a feature Done only after its deploy and a smoke test, and give each deploy its own Plan row with an approval ID. *Why:* S4 merged 11 items with 0 Done, and the cloud deploys waited on owner decisions (A-146, A-152). *Source:* S4 reports 26 and 27 Nov.
+
 ## Sprint S1 planning accuracy
 Committed 20; Arsany/agent tasks reached In review quickly (agents: ~1–10 min per slice, own human estimates 1–15 h per slice). Human tasks (2.5, 2.8→draft, 2.9, 3.x) are the sprint risk, not agent work.
 - Git: every agent (and every Lead session) works in its OWN git worktree from the first git command, never checks out/edits/commits in the shared clone; push with `git push origin HEAD:refs/heads/<branch>` (fast-forward only, never force); before opening or continuing a task branch list `origin/agent/*/<task-id>` for every role prefix; before reporting verify `git log origin/main..origin/<branch>` shows only your own commits; stacked PRs state their merge order and are retargeted to `main` after the parent merges. *Why:* two Lead sessions produced a duplicate 4.B2 (PR #45 kept, A-050) and parallel agents collided in the shared clone. *Source:* A-055, Arsany 2026-11-08; TEAM.md §11.
 - Work 7 days a week and run extra same-day rounds when Arsany asks (TEAM.md §7). Weekend runs: no ceremonies, still stand-up + report; Monday planning counts Sat/Sun capacity. *Why:* owner decision 2026-11-06. *Source:* chat.
+
+## Sprint S4 planning accuracy (23 to 30 Nov; data to 27 Nov)
+Committed 11 items on 23 Nov: 3 agent builds (4.A6, 4.B5, 5.1) and 8 others (4.A7, 4.A8, 4.W4, 5.6, 5.9, 6.2, 6.3, 6.7). 14 more were At risk (A-094 or bench). Out of S4 by decision: 4.P4, 4.P5, 4.F5, 4.AI3 (A-124).
+- **Planned vs done:** Done per Definition of Done: 0 of 11. Merged to main: 4.A6, 4.A8, 5.1 (3 of 11), plus 4.B4 slices, 4.B7, 4.F7, 4.F7b, 4.B2d, 4.B4b, 4.A6b pulled in during the sprint. Not started: 4.A7. Deploy-blocked: 4.B2d, 4.B4b, 5.6. Not visible in the repo: 4.W4, 5.9, 6.2, 6.3, 6.7 (check the Plan sheet). 4.B5 (PR #170) is not in the 27 Nov merged list; verify.
+- **Agent minutes per slice** (harness, from the daily reports): 4.A6 build 5.3 min (own est. 6 h); 4.A6 fix 2.0 min; 4.B5 build 9.7 min (8 h); 5.1 test plan 8.8 min (6 h); 4.A6b two rounds 26.0 min (7.5 h); 4.F7b two rounds 25.5 min (5 h); CI-YAML-26 21.1 min (1.5 h). Five slices went over the 5-min slice rule, and the two multi-round ones should have been split.
+- **Sprint ratio:** 388 agent min over 70 runs (Lead and catch-up excluded) against 216 own human hours = 1.79 agent min per estimated human hour. Daily values were 1.49 (24 Nov) and 2.84 (26 Nov). The 26 Nov report quoted 2.45 sprint-to-date, which the 27 Nov total does not reproduce (unresolved, A-147).
+- **Planning factor:** the 1.25 planning value is not supported by S4. Keep it for customer quotes until A-147 is decided; the S4 figure is the data for that decision.
 
 ## Estimation factors (from finished projects)
 | Project | Workstream | Est. h (plan) | Agent minutes | Human-equiv h (÷1.25) | Measured agent min per estimated human h | Arsany's real h |

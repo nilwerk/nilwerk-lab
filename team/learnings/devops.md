@@ -95,13 +95,18 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     *Why:* one 31.9 min wait pushed the 18 Nov ratio to about 1.8 min per estimated hour (about 1.1 without it).
     *Source:* `team/reports/2026-11-18.md` time table; TEAM.md §10.
 
-24. **Never put a credential (password, token, key) inline in a workflow file or the repo. Every CI secret, including the CI database password, goes in GitHub Actions secrets and is referenced by name.** *Check:* grep the workflows for literal values after `PASSWORD`, `password`, `token` or `key`; this check must pass on main. Known exception to remove: the literal CI database password in ci.yml and cloud-mutation.yml, open as Needs Arsany A-114; until A-114 is answered, that single exception is expected and must not be copied. *Why:* a literal password in a workflow becomes a pattern. *Source:* Theo on #145 (20 Nov); S3 CI review.
-    *Why:* secrets must live in GitHub secrets, referenced by name.
-    *Source:* TEAM.md §5 (secrets) and §6 (NFR-06/07).
+24. **Never put a credential (password, token, key) inline in a workflow file or the repo. Every CI secret, including the CI database password, goes in GitHub Actions secrets and is referenced by name.** *Check:* grep the workflows for literal values after `PASSWORD`, `password`, `token` or `key`; this check must pass on main. Known exception to remove: the literal CI database password in ci.yml and cloud-mutation.yml, open as Needs Arsany A-114; until A-114 is answered, that single exception is expected and must not be copied. *Why:* a literal password in a workflow becomes a pattern. *Source:* Theo on #145 (20 Nov); S3 CI review; TEAM.md §5 (secrets) and §6 (NFR-06/07).
 
 25. **Start every run with "Is main green?"** Read the latest main run and every open PR head before you write the final status.
     *Why:* the Lead's plan depends on that status line, and it is the job of this role.
     *Source:* `team/roles/devops.md` "End of day"; persona (Kai).
+
+26. **Run a YAML parse on every PR that touches a workflow, and quote any step name that contains ": ".** An unquoted ": " in a step name breaks the whole workflow silently.
+    *Why:* one unquoted step name stopped the CI workflow from parsing, and the failure looked like a missing run rather than an error.
+    *Source:* PR #228 (CI-YAML-26, Kai); S4 report 26 Nov.
+27. **Never disable git hooks or bypass a check to get a commit or push through.** No `core.hooksPath` override, no `-c` hook flag, no `--no-verify`. If a commit or push is refused, stop and report it to the Lead; do not retry around the refusal.
+    *Why:* one S4 commit disabled hooks (PR #230), a `-c` override was refused on 4.B5, and a classifier blocked a commit and push in a worktree.
+    *Source:* S4 reports 23, 25 and 26 Nov (A-150); TEAM.md §5.
 
 ## Bench Pi (added 23 Nov 2026, from the bench bring-up)
 - Read `docs/bench-pi.md` before any bench run or change to the bench workflow. Its paths, tools and board facts are the source for the bench steps.

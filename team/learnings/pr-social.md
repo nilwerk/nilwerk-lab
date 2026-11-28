@@ -185,3 +185,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 55. **A post is Done only when:** draft exists (Content Plan row, Metricool draft link, evidence links), the claim-check is ticked, Theo has checked the technical statements, the German text is checked, and Arsany has approved or edited it.
     *Why:* the role's Done definition; drafts are not published.
     *Source:* `roles/pr-social.md` (Done means); brand kit §6b.5.
+56. **Write "merged, not deployed" or "merged, not on the bench" for every feature without a deploy or bench artifact.** Never write "live" or "works on hardware" for those.
+    *Why:* S4 merged 11 items with none Done, and the premium dashboard was merged but not deployed.
+    *Source:* S4 report 27 Nov (A-131, A-146).
+57. **Report bench progress by step, dated, and never as a whole-device claim while a step fails.** Example: "steps 1 and 2 pass; step 3 open (as of 25 Nov)."
+    *Why:* the S4 bench passed sign-in and add-sensor, but the first reading never reached the screen.
+    *Source:* S4 reports 23 and 27 Nov (bench status).

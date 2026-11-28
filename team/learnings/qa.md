@@ -80,3 +80,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     **Test:** a self-review comment contains "not independent" and names the reviewer asked.
 35. Put every open point that needs a human decision in Needs Arsany as a line comment or issue (TEAM.md §9), not as a silent assumption in the verdict. *Why:* A-110 and A-111 were both found this way. *Source:* S3 18 Nov report (A-110, A-111).
     **Test:** each "[proposed]" or "accepted risk" in a verdict has an A-ID.
+36. **When a matrix count differs from the runner output, recount from the tool output on the same head and fix the matrix in the same PR.** Quote the run's count, not the one in the matrix.
+    *Why:* the power-budget suite ran 30 tests while the matrix still said 23.
+    *Source:* S4 report 23 Nov (Ines, 5.1).
+37. **Trace each FR to a rendered or runnable element, and fail the criterion when the trace word has no counterpart.** Check the wording against the screen or the test, not against the feature name.
+    *Why:* FR-P01 was mapped to a comparison view that did not exist, and QA criterion 3 failed on 4.A6.
+    *Source:* S4 report 23 Nov (4.A6 QA FAIL).

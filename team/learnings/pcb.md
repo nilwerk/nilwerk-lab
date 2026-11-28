@@ -102,3 +102,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 25. Check each new NFR, requirement or architecture ID by grep before proposing it.
     *Why:* duplicate IDs create contradictions.
     *Source:* Sprint 1 PR review.
+26. **Keep a PCBA order and its bring-up out of a sprint until Arsany approves the order.** Plan the sprint on the approved path, here the perfboard demo.
+    *Why:* S4 committed only perfboard work after A-124; a bring-up row with no approved order cannot close in a sprint.
+    *Source:* S4 report 23 Nov (A-124).
+27. **Mark dev-kit calibration points as placeholder ASSUMED until the owner measures air and water readings.** Do not read a clamped reading as a result.
+    *Why:* placeholder points (dry 2800, wet 1200) clamped both bench readings to 100 %.
+    *Source:* S4 report 25 Nov (calibration, WO-firmware-4.F1 step 8).

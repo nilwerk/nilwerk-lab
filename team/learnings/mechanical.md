@@ -46,3 +46,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 21. In fix rounds, write "no geometry change" in the commit message when a fix changes only text, tests or labels, and state the geometry change when there is one. *Why:* the review can then focus on the geometry that actually changed. *Source:* 4.E5 commit history (rounds 2–5 of PR #108).
 
 22. Never overwrite an older version folder in Drive or the repo; export to the next vN. *Why:* older design versions are the record of what was printed and approved. *Source:* TEAM.md §5 (no deletion of design versions); project README.
+23. **Mark a design Blocked with its A-ID and the date its input was due, and do not leave it In progress.** Blocked rows say what they wait for.
+    *Why:* the 4.E5 housing sat at risk for all of S4 while A-094 was overdue from 17 Nov.
+    *Source:* S4 reports 23 to 27 Nov (A-094).
+24. **Check the Plan row and origin/main before writing a design brief.** A brief from a stale row produces a no-op run.
+    *Why:* two S4 builder briefs pointed at merged work, and both runs stopped as no-ops.
+    *Source:* S4 report 27 Nov (lead error, cross-role with lead-pm).

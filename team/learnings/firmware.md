@@ -64,3 +64,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 30. **Write bench and dev docs for the newest joiner (Peter, no ESP-IDF experience), then re-read them as that person.** Each missing step is a finding. *Why:* the dev guide had to be checked by a reviewer reading it as a graduate who had never used ESP-IDF. *Source:* PR #124 (WO-005) QA PASS WITH NOTES on two heads.
 
 31. **Keep public text free of PR numbers, task IDs, decision IDs, file paths and first names (captions, posts, alt text, showcase), as in the PR & Social playbook rule 4.** Grep the caption before the PR. *Why:* a showcase caption carried a task ID, a first name and a PR reference. *Source:* PR #140 review F2; 19 Nov lessons (Theo).
+32. **Change app or firmware only after the bench artifact for the failing step is in hand.** The artifact is the screen dump, serial line, HTTP response body or journal line for that step.
+    *Why:* the Appium and BLE causes were wrong until the Pi journal and the step log arrived.
+    *Source:* S4 reports 24 and 27 Nov (A-134).
+33. **Check every advertised BLE name and UUID against the contract before a bench run.** A mismatch shows up as "no sensor found", not as a clear error.
+    *Why:* the first S4 "no sensor found" was a wrong advertised service UUID.
+    *Source:* S4 report 25 Nov (root cause 1, #212).
