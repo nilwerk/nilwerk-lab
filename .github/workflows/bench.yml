@@ -810,6 +810,9 @@ jobs:
           ble_lock="/tmp/nw-ble-scan.lock"
           for attempt in 1 2 3; do
             flock -w 60 "$ble_lock" timeout 10 hcitool lescan --duplicates > "$log" 2>&1 || true
+            # A killed lescan leaves LE scanning enabled in the controller, and the next scan then fails with
+            # "Set scan parameters failed". Turn LE scan off after every attempt (LE Set Scan Enable = 0).
+            hcitool -i hci0 cmd 0x08 0x000c 0x00 0x00 >/dev/null 2>&1 || true
             if grep -q "^LE Scan" "$log"; then break; fi
             echo "c. BLE: scan attempt ${attempt} did not start, retrying"
             # bluez can get stuck after earlier scans: every scan then fails with "Set scan parameters failed:
