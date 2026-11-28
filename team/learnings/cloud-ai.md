@@ -99,3 +99,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     *Why:* the own clock read short against wall time; the S3 ratio is only comparable when measured the same way.
     *Source:* 19 Nov report (time note).
 25. **Public text carries no PR numbers, task IDs, decision IDs (A-0xx), file paths or first names. (captions, showcase, alt text); grep the caption before the PR.** *Why:* the 4.B2c caption carried a PR number, a review ID and migration wording (Needs Arsany content). *Source:* Theo on #144 (20 Nov).
+26. **Put the owner filter in SQL, and test it with two users, when a function uses the service-role key.** Service-role calls bypass RLS, so only an SQL-level filter is enforced.
+    *Why:* a code-side filter alone is one mistake away from a cross-user leak on the service-role path.
+    *Source:* S4 report 23 Nov (Sana, 4.B5); TEAM.md §6 (RLS on every table).
+27. **Name the deploy route and its owner in the PR before you say a function is live.** For example: Supabase CLI deploy from a checkout of main, approved by Arsany.
+    *Why:* merged daily-series and api-keys functions stayed undeployed for days while the route waited on a decision.
+    *Source:* S4 reports 26 and 27 Nov (A-146, A-152).

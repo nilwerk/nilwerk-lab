@@ -74,3 +74,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 18. **After any edit, grep the whole repo for stale IDs and terms, and update all copies in one change.**
     *Why:* partial renames left contradictory text in Sprint 1, and the 19 Nov terminology sync needed a repo-wide grep.
     *Source:* Sprint 1 PR reviews; #135 review (19 Nov).
+19. **Read a requirement doc that exceeds the inline limit by exporting it to a Drive file and reading it in sections.** Quote the section and line you used.
+    *Why:* a cut-off inline read drops requirement text silently, and a section read with a cited line can be checked.
+    *Source:* S4 sheet, requirements reads (week of 23 Nov).
+20. **Make every on-screen word match a rendered element.** A word such as "comparison" or "graphs" in copy or in a traceability row needs a visible element on the screen, or QA fails it.
+    *Why:* 4.A6 mapped FR-P01 to a comparison view that was not built, and the copy said "graphs" with none rendered.
+    *Source:* S4 report 23 Nov (QA criterion 3; Theo on 4.A6).

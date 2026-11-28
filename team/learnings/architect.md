@@ -51,3 +51,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 37. Public text (posts, captions, alt text, showcase, website) has no PR numbers, task IDs, decision IDs, file paths or first names of real people (role names by default; PR & Social rule 4); run a repo-wide grep when a term changes. *Why:* internal IDs leak into public copy and the same term drifts across files. *Source:* S3 #135 (18 Nov); S3 #137/#140 (19 Nov).
 38. Use CI run numbers and measured counts in any claim, not counts copied from PR bodies. *Why:* PR bodies go stale (67+62 vs 66+61). *Source:* S3 19 Nov (Poppy).
 39. Keep fiction or story material visually apart from facts, and date every "not built yet" claim. *Why:* readers take a story statement as a product fact. *Source:* 19 Nov evening lesson (cross-role, Lead).
+40. **Pin every value that a bench or CI job reads to the contract, and grep for the old value when it changes.** When a pinned value changes (advertised UUID, timing constant, limit), grep `.github/` and `docs/` for the old value and list each copy in the PR.
+    *Why:* the advertised BLE service UUID did not match the contract and was the first "no sensor found" cause; a changed timing constant left old values in bench docs.
+    *Source:* S4 report 25 Nov (root cause 1, #212); S4 report 24 Nov lesson.
+41. **Approve a feature that needs a deployed function only with its deploy route named in the review.** Name the route, its owner and the approval ID (A-152 in S4).
+    *Why:* the api-keys and analytics functions were merged but not live on 27 Nov, which blocked 4.B2d, 4.B4b, 4.A8 and 5.6.
+    *Source:* S4 report 27 Nov (A-146, A-152).
