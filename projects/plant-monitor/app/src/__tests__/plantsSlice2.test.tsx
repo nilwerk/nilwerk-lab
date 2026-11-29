@@ -36,6 +36,7 @@ const openPlant = async (name: RegExp) => { await fireEvent.press(await screen.f
 const rowsOf = () => screen.queryAllByTestId('hourly-row');
 type Node = ReturnType<typeof screen.getByTestId>;
 const gapCells = (r: Node) => within(r).queryAllByText('—');
+const filledCount = (hourly: { n: number | null }[]) => hourly.filter((p) => p.n !== null).length;
 
 describe('plant detail metadata (FR-A04)', () => {
   test('location type, room and soil type are shown on the detail', async () => {
@@ -54,10 +55,11 @@ describe('hourly data table on the plant detail (FR-A06, FR-D02)', () => {
     await mount(svc);
     await openPlant(/^Basil/);
     await screen.findByRole('header', { name: 'Hourly readings, last 7 days' });
-    expect(rowsOf()).toHaveLength(HOURS);
+    const detail = await svc.getPlantDetail('p-basil');
+    expect(rowsOf()).toHaveLength(filledCount(detail.hourly));
+    expect(screen.queryByText('no data')).toBeNull();
     const head = within(screen.getByTestId('hourly-head')).getAllByText(/.+/).map((n) => n.props.children);
     expect(head).toEqual(['Time', 'Soil %', 'Temp °C', 'RH %', 'Light lx', 'Battery V']);
-    const detail = await svc.getPlantDetail('p-basil');
     const newest = detail.hourly[HOURS - 1];
     const first = rowsOf()[0];
     expect(within(first).getByText(fmtHour(newest.hour))).toBeTruthy();
@@ -66,35 +68,35 @@ describe('hourly data table on the plant detail (FR-A06, FR-D02)', () => {
     expect(within(first).getByText('3.60')).toBeTruthy();
   });
 
-  test('gap in time (Orchid, 5 offline hours): those rows show dashes, the next row shows values', async () => {
-    await mount(createFakePlants({ now: () => NOW }));
+  test('gap in time (Orchid, 5 offline hours): the offline hours are not rows, every shown row has data', async () => {
+    const svc = createFakePlants({ now: () => NOW });
+    await mount(svc);
     await openPlant(/^Orchid/);
     await screen.findByRole('header', { name: 'Orchid' });
-    expect(rowsOf()).toHaveLength(HOURS);
-    for (let i = 0; i < 5; i++) expect(gapCells(rowsOf()[i])).toHaveLength(4);
-    expect(within(rowsOf()[0]).getByText('no data')).toBeTruthy();
-    expect(gapCells(rowsOf()[5])).toHaveLength(0);
+    const detail = await svc.getPlantDetail('p-orchid');
+    expect(rowsOf()).toHaveLength(filledCount(detail.hourly));
+    expect(screen.queryByText('no data')).toBeNull();
+    for (const r of rowsOf()) expect(gapCells(r)).toHaveLength(0);
   });
 
-  test('boundary ONE reading: one filled row, 167 gap rows, chart shows one bar', async () => {
+  test('boundary ONE reading: one row only (no gap rows), chart shows one bar', async () => {
     const svc = createFakePlants({ now: () => NOW, plants: [basil()], hourly: { 'p-basil': [row(0, 33)] } });
     await mount(svc);
     await openPlant(/^Basil/);
     await screen.findByRole('header', { name: 'Basil' });
-    expect(rowsOf()).toHaveLength(HOURS);
+    expect(rowsOf()).toHaveLength(1);
     expect(screen.getAllByTestId('chart-bar')).toHaveLength(1);
-    expect(screen.getAllByText('—')).toHaveLength((HOURS - 1) * 4);
     expect(within(rowsOf()[0]).getByText('33')).toBeTruthy();
   });
 
-  test('boundary 24 READINGS (FR-D02): 24 filled rows at the newest end, 144 gap rows', async () => {
+  test('boundary 24 READINGS (FR-D02): exactly 24 rows, no gap rows', async () => {
     const rows = Array.from({ length: 24 }, (_, i) => row(i));
     await mount(createFakePlants({ now: () => NOW, plants: [basil()], hourly: { 'p-basil': rows } }));
     await openPlant(/^Basil/);
     await screen.findByRole('header', { name: 'Basil' });
     expect(screen.getAllByTestId('chart-bar')).toHaveLength(24);
-    expect(gapCells(rowsOf()[23])).toHaveLength(0);
-    expect(gapCells(rowsOf()[24])).toHaveLength(4);
+    expect(rowsOf()).toHaveLength(24);
+    expect(screen.queryByText('no data')).toBeNull();
   });
 
   test('boundary EMPTY (sensor never reported): no table rows, the empty text instead', async () => {

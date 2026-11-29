@@ -14,17 +14,14 @@ describe('hourly table labels (A-166)', () => {
   });
 });
 
-describe('hourly table cells (A-166)', () => {
-  const gap: HourlyPoint = { hour: localIso(2026, 10, 28, 3), n: null, moistureAvg: null, moistureMin: null, moistureMax: null, tempAvg: null, rhAvg: null, luxAvg: null, vbatMinMv: null };
+describe('hourly table cells (A-166, 4.A12)', () => {
   const full: HourlyPoint = { hour: localIso(2026, 10, 29, 0), n: 4, moistureAvg: 75.075, moistureMin: 70, moistureMax: 80, tempAvg: 22.0325, rhAvg: 61.4, luxAvg: 101.65, vbatMinMv: null };
 
-  test('a gap row says "no data" in the Soil cell and dashes elsewhere, never a bare dash row', () => {
-    const cells = hourlyCells(gap);
-    expect(cells).toEqual(['28 Nov 2026 03:00', 'no data', '—', '—', '—', '—']);
+  test('a row with data shows its values, and a dash only for a missing battery reading', () => {
+    expect(hourlyCells(full)).toEqual(['29 Nov 2026 00:00', '75', '22.0', '61', '102', '—']);
   });
 
-  test('a row with data shows its values, and a dash only for the missing battery reading', () => {
-    const cells = hourlyCells(full);
-    expect(cells).toEqual(['29 Nov 2026 00:00', '75', '22.0', '61', '102', '—']);
+  test('battery volts are shown from vbat_min_mv (mV to V, two decimals)', () => {
+    expect(hourlyCells({ ...full, vbatMinMv: 3612 })[5]).toBe('3.61');
   });
 });
