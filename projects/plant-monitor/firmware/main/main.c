@@ -91,6 +91,21 @@ static uint32_t button_held_ms_after_cold_start(void)
 }
 #endif
 
+#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
+/* TEST (bench image): prints uptime and heap every 10 s, from its own task, so a silent board shows whether the CPU still runs. */
+#include "esp_system.h"
+static void bench_heartbeat(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        printf("NWHB up=%llu heap=%u min_heap=%u\n", (unsigned long long)(xTaskGetTickCount() * portTICK_PERIOD_MS / 1000ULL),
+               (unsigned)esp_get_free_heap_size(), (unsigned)esp_get_minimum_free_heap_size());
+        fflush(stdout);
+        vTaskDelay(pdMS_TO_TICKS(10000));
+    }
+}
+#endif
+
 void app_main(void)
 {
 #ifdef CONFIG_PLANT_BOOTGUARD
@@ -143,21 +158,6 @@ void app_main(void)
     const nw_battery_cfg_t bat = {.r_top_ohm = NW_BAT_R_TOP_OHM, .r_bot_ohm = NW_BAT_R_BOT_OHM};
     ESP_LOGI(TAG, "NWBENCH start board=%s wake=%d cal_dry=%d cal_wet=%d divider=%u/%u (CALIBRATION IS A PLACEHOLDER UNTIL SET ON THE BENCH)",
              NW_BOARD_NAME, wake_count, cal.dry_raw, cal.wet_raw, (unsigned)bat.r_top_ohm, (unsigned)bat.r_bot_ohm);
-
-#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
-/* TEST (bench image): prints uptime and heap every 10 s, from its own task, so a silent board shows whether the CPU still runs. */
-#include "esp_system.h"
-static void bench_heartbeat(void *arg)
-{
-    (void)arg;
-    for (;;) {
-        printf("NWHB up=%llu heap=%u min_heap=%u\n", (unsigned long long)(xTaskGetTickCount() * portTICK_PERIOD_MS / 1000ULL),
-               (unsigned)esp_get_free_heap_size(), (unsigned)esp_get_minimum_free_heap_size());
-        fflush(stdout);
-        vTaskDelay(pdMS_TO_TICKS(10000));
-    }
-}
-#endif
 
 #ifdef CONFIG_PLANT_UPLOAD
     /* 4.F3 slice 3 (UNVERIFIED on hardware): one wake = read once, buffer, maybe report, then sleep to the next sample boundary.
