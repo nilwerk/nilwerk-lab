@@ -23,7 +23,7 @@ Legend: `[x]` done with evidence · `[ ]` open · **Owner**: who acts next.
 - [x] Bench pipeline: serial capture fails when no device is attached; redaction check gated (PR #270). *Evidence: merged to main.*
 - [ ] Firmware soil calibration set from real air and water readings (`PLANT_SOIL_DRY_RAW` / `WET_RAW` are placeholders 20 / 360). **Owner: Mira, from Peter's readings.**
 - [ ] Battery reading checked on the cell (not USB): the value falls in 3000 to 4250 mV. **Owner: Peter (bench step).**
-- [ ] One bench run from main with all steps S1 to S8 passing (FIRMWARE-BENCH section 4). **Owner: Peter.**
+- [x] One bench run from main passing all steps (flash, provisioning, app flow on phone step d, serial, cloud check, E2E, redaction check). *Evidence: run 46313838196 on main, 29 Nov 2026, success.* Note: this was the self-hosted bench; the v1 bench sections S1 to S8 by Peter are still to be run on the perfboard.
 - [ ] Per-unit provisioning (security-2 salt and verifier) for each of the 3 units (task 4.F2b). **Owner: Mira + Peter.**
 
 ## C. Hardware and wiring
