@@ -27,10 +27,12 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        // cropped to the logo (the full-screen originals put the logo at about 50 dp wide); imageWidth 240 dp = about 190 dp logo
+        // cropped to the logo. Android 12+ masks the splash icon to a circle (about 192 dp across, 2/3 of the 288 dp canvas; assumed, not
+        // device-checked), and the wordmark sits at the bottom of this 388 px wide image. Its far corners are about 262 px from the image
+        // centre, so imageWidth 136 dp puts them about 92 dp from the centre, inside the 96 dp radius. Measured on the PNG, not on a device.
         image: './assets/splash-light-logo.png',
         backgroundColor: '#f6f4ef',
-        imageWidth: 240,
+        imageWidth: 136,
         dark: { image: './assets/splash-dark-logo.png', backgroundColor: '#101317' },
       },
     ],
