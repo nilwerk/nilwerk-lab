@@ -8,8 +8,7 @@ export function fmtDay(iso: string): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** "11-09 12:00" in local time (table row label, start of the hour) */
+/** "9 Nov 2026 12:00" in local time (table row label, start of the hour; full date so the row is readable on its own) */
 export function fmtHour(iso: string): string {
-  const d = new Date(iso);
-  return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:00`;
+  return `${fmtDay(iso)} ${two(new Date(iso).getHours())}:00`;
 }

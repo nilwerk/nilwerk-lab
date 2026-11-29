@@ -71,7 +71,8 @@ describe('hourly data table on the plant detail (FR-A06, FR-D02)', () => {
     await openPlant(/^Orchid/);
     await screen.findByRole('header', { name: 'Orchid' });
     expect(rowsOf()).toHaveLength(HOURS);
-    for (let i = 0; i < 5; i++) expect(gapCells(rowsOf()[i])).toHaveLength(5);
+    for (let i = 0; i < 5; i++) expect(gapCells(rowsOf()[i])).toHaveLength(4);
+    expect(within(rowsOf()[0]).getByText('no data')).toBeTruthy();
     expect(gapCells(rowsOf()[5])).toHaveLength(0);
   });
 
@@ -82,7 +83,7 @@ describe('hourly data table on the plant detail (FR-A06, FR-D02)', () => {
     await screen.findByRole('header', { name: 'Basil' });
     expect(rowsOf()).toHaveLength(HOURS);
     expect(screen.getAllByTestId('chart-bar')).toHaveLength(1);
-    expect(screen.getAllByText('—')).toHaveLength((HOURS - 1) * 5);
+    expect(screen.getAllByText('—')).toHaveLength((HOURS - 1) * 4);
     expect(within(rowsOf()[0]).getByText('33')).toBeTruthy();
   });
 
@@ -93,7 +94,7 @@ describe('hourly data table on the plant detail (FR-A06, FR-D02)', () => {
     await screen.findByRole('header', { name: 'Basil' });
     expect(screen.getAllByTestId('chart-bar')).toHaveLength(24);
     expect(gapCells(rowsOf()[23])).toHaveLength(0);
-    expect(gapCells(rowsOf()[24])).toHaveLength(5);
+    expect(gapCells(rowsOf()[24])).toHaveLength(4);
   });
 
   test('boundary EMPTY (sensor never reported): no table rows, the empty text instead', async () => {
