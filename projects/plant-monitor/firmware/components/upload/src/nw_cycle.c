@@ -1,5 +1,7 @@
 /* One wake of the upload build (task 4.F3 slice 3). See nw_cycle.h. Pure C. */
+#include "sdkconfig.h"   /* the bench overlay (CONFIG_PLANT_BENCH_UPLOAD_MINUTE) is read through nw_sleep.h */
 #include "nw_cycle.h"
+#include "nw_sleep.h"   /* NW_SLEEP_SAMPLE_PERIOD_S: the bench image uses 60 s here; without this the cycle slept 900 s */
 #include <string.h>
 
 _Static_assert(sizeof(nw_cycle_state_t) <= NW_CYCLE_RTC_BUDGET_BYTES, "RTC state over budget (design proposal, motivated by NFR-12): shrink it or revisit the limit");
