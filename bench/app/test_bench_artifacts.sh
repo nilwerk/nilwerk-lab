@@ -49,15 +49,17 @@ need("upload-artifact@" in b, "d+ (UI dump upload): not an upload-artifact step"
 need(re.search(r"^        if: failure\(\)\s*$", b, re.M) is not None, "d+ (UI dump upload): missing 'if: failure()'")
 need("bench-ui-dump" in b, "d+ (UI dump upload): does not upload the bench-ui-dump folder")
 
+GATED_ALWAYS = r"^        if: (always\(\)|\$\{\{ always\(\) && steps\.s1\.outcome == 'success' \}\})\s*$"
+
 # 2. Serial log upload: exists, always, uploads the serial log file.
 i, b = find("s3+.")
 need("upload-artifact@" in b, "s3+ (serial upload): not an upload-artifact step")
-need(re.search(r"^        if: always\(\)\s*$", b, re.M) is not None, "s3+ (serial upload): missing 'if: always()'")
+need(re.search(GATED_ALWAYS, b, re.M) is not None, "s3+ (serial upload): missing 'if: always()' (or always() gated on s1)")
 need("bench-serial/serial.log" in b, "s3+ (serial upload): does not upload bench-serial/serial.log")
 
 # 3. Redaction check: exists, always, fails closed (deletes the log), greps for each known secret, reads all four names.
 i3, b = find("s3.")
-need(re.search(r"^        if: always\(\)\s*$", b, re.M) is not None, "s3 (redaction check): missing 'if: always()'")
+need(re.search(GATED_ALWAYS, b, re.M) is not None, "s3 (redaction check): missing 'if: always()' (or always() gated on s1)")
 need("grep -q -F -f" in b, "s3 (redaction check): no fixed-string grep of the secret values")
 need('rm -f -- "$log"' in b, "s3 (redaction check): does not delete the log when the check fails (fail closed)")
 need("exit 1" in b, "s3 (redaction check): no failing exit")
@@ -122,7 +124,7 @@ sed 's/^            rm -f -- "\$log"$/            true/' "$wf" > "$tmp/no-delete
 run_case "broken copy: redaction check without the delete must fail" 1 "$tmp/no-delete.yml"
 
 # Broken copy 3: the serial upload is no longer always().
-awk 'BEGIN{p=0} /s3\+\. Upload serial log/{p=1} p && /if: always\(\)/{sub(/always\(\)/,"success()"); p=0} {print}' "$wf" > "$tmp/no-always.yml"
+awk 'BEGIN{p=0} /s3\+\. Upload serial log/{p=1} p && /if: .*always\(\)/{sub(/always\(\)/,"success()"); p=0} {print}' "$wf" > "$tmp/no-always.yml"
 run_case "broken copy: serial upload not always() must fail" 1 "$tmp/no-always.yml"
 
 echo ""
