@@ -9,7 +9,7 @@ import { LOCATION_TYPES, SOIL_TYPES, type LocationType, type SoilType } from '..
 import { unconfiguredPlants } from './unconfiguredPlants';
 import { hourlyGrid, HOURS } from './hourly';
 import { isPhotoPath } from './photoPath';
-import { removeObjects, rpc, selectAll, type RestDeps } from './plantsRest';
+import { call, removeObjects, rpc, selectAll, type RestDeps } from './plantsRest';
 import { ExportApiError, fetchExport, type ExportFormat } from '../export/exportClient';
 import { HandOffError, type FileHandOff } from '../export/fileHandOff';
 import { PhotoExportError, downloadPhotos, readPhotoRefs } from '../export/photoExport';
@@ -75,6 +75,15 @@ export function createRealPlants(d: RealPlantsDeps): PlantsService {
         .map(toHourly).filter((p): p is HourlyPoint => p !== null);
       const detail: PlantDetail = { plant: toSummary(rows[0]), hourly: hourlyGrid(hourly, at) };
       return detail;
+    },
+    async updatePlant(plantId, fields) {
+      checkId(plantId);
+      if (!fields.name.trim() || !fields.area.trim() || !(LOCATION_TYPES as readonly string[]).includes(fields.locationType) || !(SOIL_TYPES as readonly string[]).includes(fields.soilType)) throw bad('invalid plant fields');
+      // the user's session: RLS lets the owner update own rows only; an empty answer means no row was visible (not found, or not theirs)
+      const body = { name: fields.name.trim(), location_type: fields.locationType, area: fields.area.trim(), soil_type: fields.soilType };
+      const { json } = await call(rest, `/rest/v1/plants?id=eq.${plantId}`, { method: 'PATCH', body, prefer: 'return=representation' });
+      if (!Array.isArray(json)) throw bad('unexpected response');
+      if (json.length === 0) throw new PlantsError('not_found');
     },
     async listPhotos(plantId): Promise<PlantPhoto[]> {
       checkId(plantId);

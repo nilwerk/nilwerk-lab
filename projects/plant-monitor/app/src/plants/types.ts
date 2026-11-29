@@ -97,7 +97,12 @@ export class PlantsError extends Error {
   }
 }
 
+/** The four editable plant fields (FR-A04). Validated with the same rules as the create form (validation.ts, setup). */
+export interface PlantEdit { name: string; locationType: LocationType; area: string; soilType: SoilType }
+
 export interface PlantsService {
+  /** PATCH /rest/v1/plants?id=eq.<id> as the user (RLS: owner only). Only the four fields in PlantEdit change. A row the user cannot see is not_found. */
+  updatePlant(plantId: string, fields: PlantEdit): Promise<void>;
   /** select from plant_status, own rows under RLS. No limit (FR-A02). */
   listPlants(): Promise<PlantSummary[]>;
   /** latest values + hourly grid of the last 7 days (free-user window, FR-A06). */

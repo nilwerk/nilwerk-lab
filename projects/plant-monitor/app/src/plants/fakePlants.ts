@@ -15,6 +15,7 @@ export interface FakePlantsOptions {
   failRelease?: boolean;
   failExport?: boolean | 'photos' | 'expired' | 'rejected';
   failPhotoRemoval?: boolean;
+  failUpdate?: boolean;
 }
 
 const HOUR = 3600_000;
@@ -96,6 +97,11 @@ export function createFakePlants(opts: FakePlantsOptions = {}): PlantsService & 
       return { plant: { ...p }, hourly: hourlyGrid(hourlyRows[id] ?? [], now()) };
     },
     async listPhotos(id) { if (opts.failList) throw new PlantsError('network'); find(id); return (photos[id] ?? []).map((x) => ({ ...x })); },
+    async updatePlant(id, fields) {
+      if (opts.failUpdate) throw new PlantsError('network');
+      const p = find(id);
+      Object.assign(p, { name: fields.name, locationType: fields.locationType, area: fields.area, soilType: fields.soilType });
+    },
     async deletePlant(id) {
       if (opts.failDelete) throw new PlantsError('network');
       const p = find(id);

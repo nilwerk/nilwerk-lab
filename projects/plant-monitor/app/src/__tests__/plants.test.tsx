@@ -199,21 +199,18 @@ describe('remove plant (S24b/S24c, FR-A08, A-022)', () => {
   };
   const exportFirst = async (format: 'JSON' = 'JSON') => {
     await press(`Export ${format}`);
-    await screen.findByText(/^Export ready: plant-monitor-export-\S+\.zip \(your data and \d+ photos\)\. You can delete now\.$/);
+    await screen.findByText(/^Export ready: plant-monitor-export-\S+\.zip \(your data and \d+ photos\)\.$/);
   };
-  test('warning names what is deleted; delete stays disabled until export ran AND the exact plant name is typed', async () => {
+  test('warning above the button says what is deleted; the button enables after the exact plant name, with no export (owner decision 28 Nov)', async () => {
     await open();
     expect(screen.getByText(/permanently deletes the plant, all its readings, events, alerts, tips and photos/)).toBeTruthy();
+    expect(screen.getByText('This deletes the plant, its readings and its photos. Export first if you want a copy. This cannot be undone.')).toBeTruthy();
     const btn = () => screen.getByRole('button', { name: 'Delete plant and all its data' });
     expect(btn().props.accessibilityState.disabled).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText('Type the plant name to confirm'), 'Basil');
-    expect(btn().props.accessibilityState.disabled).toBe(true); // name typed, but no export yet
-    await exportFirst();
-    expect(btn().props.accessibilityState.disabled).toBe(false);
     await fireEvent.changeText(screen.getByLabelText('Type the plant name to confirm'), 'basil');
-    expect(btn().props.accessibilityState.disabled).toBe(true);
+    expect(btn().props.accessibilityState.disabled).toBe(true); // wrong case
     await fireEvent.changeText(screen.getByLabelText('Type the plant name to confirm'), 'Basil');
-    expect(btn().props.accessibilityState.disabled).toBe(false);
+    expect(btn().props.accessibilityState.disabled).toBe(false); // no export was run
   });
   test('Cancel returns to the plant', async () => {
     const svc = await open();
@@ -223,7 +220,6 @@ describe('remove plant (S24b/S24c, FR-A08, A-022)', () => {
   });
   test('delete, then Keep sensor: plant gone from list, sensor not released', async () => {
     const svc = await open();
-    await exportFirst();
     await fireEvent.changeText(screen.getByLabelText('Type the plant name to confirm'), 'Basil');
     await press('Delete plant and all its data');
     expect(await screen.findByRole('header', { name: 'Basil was removed' })).toBeTruthy();
@@ -236,7 +232,6 @@ describe('remove plant (S24b/S24c, FR-A08, A-022)', () => {
   });
   test('delete, then Release sensor calls device-release for that device', async () => {
     const svc = await open();
-    await exportFirst();
     await fireEvent.changeText(screen.getByLabelText('Type the plant name to confirm'), 'Basil');
     await press('Delete plant and all its data');
     await press('Release sensor');
@@ -245,7 +240,6 @@ describe('remove plant (S24b/S24c, FR-A08, A-022)', () => {
   });
   test('failed delete keeps the plant and says so; failed release stays on the screen', async () => {
     const svc = await open();
-    await exportFirst();
     svc.options.failDelete = true;
     await fireEvent.changeText(screen.getByLabelText('Type the plant name to confirm'), 'Basil');
     await press('Delete plant and all its data');
@@ -263,7 +257,6 @@ describe('remove plant (S24b/S24c, FR-A08, A-022)', () => {
     await fireEvent.press(await row(/^Rubber tree/));
     await screen.findByRole('header', { name: 'Rubber tree' });
     await press('Remove plant');
-    await exportFirst();
     await fireEvent.changeText(await screen.findByLabelText('Type the plant name to confirm'), 'Rubber tree');
     await press('Delete plant and all its data');
     expect(await screen.findByText('This plant had no sensor.')).toBeTruthy();

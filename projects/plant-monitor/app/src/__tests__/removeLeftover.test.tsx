@@ -50,7 +50,7 @@ describe('remove plant: leftover photo paths are kept and retried exactly (NFR-0
     await press('Remove plant');
     await screen.findByRole('header', { name: 'Remove Basil?' });
     await press('Export JSON');
-    await screen.findByText(/You can delete now/);
+    await screen.findByText(/^Export ready/);
     fireEvent.changeText(screen.getByLabelText('Type the plant name to confirm'), 'Basil');
     await press('Delete plant and all its data');
 

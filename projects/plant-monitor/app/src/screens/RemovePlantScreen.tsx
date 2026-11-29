@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { usePlants } from '../plants/PlantsContext';
 import { exportDoneText, exportErrorText } from '../export/exportErrorText';
 import { PlantsError, type ExportResult, type PlantSummary } from '../plants/types';
-import { canDelete } from '../export/exportGate';
+import { canDeletePlant } from '../export/exportGate';
 
 export interface RemoveOutcome { plantName: string; deviceId: string | null; sensorName: string | null; orphanPhotoPaths: string[] }
 
@@ -19,12 +19,13 @@ export function RemovePlantScreen({ plant, onCancel, onRemoved }: { plant: Plant
   const [exported, setExported] = useState<ExportResult | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const allowed = canDelete({ exported: exported?.complete === true, typed, expected: plant.name });
+  // owner decision 28 Nov (supersedes A-106): the export is optional; the typed name is the only gate
+  const allowed = canDeletePlant({ typed, expected: plant.name });
 
   const runExport = async (format: 'json' | 'csv') => {
     setExporting(format); setExportError(null);
     try { setExported(await svc.exportData(format)); }
-    catch (e) { setExported(null); setExportError(exportErrorText(e, 'plant.remove.exportError')); }
+    catch (e) { setExported(null); setExportError(exportErrorText(e, 'plant.remove.exportError', false)); }
     finally { setExporting(null); }
   };
   const remove = async () => {
@@ -45,11 +46,11 @@ export function RemovePlantScreen({ plant, onCancel, onRemoved }: { plant: Plant
       <Body muted>{t('plant.remove.exportHint')}</Body>
       <Button label={t('plant.remove.exportJson')} variant="secondary" disabled={exporting !== null} busy={exporting === 'json'} onPress={() => runExport('json')} />
       <Button label={t('plant.remove.exportCsv')} variant="secondary" disabled={exporting !== null} busy={exporting === 'csv'} onPress={() => runExport('csv')} />
-      {exported ? <Notice kind="info" text={exportDoneText(exported, 'plant.remove.exported')} /> : null}
+      {exported ? <Notice kind="info" text={exportDoneText(exported, 'plant.remove.exported', 'plant.remove.exportedCsv')} /> : null}
       {exportError ? <Notice kind="error" text={exportError} /> : null}
       <Field label={t('plant.remove.confirmLabel')} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} />
       {error ? <Notice kind="error" text={error} /> : null}
-      {!exported?.complete ? <Body muted>{t('plant.remove.exportRequired')}</Body> : null}
+      <Notice kind="error" text={t('plant.remove.noExportWarning')} />
       <Button label={t('plant.remove.confirm')} variant="danger" disabled={!allowed} busy={busy} onPress={remove} />
       <Button label={t('plant.remove.cancel')} variant="secondary" onPress={onCancel} />
     </Screen>

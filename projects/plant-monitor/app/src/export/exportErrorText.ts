@@ -3,8 +3,9 @@
 import { t } from '../i18n';
 import { PlantsError, type ExportResult } from '../plants/types';
 
-export function exportErrorText(e: unknown, genericKey: string): string {
-  if (e instanceof PlantsError) {
+/** detailed: the account flow keeps the photo-specific copy (which says delete stays locked). The plant flow passes false and gets the generic line, since its delete is no longer gated on export (owner decision 28 Nov). */
+export function exportErrorText(e: unknown, genericKey: string, detailed = true): string {
+  if (detailed && e instanceof PlantsError) {
     if (e.code === 'photos_expired') return t('export.photos.expired');
     if (e.code === 'photos_rejected') return t('export.photos.rejected');
     if (e.code === 'photos_none') return t('export.photos.none');
@@ -15,9 +16,9 @@ export function exportErrorText(e: unknown, genericKey: string): string {
   return t(genericKey);
 }
 
-/** The info line after a finished export. An incomplete one (CSV) says plainly that delete stays locked. */
-export function exportDoneText(r: ExportResult, readyKey: string): string {
-  if (!r.complete) return t('export.csvIncomplete', { fileName: r.fileName });
+/** The info line after a finished export. An incomplete one (CSV) says so with csvKey (the account flow says delete stays locked; the plant flow does not). */
+export function exportDoneText(r: ExportResult, readyKey: string, csvKey = 'export.csvIncomplete'): string {
+  if (!r.complete) return t(csvKey, { fileName: r.fileName });
   const base = t(readyKey, { fileName: r.fileName, photoCount: r.photoCount ?? 0 });
   return r.photosMissing > 0 ? `${base} ${t('export.photos.missing', { n: r.photosMissing })}` : base;
 }
