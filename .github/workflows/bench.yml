@@ -1109,7 +1109,8 @@ jobs:
         # Runs last, always. Checks the serial log for the known secret values the bench masks: BENCH_BOARD_POP,
         # BENCH_WIFI_PASSWORD, BENCH_TEST_EMAIL_PASSWORD and the secret_key inside BENCH_CLOUD_CHECK_CONFIG. Each value is
         # checked as set, in upper case and in lower case. FAIL CLOSED: if a value is found, or a value is not set (the check
-        # cannot run), the log is DELETED and this step fails, so the upload below finds no file. Values are never printed,
+        # cannot run), the log is DELETED and this step fails, so the upload below finds no file. A missing log also fails
+        # (nothing to check). Values are never printed,
         # only the name of the secret that matched. This step is last so that a failure here cannot skip steps b, e or E2E.
         if: always()
         env:
@@ -1121,8 +1122,9 @@ jobs:
           set -uo pipefail
           log="${RUNNER_TEMP}/bench-serial/serial.log"
           if [ ! -e "$log" ]; then
-            echo "s3. serial redaction check: no serial log (no reader ran), nothing to check"
-            exit 0
+            # The bench job is the only run that expects a serial log (s1 creates it). Without it nothing is checked, so fail.
+            echo "::error::s3. serial redaction check failed: no serial log at ${log} (step s1 did not create it), so the check cannot run. Nothing is checked and nothing is uploaded."
+            exit 1
           fi
           work="$(mktemp -d "${RUNNER_TEMP}/serial-check.XXXXXX")"
           chmod 700 "$work"
