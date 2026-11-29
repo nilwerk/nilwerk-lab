@@ -1113,7 +1113,15 @@ jobs:
           sleep "$wait_s"
           bash "$script"
 
+      - name: E2E app dependencies (npm ci from the lockfile)
+        run: |
+          set -euo pipefail
+          cd projects/plant-monitor/app
+          npm ci --no-audit --no-fund
+
       - name: Bench E2E
+        env:
+          CHROMIUM_PATH: /usr/bin/chromium
         run: |
           if [ -f bench/run_e2e.sh ]; then
             bash bench/run_e2e.sh

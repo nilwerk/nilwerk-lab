@@ -47,7 +47,8 @@ before(async () => {
   server = serve(BUILD_DIR);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   baseUrl = `http://127.0.0.1:${server.address().port}/`;
-  browser = await chromium.launch(); // pre-installed Chromium (PLAYWRIGHT_BROWSERS_PATH); no playwright install
+  // CHROMIUM_PATH: a system Chromium (the bench Pi cannot download Playwright's build). Unset: Playwright's own build.
+  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : undefined);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'en-US' });
   page = await ctx.newPage();
   await page.goto(baseUrl);
