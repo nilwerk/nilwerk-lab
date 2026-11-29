@@ -752,6 +752,7 @@ jobs:
           echo "BENCH_RESET_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: "s1. Serial capture start (reader for the artifact, after step 3, before c)"
+        id: s1
         # Starts the one reader that writes the serial log for the artifact. It starts after step 3: esptool resets the board
         # when step 3 ends (hard_reset), and a reader on the port during a flash makes esptool fail ("Serial data stream
         # stopped", docs/bench-pi.md section 10). So this reader starts AFTER the reset of step 3, not before it (see the report).
@@ -1126,7 +1127,7 @@ jobs:
         # cannot run), the log is DELETED and this step fails, so the upload below finds no file. A missing log also fails
         # (nothing to check). Values are never printed,
         # only the name of the secret that matched. This step is last so that a failure here cannot skip steps b, e or E2E.
-        if: always()
+        if: ${{ always() && steps.s1.outcome == 'success' }}
         env:
           BENCH_BOARD_POP: ${{ secrets.BENCH_BOARD_POP }}
           BENCH_WIFI_PASSWORD: ${{ secrets.BENCH_WIFI_PASSWORD }}
@@ -1169,7 +1170,7 @@ jobs:
           echo "s3. serial redaction check: passed (no known secret value in the serial log)"
 
       - name: "s3+. Upload serial log (always; only when the redaction check left the file)"
-        if: always()
+        if: ${{ always() && steps.s1.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: bench-serial-log-${{ github.run_id }}
