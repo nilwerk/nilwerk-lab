@@ -171,9 +171,21 @@ void app_main(void)
         nw_aht20_t aht = {0};
         nw_bh1750_t bh = {0};
         uint32_t vbat = 0, vadc = 0;
+#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
+        printf("NWSTEP sense-soil\n"); fflush(stdout);
+#endif
         nw_err_t e_soil = NW_SOIL_ANALOG ? nw_soil_measure(&hal, &cal, &soil) : NW_ERR_UNSUPPORTED;
+#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
+        printf("NWSTEP sense-aht\n"); fflush(stdout);
+#endif
         nw_err_t e_aht = nw_aht20_read(&hal, &aht);
+#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
+        printf("NWSTEP sense-bh\n"); fflush(stdout);
+#endif
         nw_err_t e_bh = nw_bh1750_read(&hal, &bh);
+#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
+        printf("NWSTEP sense-bat\n"); fflush(stdout);
+#endif
         nw_err_t e_bat = nw_battery_measure(&hal, &bat, &vbat, &vadc);
 #ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
         print_bench_line(0, &soil, &aht, &bh, vbat, vadc, &bat, e_soil, e_aht, e_bh, e_bat);   /* before the upload: step b sees it at once */
