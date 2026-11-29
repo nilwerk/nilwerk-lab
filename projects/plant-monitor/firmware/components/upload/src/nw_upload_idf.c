@@ -109,6 +109,11 @@ static bool wifi_up(const nw_prov_record_t *rec)
 
 static void wifi_down(void)
 {
+#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
+    /* TEST (bench image only): keep the station joined after a report. The unit stays on USB and wakes every minute;
+     * the bench build hung right after the Wi-Fi stop that followed a good upload (no output for 8 min, no panic). */
+    return;
+#endif
     if (s_wifi_up) {
         s_stopping = true;                                           /* BEFORE the disconnect: on_event would otherwise see s_retries==0 after a good join and call esp_wifi_connect() */
         s_retries = WIFI_RETRIES;
