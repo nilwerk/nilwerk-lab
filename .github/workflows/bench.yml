@@ -756,7 +756,7 @@ jobs:
         # when step 3 ends (hard_reset), and a reader on the port during a flash makes esptool fail ("Serial data stream
         # stopped", docs/bench-pi.md section 10). So this reader starts AFTER the reset of step 3, not before it (see the report).
         # Step s2 stops it before step b, which opens the port itself. Output: ${RUNNER_TEMP}/bench-serial/serial.log (never printed;
-        # checked by s3, then uploaded). The reader is capped at 50 min. A missing port only warns; nothing is captured.
+        # checked by s3, then uploaded). The reader is capped at 50 min. A missing port fails this step (A-169), so an empty log never reaches s3.
         env:
           BENCH_ESP_PORT: /dev/ttyACM0     # USB serial port of the ESP32-C3 on the bench Pi
         run: |
@@ -768,8 +768,8 @@ jobs:
           : > "$dir/serial.log"
           chmod 600 "$dir/serial.log"
           if [ ! -e "$BENCH_ESP_PORT" ]; then
-            echo "::warning::s1. serial capture not started: no device at ${BENCH_ESP_PORT} (nothing captured)"
-            exit 0
+            echo "::error::s1. serial capture failed: no device at ${BENCH_ESP_PORT}, so no serial log can be captured. Bench run aborted (owner decision A-169)."
+            exit 1
           fi
           if ! stty -F "$BENCH_ESP_PORT" 115200 raw -echo; then
             echo "::warning::s1. serial capture not started: stty failed on ${BENCH_ESP_PORT} (nothing captured)"
