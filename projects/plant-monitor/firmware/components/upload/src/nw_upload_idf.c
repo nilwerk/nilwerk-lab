@@ -36,6 +36,12 @@ static int s_retries;
 static volatile bool s_stopping;                /* set before any intentional disconnect/stop: on_event must not reconnect then */
 static esp_event_handler_instance_t s_h_wifi, s_h_ip;
 
+#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
+#define NW_STEP(x) printf("NWSTEP %s\n", (x))
+#else
+#define NW_STEP(x) ((void)0)
+#endif
+
 static uint32_t now_unix(void)
 {
     time_t t = time(NULL);
@@ -220,10 +226,14 @@ uint32_t nw_upload_idf_wake(const nw_soil_t *soil, nw_err_t e_soil, const nw_aht
              (int)plan.sleep.report, (int)plan.sleep.low_battery, (int)plan.sleep.wifi_blocked_low_vbat);
 
     if (plan.sleep.report != NW_REPORT_NONE && have_creds) {
+        NW_STEP("report-start");
         if (strstr(CONFIG_PLANT_API_BASE_URL, ".invalid"))
             ESP_LOGW(TAG, "PLANT_API_BASE_URL is the .invalid placeholder: the upload cannot succeed (A-082: set the real URL locally)");
         char *buf = malloc(JSON_BUF_BYTES);
-        if (buf && wifi_up(&rec)) {
+        NW_STEP("wifi-up-start");
+        bool up = buf && wifi_up(&rec);
+        NW_STEP(up ? "wifi-up-ok" : "wifi-up-failed");
+        if (up) {
             nw_upload_io_t io = { NULL, io_post };
             nw_upload_result_t r = nw_cycle_report(&s_st, &io, plan.sleep.report, CONFIG_PLANT_FW_VERSION, CONFIG_PLANT_API_BASE_URL,
                                                    rec.device_token, now_unix(), vbat, buf, JSON_BUF_BYTES);
@@ -248,7 +258,9 @@ uint32_t nw_upload_idf_wake(const nw_soil_t *soil, nw_err_t e_soil, const nw_aht
         }
         free(buf);
     }
+    NW_STEP("wifi-down");
     wifi_down();
+    NW_STEP("wifi-down-done");
     memset(&rec, 0, sizeof rec);
     return nw_cycle_sleep_s(now_unix());
 }

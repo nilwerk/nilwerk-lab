@@ -144,10 +144,29 @@ void app_main(void)
     ESP_LOGI(TAG, "NWBENCH start board=%s wake=%d cal_dry=%d cal_wet=%d divider=%u/%u (CALIBRATION IS A PLACEHOLDER UNTIL SET ON THE BENCH)",
              NW_BOARD_NAME, wake_count, cal.dry_raw, cal.wet_raw, (unsigned)bat.r_top_ohm, (unsigned)bat.r_bot_ohm);
 
+#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
+/* TEST (bench image): prints uptime and heap every 10 s, from its own task, so a silent board shows whether the CPU still runs. */
+#include "esp_timer.h"
+#include "esp_system.h"
+static void bench_heartbeat(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        printf("NWHB up=%llu heap=%u min_heap=%u\n", (unsigned long long)(esp_timer_get_time() / 1000000ULL),
+               (unsigned)esp_get_free_heap_size(), (unsigned)esp_get_minimum_free_heap_size());
+        fflush(stdout);
+        vTaskDelay(pdMS_TO_TICKS(10000));
+    }
+}
+#endif
+
 #ifdef CONFIG_PLANT_UPLOAD
     /* 4.F3 slice 3 (UNVERIFIED on hardware): one wake = read once, buffer, maybe report, then sleep to the next sample boundary.
      * Production: deep sleep, which ends the boot. Bench CI image (CONFIG_PLANT_BENCH_UPLOAD_MINUTE): no deep sleep, the unit stays on USB,
      * prints the NWBENCH line that step b reads, then waits to the next minute boundary and repeats. */
+#ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
+    xTaskCreate(bench_heartbeat, "nwhb", 3072, NULL, 1, NULL);
+#endif
     for (;;) {
         nw_soil_t soil = {0};
         nw_aht20_t aht = {0};
