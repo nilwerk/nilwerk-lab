@@ -146,13 +146,12 @@ void app_main(void)
 
 #ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
 /* TEST (bench image): prints uptime and heap every 10 s, from its own task, so a silent board shows whether the CPU still runs. */
-#include "esp_timer.h"
 #include "esp_system.h"
 static void bench_heartbeat(void *arg)
 {
     (void)arg;
     for (;;) {
-        printf("NWHB up=%llu heap=%u min_heap=%u\n", (unsigned long long)(esp_timer_get_time() / 1000000ULL),
+        printf("NWHB up=%llu heap=%u min_heap=%u\n", (unsigned long long)(xTaskGetTickCount() * portTICK_PERIOD_MS / 1000ULL),
                (unsigned)esp_get_free_heap_size(), (unsigned)esp_get_minimum_free_heap_size());
         fflush(stdout);
         vTaskDelay(pdMS_TO_TICKS(10000));
