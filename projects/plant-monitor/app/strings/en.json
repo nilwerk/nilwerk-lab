@@ -286,7 +286,7 @@
   "hourly.gap": "—",
   "hourly.nodata": "no data",
   "hourly.empty": "No hourly rows in the last 7 days.",
-  "hourly.a11y": "Hourly readings, newest first: {rows} hours, {gaps} without a report.",
+  "hourly.a11y": "Hourly readings, newest first: {rows} hours, {gaps} without an hourly row.",
   "gallery.title": "Photos of {plantName}",
   "gallery.count": "{n} photos",
   "gallery.sortNewest": "Newest first",

@@ -29,8 +29,9 @@ export function HourlyTable({ points }: { points: HourlyPoint[] }) {
   if (!hasAnyReading(points)) return <Text style={{ color: th.color.muted, ...th.type.body }}>{t('hourly.empty')}</Text>;
   const gaps = points.filter((p) => p.n === null).length;
   const headers = [t('hourly.col.time'), t('hourly.col.soil'), t('hourly.col.temp'), t('hourly.col.rh'), t('hourly.col.light'), t('hourly.col.battery')];
-  const cell = (text: string, key: string, head = false, width = 84) => (
-    <Text key={key} numberOfLines={1} style={{ width, color: head ? th.color.muted : th.color.ink, ...(head ? th.type.caption : th.type.body), paddingHorizontal: th.spacing.xs }}>{text}</Text>
+  // Time column: 176 px (168 px content). "29 Nov 2026 09:00" measures 147.9 px at Inter 16 px in headless Chromium (not a device); at 1.3x it is 192 px, so the time cell may wrap to two lines (numberOfLines 2) instead of being cut.
+  const cell = (text: string, key: string, head = false, width = 84, lines = 1) => (
+    <Text key={key} numberOfLines={lines} style={{ width, color: head ? th.color.muted : th.color.ink, ...(head ? th.type.caption : th.type.body), paddingHorizontal: th.spacing.xs }}>{text}</Text>
   );
   const newestFirst = [...points].reverse();
   return (
@@ -39,11 +40,11 @@ export function HourlyTable({ points }: { points: HourlyPoint[] }) {
       <ScrollView horizontal accessible accessibilityLabel={t('hourly.a11y', { rows: points.length, gaps })} style={{ borderRadius: th.radius.md, borderWidth: 1, borderColor: th.color.line, backgroundColor: th.color.surface }}>
         <View>
           <View testID="hourly-head" style={{ flexDirection: 'row', paddingVertical: th.spacing.xs, borderBottomWidth: 1, borderColor: th.color.line }}>
-            {headers.map((h, i) => cell(h, `h${i}`, true, i === 0 ? 160 : 84))}
+            {headers.map((h, i) => cell(h, `h${i}`, true, i === 0 ? 176 : 84, 1))}
           </View>
           {newestFirst.map((p) => (
             <View key={p.hour} testID="hourly-row" style={{ flexDirection: 'row', paddingVertical: th.spacing.xs, borderBottomWidth: 1, borderColor: th.color.line }}>
-              {hourlyCells(p).map((c, i) => cell(c, `${p.hour}-${i}`, false, i === 0 ? 160 : 84))}
+              {hourlyCells(p).map((c, i) => cell(c, `${p.hour}-${i}`, false, i === 0 ? 176 : 84, i === 0 ? 2 : 1))}
             </View>
           ))}
         </View>

@@ -1,5 +1,5 @@
 // Hourly table labels and gap reason (4.A11, owner finding 29 Nov on A-166).
-// Requirements: FR-A06 (7-day hourly table; a missing hour is a gap, not zero), NFR-07 (no data invented).
+// Requirements: FR-A06 (7-day hourly table; a missing hour is a gap, not zero), FR-D02 (one report per hour, 24 rows a day).
 // Local-time expectations are built with the local Date constructor, so the test passes in any time zone.
 import { fmtHour } from '../plants/format';
 import { hourlyCells } from '../ui/HourlyTable';
@@ -23,7 +23,7 @@ describe('hourly table cells (A-166)', () => {
     expect(cells).toEqual(['28 Nov 2026 03:00', 'no data', '—', '—', '—', '—']);
   });
 
-  test('a row with data shows its values and no gap text in the value cells', () => {
+  test('a row with data shows its values, and a dash only for the missing battery reading', () => {
     const cells = hourlyCells(full);
     expect(cells).toEqual(['29 Nov 2026 00:00', '75', '22.0', '61', '102', '—']);
   });
