@@ -1139,7 +1139,9 @@ jobs:
             [ -n "$value" ] || fail_closed "secret ${name} is not set, so the log cannot be checked"
             case "$value" in *$'\n'*|*$'\r'*) fail_closed "secret ${name} has a line break" ;; esac
             printf '%s\n' "$value" "${value^^}" "${value,,}" > "$work/pattern"
-            grep -q -F -f "$work/pattern" "$log"; rc=$?
+            # "|| rc=$?" keeps the exit code without ending the step: grep returns 1 when the value is absent,
+            # and under the runner's bash -e a bare grep that returns 1 ends the step with no message.
+            rc=0; grep -q -F -f "$work/pattern" "$log" || rc=$?
             if [ "$rc" = "0" ]; then fail_closed "the serial log contains the value of ${name}"; fi
             if [ "$rc" != "1" ]; then fail_closed "grep exited ${rc} while checking ${name}"; fi
             echo "s3. serial redaction check: ${name} not found in the log"
