@@ -121,7 +121,7 @@ test('mock build: welcome, sign-up, profile, mocked sensor setup, plant list and
 
   await t.test('alerts list (4.A5, FR-A07) is reached from the plant list and shows the mock alerts with the MOCK label', async () => {
     await page.getByRole('button', { name: 'Go back' }).click(); // detail -> plant list
-    await page.getByRole('button', { name: 'View alerts' }).click();
+    await page.getByRole('tab', { name: /^Alerts/ }).click();
     await page.getByText('Alerts', { exact: true }).first().waitFor();
     await page.getByText('Soil moisture 12.0 %, below the dry limit of 25 %.').waitFor(); // Cactus, mock reading
     await page.getByText('Sensor battery 3.35 V, below 3.40 V.').waitFor(); // Fern, mock battery
