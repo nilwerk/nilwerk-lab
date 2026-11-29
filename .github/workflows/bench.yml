@@ -1120,8 +1120,8 @@ jobs:
             exit 1
           fi
 
-      - name: "s3. Serial redaction check (fail closed) and serial log upload (always, last)"
-        # Runs last, always. Checks the serial log for the known secret values the bench masks: BENCH_BOARD_POP,
+      - name: "s3. Serial redaction check (fail closed) and serial log upload (last, only when s1 succeeded)"
+        # Runs last, only when step s1 succeeded; cleanup steps still run. Checks the serial log for the known secret values the bench masks: BENCH_BOARD_POP,
         # BENCH_WIFI_PASSWORD, BENCH_TEST_EMAIL_PASSWORD and the secret_key inside BENCH_CLOUD_CHECK_CONFIG. Each value is
         # checked as set, in upper case and in lower case. FAIL CLOSED: if a value is found, or a value is not set (the check
         # cannot run), the log is DELETED and this step fails, so the upload below finds no file. A missing log also fails
