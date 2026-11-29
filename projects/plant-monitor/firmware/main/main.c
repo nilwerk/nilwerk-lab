@@ -196,6 +196,7 @@ void app_main(void)
 #endif
 #ifdef CONFIG_PLANT_BENCH_UPLOAD_MINUTE
         wake_count++;
+        printf("NWSTEP sleep-s=%u\n", (unsigned)sleep_s); fflush(stdout);
         vTaskDelay(pdMS_TO_TICKS(sleep_s * 1000));
 #else
         ESP_LOGI(TAG, "NWUPLOAD sleep s=%u", (unsigned)sleep_s);
