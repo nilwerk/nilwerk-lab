@@ -16,7 +16,7 @@
 #                     (DetailsStep) -> setup.done.title, or setup.move.title + setup.move.move (MoveChoiceStep)
 #                     -> setup.done.seePlant (DoneStep). Files: src/screens/setup/SetupFlow.tsx, setupState.ts.
 #   3. first reading  nav.plants tab -> plants.title -> the row of this run's plant (plants.row.a11y, src/screens/PlantsScreen.tsx)
-#                     shows a reading. Looks again after plants.refresh. The value is not read or printed.
+#                     shows a reading. Pulls the list down to look again. The value is not read or printed.
 #
 # Fails closed: every input is checked before the phone or the Appium server is contacted. Each failure prints
 # "d. app flow: <step>: <reason>" and stops the step.
@@ -75,7 +75,7 @@ keys=(app.name app.mockBanner welcome.haveAccount auth.email auth.password auth.
   setup.linked.title setup.notMoved.title setup.linked.unknownTitle
   setup.linkError.wifi.title setup.linkError.owned.title setup.linkError.claim.title
   welcome.createAccount auth.signUp.submit auth.signUp.checkEmail auth.error.emailTaken auth.haveAccount auth.displayName
-  plants.refresh plants.row.a11y)
+  plants.row.a11y)
 declare -A T
 dump="$(python3 -I - "$strings" "${keys[@]}" <<'PY'
 import json, sys
@@ -499,6 +499,15 @@ scroll_up() {
   timeout 20 adb -s "$BENCH_ANDROID_SERIAL" shell input swipe $(( w / 2 )) $(( h * 3 / 10 )) $(( w / 2 )) $(( h * 7 / 10 )) 400 >/dev/null 2>&1 || true
   sleep 1
 }
+# The app has no Refresh button (pull-to-refresh replaced it, FR-A06). Pull the list down from the top.
+pull_to_refresh() {
+  local size w h
+  size="$(timeout 20 adb -s "$BENCH_ANDROID_SERIAL" shell wm size 2>/dev/null | tr -d '\r' | grep -o '[0-9][0-9]*x[0-9][0-9]*' | tail -1)" || size=""
+  w="${size%x*}"; h="${size#*x}"
+  [ -n "$w" ] && [ -n "$h" ] || { w=1440; h=2560; }
+  timeout 20 adb -s "$BENCH_ANDROID_SERIAL" shell input swipe $(( w / 2 )) $(( h * 3 / 10 )) $(( w / 2 )) $(( h * 8 / 10 )) 800 >/dev/null 2>&1 || true
+  sleep 2
+}
 row_found() {
   local s
   probe descMatches "$row_re" && return 0
@@ -512,7 +521,7 @@ until row_found; do
   budget
   [ "$(date +%s)" -lt "$first_deadline" ] || fail "no reading for this run's plant on My plants within ${FIRST_READING_MAX_S} s"
   for s in 1 2 3 4 5 6; do scroll_up; done
-  tap "${T[plants.refresh]}"
+  pull_to_refresh
   sleep 30
 done
 ok
