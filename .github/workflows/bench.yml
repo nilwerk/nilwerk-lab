@@ -726,13 +726,27 @@ jobs:
           [ -s "$nvs_bin" ] || fail "NVS partition generation produced no file"
           echo "3. provisioning: NVS partition built for board ${hw_id} (contents not shown)"
           # Every file from flash_files, in offset order, one write_flash call each.
+          # One write_flash with up to 3 attempts. A USB serial hiccup ("Failed to write to target RAM ... Checksum
+          # error") ends an attempt; the next one starts from the stub again. Tool output stays in a temp file.
+          write_part() { # write_part <offset> <file>
+            local try out rc
+            for try in 1 2 3; do
+              out="$(mktemp -p "$work")"; rc=0
+              "$esptool" --chip esp32c3 --port "$BENCH_ESP_PORT" write_flash "$1" "$2" < /dev/null > "$out" 2>&1 || rc=$?
+              if [ "$rc" = "0" ]; then rm -f "$out"; return 0; fi
+              echo "3. flash: write at $1 failed (attempt ${try}, rc ${rc}); last lines of esptool:"
+              { grep -a -E "ERROR|error|Checksum|fatal" "$out" || true; } | tail -n 3 | cut -c1-200
+              rm -f "$out"; sleep 3
+            done
+            fail "write_flash at $1 failed after 3 attempts (see the lines above)"
+          }
           while IFS=$'\t' read -r off path; do
             echo "3. flash: writing $(basename "$path") at ${off}"
-            "$esptool" --chip esp32c3 --port "$BENCH_ESP_PORT" write_flash "$off" "$path" < /dev/null
+            write_part "$off" "$path"
           done < "$work/flash.tsv"
           # The NVS partition is written last.
           echo "3. flash: writing nvs partition at ${nvs_off}"
-          "$esptool" --chip esp32c3 --port "$BENCH_ESP_PORT" write_flash "$nvs_off" "$nvs_bin" < /dev/null
+          write_part "$nvs_off" "$nvs_bin"
           echo "3. provisioning: build-setup files and NVS written to ${BENCH_ESP_PORT}"
           # Reset time of this step (A-139): step b waits for the setup window to close, counted from here. Not a secret.
           echo "BENCH_RESET_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
