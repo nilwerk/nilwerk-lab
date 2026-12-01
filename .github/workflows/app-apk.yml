@@ -25,6 +25,7 @@ on:
       - "projects/plant-monitor/app/**"
       - ".github/workflows/app-apk.yml"
   workflow_dispatch:
+  workflow_call:   # used by release.yml (tag push): same build, same checks, artifact plant-monitor-app-debug-<short sha>
 
 permissions:
   contents: read
