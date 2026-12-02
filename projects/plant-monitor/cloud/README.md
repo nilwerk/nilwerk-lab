@@ -78,7 +78,7 @@ projects/plant-monitor/cloud/test.sh                  # starts a throw-away loca
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres projects/plant-monitor/cloud/test.sh   # or an existing superuser server
 ```
 It checks: migration 1 is frozen (sha256 pinned); `db-schema.sql` == migration 1 + `20261122000009` (pg_dump --schema-only, public schema); RLS enabled on every table and user A cannot read, update, delete or forge
-rows of user B on each table (`test/rls_isolation.sql`); retention/roll-up (`test/retention.sql`, A-028: raw ~3 months,
+rows of user B on each table (`test/rls_isolation.sql`); roll-up cap after migration `..11` (`test/rollup_cap.sql`, F-09, A-170: n capped at 4, whole batch rolled up, raw rows kept); retention/roll-up (`test/retention.sql`, A-028: raw ~3 months,
 hourly roll-up 12 months); the Architect's `db-schema.test.sql` on the migrated DB; the edge functions end to end against that DB (`test/functions/api.test.ts`: claim, hash-only storage, 96-sample batch, replay idempotency, token isolation A vs B, revoked/released tokens, API roles locked out of the functions); `test/openapi_check.py` (code == OpenAPI; needs PyYAML) and Node >= 22.6.
 `test/mutation.sh` is the mutation check: 17 one-line mutants of the token-hash, auth, claim and idempotency logic, each must make the tests fail (`NW_ONLY=api test.sh` is its quick mode). A stub `auth` schema and the roles
 `anon/authenticated/service_role` replace what Supabase provides (`test/stub_auth.sql`, `test/grants.sql`).
