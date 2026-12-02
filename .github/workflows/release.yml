@@ -1,0 +1,154 @@
+# Release: runs when ANY tag is pushed. Builds the v1 firmware and the Android APK, collects the case files, images,
+# wiring and the README, and attaches everything to the GitHub release of that tag (created if it does not exist).
+# A tag with a "-" in it (for example v1.0.0-rc1) becomes a pre-release; v1.0.0 becomes a normal release.
+# No secrets. Two repository VARIABLES (public client values, same as bench.yml and app-apk.yml): SUPABASE_URL and
+# SUPABASE_PUBLISHABLE_KEY. Both are checked by the builds, which fail closed if they are missing or wrong.
+# The firmware is the SAME image the bench test uses (ci.yml / bench.yml setup image: sdkconfig.defaults;v1;setup;bench-ci).
+# It stays awake on USB and uploads once a minute; it is not the low-power production image. The release README says so.
+# Re-run: "Re-run all jobs" on the run of the tag. Files are replaced (--clobber), notes are kept.
+name: release
+
+on:
+  push:
+    tags: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  firmware:
+    name: Firmware (v1 image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Cloud API base URL (repository variable SUPABASE_URL, fail closed)
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL:-}" ]; then
+            echo "::error::Repository variable SUPABASE_URL is not set (Settings > Secrets and variables > Actions > Variables). Release build aborted."
+            exit 1
+          fi
+          re='^https://[a-z0-9-]+\.supabase\.co$'
+          if ! [[ "$SUPABASE_URL" =~ $re ]]; then
+            echo "::error::SUPABASE_URL must be https://<project-ref>.supabase.co, no path, no trailing slash. Release build aborted. The value is not printed."
+            exit 1
+          fi
+          umask 077
+          printf 'CONFIG_PLANT_API_BASE_URL="%s/functions/v1"\n' "$SUPABASE_URL" > projects/plant-monitor/firmware/sdkconfig.defaults.local
+          test -s projects/plant-monitor/firmware/sdkconfig.defaults.local
+
+      - name: ESP-IDF build (esp32c3, v1 board, setup flow on, same options as the bench image)
+        # Copied from bench.yml (job build-firmware). Pinned SHA: see the header of ci.yml.
+        uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1
+        with:
+          esp_idf_version: v5.4
+          target: esp32c3
+          path: projects/plant-monitor/firmware
+          command: |
+            set -e
+            rm -f sdkconfig.setup
+            idf.py -B build-setup -DIDF_TARGET=esp32c3 -DSDKCONFIG=sdkconfig.setup -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.v1;sdkconfig.defaults.setup;sdkconfig.defaults.bench-ci;sdkconfig.defaults.local" build size
+            grep -q "^CONFIG_PLANT_SETUP_FLOW=y" sdkconfig.setup
+            grep -q "^CONFIG_PLANT_BOARD_V1_SUPERMINI=y" sdkconfig.setup
+            grep -q "^CONFIG_BT_NIMBLE_ENABLED=y" sdkconfig.setup
+            if grep -q "^CONFIG_PLANT_SIM_MOCK_SENSORS=y" sdkconfig.setup; then echo "simulated sensors must be off"; exit 1; fi
+            grep -Eq "^CONFIG_PLANT_API_BASE_URL=.https://" sdkconfig.setup || { echo "sdkconfig.setup lacks CONFIG_PLANT_API_BASE_URL=https"; exit 1; }
+            if grep -Eq "^CONFIG_PLANT_API_BASE_URL=.*invalid" sdkconfig.setup; then echo "CONFIG_PLANT_API_BASE_URL is still the invalid placeholder"; exit 1; fi
+            test -s build-setup/plant_monitor.bin
+
+      - name: List the flash files named in flasher_args.json
+        id: files
+        working-directory: projects/plant-monitor/firmware/build-setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s flasher_args.json
+          files=$(jq -r '.flash_files[]' flasher_args.json)
+          test -n "$files"
+          for f in $files; do
+            case "$f" in
+              /*|*..*) echo "unsafe path in flasher_args.json: $f"; exit 1 ;;
+            esac
+            test -s "$f" || { echo "missing or empty flash file: $f"; exit 1; }
+          done
+          {
+            echo "paths<<PATHS_EOF"
+            echo "projects/plant-monitor/firmware/build-setup/flasher_args.json"
+            for f in $files; do echo "projects/plant-monitor/firmware/build-setup/$f"; done
+            echo "PATHS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload the flash files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-firmware
+          path: ${{ steps.files.outputs.paths }}
+          if-no-files-found: error
+          retention-days: 7
+
+  app:
+    name: Android APK
+    # Reuses app-apk.yml: same build, same fail-closed checks, same variables.
+    uses: ./.github/workflows/app-apk.yml
+    permissions:
+      contents: read
+
+  publish:
+    name: Attach files to the release
+    needs: [firmware, app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write   # create the release and upload its files
+      actions: read     # download the artifacts of this run
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Download the firmware and the APK of this run
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n release-firmware -D build/fw
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'plant-monitor-app-debug-*' -D build/apk
+          apks=(build/apk/*/*.apk build/apk/*.apk)
+          found=()
+          for a in "${apks[@]}"; do [ -f "$a" ] && found+=("$a"); done
+          [ "${#found[@]}" = "1" ] || { echo "::error::expected one APK, found ${#found[@]}"; exit 1; }
+          echo "APK=${found[0]}" >> "$GITHUB_ENV"
+
+      - name: Assemble the release files
+        run: |
+          set -euo pipefail
+          safe="${TAG//\//-}"
+          bash projects/plant-monitor/v1/release/assemble.sh "$safe" build/fw "$APK" dist
+
+      - name: Create or update the release and attach the files
+        run: |
+          set -euo pipefail
+          pre=()
+          case "$TAG" in *-*) pre=(--prerelease);; esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "Plant Monitor $TAG" --notes-file dist/README.md "${pre[@]}"
+          fi
+          echo "Release files for $TAG:"
+          gh release view "$TAG" --json assets --jq '.assets[].name'
