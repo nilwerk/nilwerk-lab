@@ -88,6 +88,11 @@ echo "== retention / roll-up (test/retention.sql)"
 newdb nw_test_ret no
 psqlx nw_test_ret -f test/retention.sql 2>&1 | sed 's/^psql:[^ ]* //'
 
+# --- 3b. roll-up cap (F-09, A-170, A-181; NFR-13): rollup_readings from migration 20261129000011 caps n at 4, rolls up the whole batch, never deletes raw rows
+echo "== roll-up cap (test/rollup_cap.sql)"
+newdb nw_test_rollup no
+psqlx nw_test_rollup -f test/rollup_cap.sql 2>&1 | sed 's/^psql:[^ ]* //'
+
 # --- 4. the Architect's 2.4 contract test (alerts, premium window, delete_plant, account cascade, retention) on the migrated DB
 echo "== 2.4 contract test (docs/interfaces/db-schema.test.sql) on the migrated DB"
 newdb nw_test_contract no
@@ -159,5 +164,5 @@ fi
 echo "== analytics (analytics/test/*.test.ts: pure functions, hand-computed fixtures)"
 node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-reporter=spec analytics/test/*.test.ts
 
-for d in nw_test_rls nw_test_ret nw_test_contract nw_test_api nw_test_export nw_test_mcp nw_test_analytics nw_test_apikeys nw_test_ct_src nw_test_ct_mig; do psqlx postgres -c "drop database if exists $d" >/dev/null; done
+for d in nw_test_rls nw_test_ret nw_test_rollup nw_test_contract nw_test_api nw_test_export nw_test_mcp nw_test_analytics nw_test_apikeys nw_test_ct_src nw_test_ct_mig; do psqlx postgres -c "drop database if exists $d" >/dev/null; done
 echo "ALL CLOUD TESTS PASSED"
