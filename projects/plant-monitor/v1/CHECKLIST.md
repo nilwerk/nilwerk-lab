@@ -49,7 +49,7 @@ Legend: `[x]` done with evidence · `[ ]` open · **Owner**: who acts next.
 
 - [x] Security and privacy checklist written (61 items). *Evidence: task 5.9 draft.*
 - [x] Decisions taken: F-02 device token in plain flash accepted for the demo (A-155); F-04 tips stay rule-based, live LLM off (A-156).
-- [ ] Open findings F-01 (pin on the device upload) and F-03 (photo storage policy) fixed or accepted. **Owner: Theo decides, Leo/Kai fix.**
+- [x] Open finding F-03 (photo storage policy) accepted for v1 (A-179, 1 Dec 2026), fix in v2. F-01 (pin on the device upload): closed in code (a071978, A-181 (1), 2 Dec); OTA path accepted for v1 under A-179. The F-01 pin is not yet compiled or checked on the live endpoint (security checklist F-08). **Owner: Theo (ADR), Firmware and Cloud backend fix in v2.**
 - [ ] Re-run of the checklist after the fixes. **Owner: Ines.**
 
 ## F. End-to-end and gates
@@ -80,6 +80,6 @@ Legend: `[x]` done with evidence · `[ ]` open · **Owner**: who acts next.
 2. Hardware: build 3 perfboards, charge-resistor and polarity checks, measure battery and accuracy (Peter, Arsany).
 3. Case: test print, then print and fit 3 boxes (Arsany).
 4. App: one phone run with a dev build, then the setup test (Leo, Arsany).
-5. Security: decide F-01 and F-03, re-run checklist (Theo, Leo, Kai, Ines).
+5. Security: F-03 accepted for v1 (A-179); F-01: closed in code (a071978, A-181 (1), 2 Dec); OTA path accepted for v1 under A-179; re-run done 2 Dec (Ines, `projects/plant-monitor/qa/security-checklist.md`). Needs Arsany: F-08 and F-09.
 6. Tests and gates: 5.6 end to end, 5.10 release review, G6 acceptance (Ines, Arsany).
 7. Handover docs, photos, retro (Nora, Poppy).
