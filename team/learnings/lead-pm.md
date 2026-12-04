@@ -39,3 +39,11 @@ Committed 11 items on 23 Nov: 3 agent builds (4.A6, 4.B5, 5.1) and 8 others (4.A
 | _none yet — filled at project end (task 6.7)_ | | | | | | |
 - Always show every agent's run time (start, end, agent minutes, human-equivalent range) in every status line, summary and report, also for extra rounds and requests outside the daily plan. Why: the owner uses the times for customer estimates (owner, 2026-11-14).
 - Record the Claude model used for every agent run in the Agent Log (Notes), so a per-model comparison is possible. Why: owner asked for model performance; the log did not carry it (2026-11-14).
+
+## Sprint S5 retro (4 Dec 2026): planning and review accuracy
+- **Log the Agent Log row in the same run, before the report.** *Why:* the 30 Nov to 3 Dec runs were never logged (the log stopped at 29 Nov) and had to be rebuilt from report time tables with approximate end times. *Source:* Agent Log rows 430 to 444, S5 retro.
+- **Set the review scope to TEAM section 8 before launching reviewers.** *Why:* the first review round asked for a Test line on every rule, which section 8 does not require (it covers rules about testing only). Two extra fix rounds followed. *Source:* S5 retro review, 4 Dec.
+- **Build every change list from a diff of the original playbook.** *Why:* "was N" labels were wrong in 4 of 6 drafts, though the text was right. *Source:* S5 retro re-review, 4 Dec (Theo, Ines).
+- **Send a fix round back to the same author (SendMessage), with the exact condition list.** *Why:* the author keeps its context, so each fix round took 5 to 10 minutes and nothing was re-explained. *Source:* S5 retro, 4 Dec.
+- **Check the Quality Gates tab and the latest Needs Arsany answer before writing a status line.** *Why:* the 3 Dec report read G5 before the A-182 waiver was recorded. *Source:* PR #290 review (Theo, Ines).
+- **Plan a sprint end by the Needs Arsany due dates, not by the sprint end.** *Why:* A-183 to A-186 fell due on the sprint's last day and blocked the review. *Source:* S5 report 3 Dec.
