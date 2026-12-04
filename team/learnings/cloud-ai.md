@@ -4,7 +4,7 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 
 ## Rules
 1. **Never show LLM output to a user without deterministic, unit-tested guardrails.** Guardrails run after the model and can veto it.
-   *Check:* a unit test in `cloud/test.sh` feeds one model output that the guardrail must veto, and fails if that output is returned.
+   *Check:* the tips guardrail tests in `projects/plant-monitor/cloud/tips/test/` (run by `projects/plant-monitor/cloud/test.sh`, section 6) must feed one model output the guardrail must veto. Confirm that case exists; if not, add it.
    *Why:* the model suggests, the rules decide; a guardrail that is not tested is not a guardrail.
    *Source:* FR-P02; role file (tips).
 
@@ -64,7 +64,7 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     *Source:* #117 (Ines), #139 (Ines), 19 Nov lessons.
 
 15. **On a destructive path, fail open for cleanup and fail loud for reporting.** A "nothing to lose" exception that opens a gate needs a guard against systematic use.
-    *Check:* a test makes the cleanup step fail and asserts that delete still completes and that "removed" is reported only when removal happened.
+    *Check:* none on main yet. Add a test that makes the cleanup step fail and asserts that delete still completes and that "removed" is reported only when removal happened.
     *Why:* a cleanup error must not block delete, but a report that says "removed" must be true; an all-null exception could be used to skip the export check (A-111).
     *Source:* #139 (Theo/Leo), #133 (Theo), 18 Nov and 19 Nov reports.
 
@@ -101,7 +101,7 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     *Source:* role file; TEAM.md §5.
 
 24. **Version every prompt file and test prompts with fixtures that assert constraints on the output, not exact text.**
-    *Check:* `cloud/test.sh` runs every prompt fixture and asserts constraints on the output, not exact text.
+    *Check:* none on main yet (no prompt-fixture runner in `projects/plant-monitor/cloud/test.sh`). Add a runner that asserts constraints on the output, not exact text.
     *Why:* exact-text tests break on every wording change and miss real violations.
     *Source:* role file (tips prompts).
 
