@@ -36,6 +36,7 @@ jobs:
       powerbudget: ${{ steps.d.outputs.powerbudget }}
       costs: ${{ steps.d.outputs.costs }}
       benchtests: ${{ steps.d.outputs.benchtests }}
+      v2pcb: ${{ steps.d.outputs.v2pcb }}
       v2: ${{ steps.d.outputs.v2 }}
     steps:
       - uses: actions/checkout@v4
@@ -105,6 +106,11 @@ jobs:
           gate costs "find $P/docs/costs -name 'test_*.py' 2>/dev/null | grep -q ." "$P/docs/costs/"
           # benchtests = offline tests of the bench scripts (job bench-tests). Only bench/ (the scripts and their tests live there). Never runs the bench itself.
           gate benchtests "test -f bench/firmware/test_wait_setup_window.sh" "bench/"
+          # v2pcb = ERC + DRC of the V2 KiCad boards (job v2-pcb). Path-gated to v2/: a change under v2/ turns it on.
+          # While v2/ has no KiCad project (main today) it skips, with a notice.
+          if find "$P/v2" -name '*.kicad_pro' 2>/dev/null | grep -q . && touched v2pcb "$P/v2/"; then echo "v2pcb=true" >> "$GITHUB_OUTPUT"
+          elif find "$P/v2" -name '*.kicad_pro' 2>/dev/null | grep -q .; then echo "v2pcb=false" >> "$GITHUB_OUTPUT"; echo "::notice::v2pcb skipped: no changes under $P/v2/"
+          else echo "v2pcb=false" >> "$GITHUB_OUTPUT"; echo "::notice::v2pcb skipped: no KiCad project under $P/v2/ yet"; fi
           # v2 = V2 host tests (job v2-host). Only v2/ changes turn it on. Skips cleanly while v2/ is absent (V2 branches not merged yet).
           gate v2 "test -d $P/v2" "$P/v2/"
           cat "$GITHUB_OUTPUT"
@@ -639,6 +645,50 @@ jobs:
       - name: "bench_artifacts (workflow text: upload if: failure() and always(), redaction check)"
         run: timeout 300 bash bench/app/test_bench_artifacts.sh
 
+  v2-pcb:
+    name: V2 sensor board ERC and DRC (errors only)
+    needs: detect
+    if: needs.detect.outputs.v2pcb == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      # The V2 boards are saved by KiCad 10.0.8 (generator_version 10.0), which KiCad 9 cannot read, so this job
+      # does not use the kicad/kicad:9.0 image of job pcb. Same image tag as the saved files.
+      image: kicad/kicad:10.0.8
+      # Same as job pcb: the image user (uid 1000) cannot write the runner's checkout files.
+      options: --user root
+    steps:
+      - uses: actions/checkout@v4
+      - name: ERC and DRC, errors only (every KiCad project under projects/plant-monitor/v2)
+        shell: bash
+        run: |
+          set -e
+          rm -rf v2-kicad-out && mkdir -p v2-kicad-out
+          found=0
+          while IFS= read -r pro; do
+            found=1
+            d="$(dirname "$pro")"; base="$(basename "$pro" .kicad_pro)"
+            sch="$d/$base.kicad_sch"; pcb="$d/$base.kicad_pcb"
+            out="v2-kicad-out/$base"; mkdir -p "$out"
+            echo "::group::$pro"
+            [ -f "$sch" ] || { echo "::error::no $sch next to the .kicad_pro, ERC cannot run"; exit 1; }
+            # --severity-error: only error violations fail the job. Warnings and the checks ignored in the project stay in the report.
+            kicad-cli sch erc --severity-error --exit-code-violations -o "$out/erc.rpt" "$sch" || { cat "$out/erc.rpt"; exit 1; }
+            if [ -f "$pcb" ]; then
+              kicad-cli pcb drc --severity-error --exit-code-violations -o "$out/drc.rpt" "$pcb" || { cat "$out/drc.rpt"; exit 1; }
+            else
+              echo "No $pcb yet: DRC skipped (ERC ran)."
+            fi
+            echo "::endgroup::"
+          done < <(find projects/plant-monitor/v2 -name '*.kicad_pro' | sort)
+          [ "$found" = 1 ] || { echo "No V2 KiCad project found: skipped."; exit 0; }
+      - uses: actions/upload-artifact@v4
+        if: always()   # keep the reports when ERC or DRC fails
+        with:
+          name: v2-kicad-reports
+          path: v2-kicad-out
+          if-no-files-found: ignore
+
   v2-host:
     name: V2 host tests (sensor, hub; cloud and app when they add host tests)
     needs: detect
@@ -678,7 +728,7 @@ jobs:
 
   summary:
     name: Final status
-    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests, v2-host]
+    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests, v2-pcb, v2-host]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -703,11 +753,12 @@ jobs:
             echo "| powerbudget | ${{ needs.powerbudget.result }} |"
             echo "| costs | ${{ needs.costs.result }} |"
             echo "| bench-tests | ${{ needs.bench-tests.result }} |"
+            echo "| v2-pcb | ${{ needs.v2-pcb.result }} |"
             echo "| v2-host | ${{ needs.v2-host.result }} |"
           } >> "$GITHUB_STEP_SUMMARY"
           # Detect must succeed: if it fails, every job is skipped and that must not look green.
           [ "${{ needs.detect.result }}" = "success" ] || { echo "Pipeline RED: Detect ${{ needs.detect.result }}"; exit 1; }
-          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}" "${{ needs.v2-host.result }}"; do
+          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}" "${{ needs.v2-pcb.result }}" "${{ needs.v2-host.result }}"; do
             if [ "$r" = "failure" ] || [ "$r" = "cancelled" ]; then echo "Pipeline RED"; exit 1; fi
           done
           echo "Pipeline GREEN (skipped = workstream not started yet)"
