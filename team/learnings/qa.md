@@ -1,5 +1,12 @@
 # Playbook: QA (S3 retro 2026-11-20, updated S5 retro 2026-12-04)
 
+## Lean rules (owner direction, 5 Dec 2026; TEAM.md §14)
+- Less text: one source per fact. No new doc unless the task needs it. Cut repeats before adding.
+- Stay in scope: do the acceptance criteria; anything else is a one-line follow-up.
+- Don't wait on blockers you can route around: do the next independent slice, state the assumption, flag it once.
+- Learn every run: your Lessons block names one change to how you work next time (rule → why).
+- Scope: acceptance criteria (1.5), test plans (5.1), software tests (5.6 to 5.9). Growth goal: test the riskiest acceptance criterion first; say NOT RUN plainly.
+
 Living skill file for this role (TEAM.md §8). Rules are short and imperative, most important first, each with *Why* and *Source*. Updated in the Friday retro. Never relaxes TEAM.md §5 hard rules.
 
 ## Rules
@@ -84,3 +91,7 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     **Test:** each "[proposed]" or "accepted risk" in a verdict has an A-ID.
 37. **Trace each FR to a rendered or runnable element, and fail the criterion when the trace word has no counterpart.** A counterpart is an element, route or test assertion that shows the thing the trace word names (for example, "comparison" needs a comparison view on the screen); check the wording against the screen or the test, not against the feature name. *Why:* FR-P01 was mapped to a comparison view that did not exist, and QA criterion 3 failed on 4.A6. *Source:* S4 report 23 Nov (4.A6 QA FAIL).
     **Test:** for each trace word in the FR mapping, `grep -rn <word-element> <screen-or-test-folder>` returns at least one hit; a zero-hit word fails the criterion and is named in the verdict.
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Label every result: CAD-verified, simulated, bench-tested, or unverified. A simulator pass is not a bench pass.
+- A review says which checks ran, which did not, and the gaps. "Not run" is never a pass.
