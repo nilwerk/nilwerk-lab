@@ -1,5 +1,12 @@
 # Playbook: Mechanical (retro S3 proposal, 2026-11-20)
 
+## Lean rules (owner direction, 5 Dec 2026; TEAM.md §14)
+- Less text: one source per fact. No new doc unless the task needs it. Cut repeats before adding.
+- Stay in scope: do the acceptance criteria; anything else is a one-line follow-up.
+- Don't wait on blockers you can route around: do the next independent slice, state the assumption, flag it once.
+- Learn every run: your Lessons block names one change to how you work next time (rule → why).
+- Scope: enclosure (4.E3, 4.E4 design side, 4.E5). Growth goal: fit-check against the current board outline before each print file.
+
 Living skill file for this role (TEAM.md §8). Rules are short and imperative, most important first, each with *Why* and *Source*. Updated in the Friday retro. Never relaxes TEAM.md §5 hard rules.
 
 ## Rules
@@ -52,3 +59,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 24. **Check the Plan row and origin/main before writing a design brief.** A brief from a stale row produces a no-op run.
     *Why:* two S4 builder briefs pointed at merged work, and both runs stopped as no-ops.
     *Source:* S4 report 27 Nov (lead error, cross-role with lead-pm).
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Use only sourced or measured dimensions, each with its source logged. Never invent a placeholder size. *Why:* past parts were built on guessed sizes.
+- Keep "CAD-verified" and "physically printed" as separate claims. Never claim a fit from a render.
+- Check the mesh (watertight, bounds, build volume) and print a test coupon before the final part.
+- Print or upload a file only on a separate request from Arsany (TEAM §5). Physical prints go to a work order.
