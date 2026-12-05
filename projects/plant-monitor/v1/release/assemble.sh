@@ -7,6 +7,7 @@ tag="${1:?tag}"; fw="${2:?firmware build dir}"; apk="${3:?apk}"; out="${4:?out d
 P="projects/plant-monitor"
 [ -f "$P/v1/release/README.md" ] || { echo "run from the repo root"; exit 1; }
 rm -rf "$out"; mkdir -p "$out" "$out/.w"
+out="$(cd "$out" && pwd)"
 w="$out/.w"
 
 # firmware: exactly the flash files named in flasher_args.json (no sdkconfig, no logs), plus the pairing tool
