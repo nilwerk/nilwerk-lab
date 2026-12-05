@@ -26,6 +26,8 @@ Needs only a C11 compiler and make.
 
 ## Not in this round (open, not verified)
 
+- Next slice: BLE advertising (the pair-mode advertisement and the NUS link). This PR has no BLE code;
+  the title no longer says BLE.
 - BLE advertising and the Nordic UART service (A-191) need the CH571F SDK. The packed
   line is the payload. A 1024-byte line must be chunked to the negotiated NUS MTU.
 - Sleep between readings, current per state (NFR-01) and the hardware button: not run.
