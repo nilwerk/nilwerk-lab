@@ -1,0 +1,10 @@
+(footprint "FD-001"
+	(version 20241229)
+	(generator "plant_buddy_gen_footprints")
+	(layer "F.Cu")
+	(descr "Global fiducial for JLCPCB PCBA: 1.0 mm copper dot, 2.0 mm solder-mask opening, excluded from BOM and position file")
+	(property "Reference" "FD**" (at 0 -1.8 0) (layer "F.SilkS") hide (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Value" "FD-001" (at 0 1.8 0) (layer "F.Fab") hide (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(attr smd exclude_from_pos_files exclude_from_bom)
+	(pad "1" smd circle (at 0 0) (size 1.0 1.0) (layers "F.Cu" "F.Paste" "F.Mask") (solder_mask_margin 0.5))
+)

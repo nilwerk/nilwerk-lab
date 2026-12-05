@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "plant_buddy") (type "KiCad") (uri "${KIPRJMOD}/plant_buddy.kicad_sym") (options "") (descr "Plant Buddy symbols generated from datasheet pin tables"))
+)

@@ -115,6 +115,21 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 27. **Mark dev-kit calibration points as placeholder ASSUMED until the owner measures air and water readings.** Do not read a clamped reading as a result.
     *Why:* placeholder points (dry 2800, wet 1200) clamped both bench readings to 100 %.
     *Source:* S4 report 25 Nov (calibration, WO-firmware-4.F1 step 8).
+28. **Record the exact orderable code, not a description.** Check it by exact code at the distributor and on the datasheet before it enters the BOM.
+    *Why:* "HX 3x4x2-2P-1.6N TACTILE SWITCH" was a description; PartsPlan returned no match for it and only the datasheet cover gave the code.
+    *Source:* PR 7.2 (SW1); `bom` and `lcsc` skills.
+29. **Check lifecycle (active / NRND / EOL) on the exact code, at two distributors, before keeping a part.**
+    *Why:* NCP15XH103F03RC had 230k stock at DigiKey and was still "Not For New Designs"; Mouser showed "End of Life".
+    *Source:* PR 7.2 (TH1), PartsPlan check_stock 5 Dec 2026; `bom` skill step 4.
+30. **Add fiducials and decide the panel before planning a PCBA order date.**
+    *Why:* JLCPCB PCBA needs fiducials and a panel or rail decision; a date set without them is a guess.
+    *Source:* PR 7.2; `jlcpcb` skill; pcb-design-expert PCBA release checklist item 2.
+31. **Dry-run every edit on a copy: count each match, expect the exact count, apply only if all match.**
+    *Why:* one part code sat in schematic, PCB, netlist, BOM, JLC BOM and stock snapshot; a silent miss leaves one file stale.
+    *Source:* PR 7.2; `bom` skill ("dry-run first").
+32. **Keep BOM and CPL one-to-one: the same designator set in both, with fiducials and test points excluded from both, checked before upload.**
+    *Why:* JLCPCB's upload rejects orphan designators; a BOM line with no CPL row is an unplaced part.
+    *Source:* PR 7.2; `jlcpcb` skill (3-step PCBA upload).
 
 ## Adopted from the Drive skills (5 Dec 2026; source: digest of the skills folder)
 - Source by exact MPN, JLCPCB/LCSC first, with a dated stock check. A catalogue listing is not orderable or assembly-eligible. *Why:* stock changes within hours.
