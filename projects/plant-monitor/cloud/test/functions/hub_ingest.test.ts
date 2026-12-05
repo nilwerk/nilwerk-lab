@@ -1,0 +1,147 @@
+// 7.7 hub-to-cloud ingest (V2 hub body on the existing /ingest). Requirements: FR-D01, FR-D04, NFR-06, A-192 (TLS, per-device token), A-193 (hub posts to /ingest).
+// Offline block: no database, RPC mocked. DB block: runs only when NW_TEST_DB_URL is set (cloud/test.sh), against the migrated database.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handleClaimToken, handleDeviceClaim, handleIngest } from "../../supabase/functions/_shared/handlers.ts";
+import { hubV2ToReport, validateHubV2, type Deps } from "../../supabase/functions/_shared/lib.ts";
+import { psql, psqlDeps } from "./psql_deps.ts";
+
+const T0 = 1798999000;                       // reading time, unix s (after MIN_TS)
+const DEV = "nw-aaaaaaaaaaaa";
+const readings = { moisture_pct: 41.2, moisture_raw: 1900, temp_c: 21.4, rh_pct: 48.0, lux: 320, vbat_mv: 3920 };
+const v2 = (extra: Record<string, unknown> = {}) => ({ schema_version: 1, device_id: DEV, seq: 7, uptime_s: 3600, ts: T0, fw: "2.0.0", readings, ...extra });
+
+// ---------------------------------------------------------------- offline: validation and reshaping
+test("7.7 accept: a V2 body with every reading present, and one with nulls, is valid", () => {
+  assert.equal(validateHubV2(v2()), null);
+  assert.equal(validateHubV2(v2({ readings: { moisture_pct: null, moisture_raw: null, temp_c: null, rh_pct: null, lux: null, vbat_mv: null } })), null);
+  const { fw: _fw, ...noFw } = v2();
+  assert.equal(validateHubV2({ ...noFw, readings: { temp_c: 20 } }), null, "fw and the other readings are optional");
+});
+
+test("7.7 reject: null readings (the whole object), missing token is tested in the handler, bad device_id, missing ts, unknown keys", () => {
+  assert.ok(validateHubV2(v2({ readings: null })), "readings: null is refused");
+  assert.ok(validateHubV2(v2({ readings: [] })), "readings as an array is refused");
+  assert.ok(validateHubV2(v2({ device_id: "plant-7" })), "device_id must be nw-<12 hex>");
+  assert.ok(validateHubV2(v2({ device_id: "nw-AAAAAAAAAAAA" })), "device_id is lower-case hex");
+  const { ts: _ts, ...noTs } = v2();
+  assert.ok(validateHubV2(noTs), "a reading without its time is refused (no clock, no idempotency key)");
+  assert.ok(validateHubV2(v2({ ts: 12345 })), "ts before 2023 is refused");
+  assert.ok(validateHubV2(v2({ readings: { temp_c: "21" } })), "a string reading is refused");
+  assert.ok(validateHubV2(v2({ readings: { ph: 6.5 } })), "an unknown reading is refused");
+  assert.ok(validateHubV2(v2({ schema_version: 2 })), "schema_version must be 1");
+  assert.ok(validateHubV2(v2({ seq: -1 })), "seq must be >= 0");
+  assert.ok(validateHubV2(v2({ sent_at: T0 })), "unknown top-level key refused");
+});
+
+test("7.7 null stays null: the reshaped sample holds null, never 0", () => {
+  const { fw: _f, ...noFw } = v2();
+  const body = { ...noFw, readings: { moisture_pct: null, temp_c: 21.4 } } as Record<string, unknown>;
+  const r = hubV2ToReport(body, 1798999100) as { samples: Record<string, unknown>[]; sent_at: number; device_id: string; fw?: string };
+  const s = r.samples[0];
+  assert.equal(s.moisture_pct, null);
+  assert.equal(s.moisture_raw, null, "a reading the hub did not send is null");
+  assert.equal(s.vbat_mv, null);
+  assert.equal(s.temp_c, 21.4);
+  assert.equal(s.ts, T0);
+  assert.equal(r.device_id, DEV);
+  assert.equal(r.sent_at, 1798999100, "sent_at is the server receive time: no clock correction for the hub");
+  assert.equal(r.fw, undefined, "no fw in the body: none in the report either");
+});
+
+// ---------------------------------------------------------------- offline: handler with a mocked RPC
+type Call = { name: string; args: Record<string, unknown> };
+function mockDeps(result: Record<string, unknown> = { server_time: 1, accepted: 1, duplicates: 0, implausible: 0, config: {} }) {
+  const calls: Call[] = [];
+  const deps: Deps = {
+    rpc: async (name, args) => { calls.push({ name, args }); return { data: result, error: null }; },
+    getUserId: async () => null, randomBytes: (n) => new Uint8Array(n).fill(1),
+    deleteUserPhotos: async () => null, deleteAuthUser: async () => null, signPhotoUrls: async () => ({ urls: {} }),
+  };
+  return { deps, calls };
+}
+const post = (body: unknown, headers: Record<string, string> = { authorization: "Bearer tok-hub" }) =>
+  new Request("https://x/ingest", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+test("7.7 reject: missing token -> 401 before any database call", async () => {
+  const { deps, calls } = mockDeps();
+  const r = await handleIngest(post(v2(), {}), deps);
+  assert.equal(r.status, 401);
+  assert.equal(calls.length, 0);
+});
+
+test("7.7 reject: plain HTTP (x-forwarded-proto http) -> 426 before any database call; https passes", async () => {
+  const { deps, calls } = mockDeps();
+  const plain = await handleIngest(post(v2(), { authorization: "Bearer tok-hub", "x-forwarded-proto": "http" }), deps);
+  assert.equal(plain.status, 426);
+  assert.equal((await plain.json() as any).error, "tls_required");
+  assert.equal(calls.length, 0, "nothing written over plain HTTP");
+  const tls = await handleIngest(post(v2(), { authorization: "Bearer tok-hub", "x-forwarded-proto": "https" }), deps);
+  assert.equal(tls.status, 200);
+});
+
+test("7.7 accept: V2 body reaches ingest_batch as one sample with the token hash, device_id and nulls kept", async () => {
+  const { deps, calls } = mockDeps();
+  const r = await handleIngest(post(v2({ readings: { ...readings, moisture_pct: null } })), deps);
+  assert.equal(r.status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].name, "ingest_batch");
+  const rep = calls[0].args.p_report as any;
+  assert.equal(rep.device_id, DEV);
+  assert.equal(rep.samples[0].moisture_pct, null);
+  assert.equal(rep.fw, "2.0.0");
+  assert.ok(!JSON.stringify(calls[0].args).includes("tok-hub"), "plaintext token never reaches the database call");
+});
+
+test("7.7 reject: readings null -> 400 and no database call", async () => {
+  const { deps, calls } = mockDeps();
+  const r = await handleIngest(post(v2({ readings: null })), deps);
+  assert.equal(r.status, 400);
+  assert.equal(calls.length, 0);
+});
+
+test("7.7 reject: unknown or foreign device_id -> 403 device_mismatch (the database decides, the handler passes it on)", async () => {
+  const { deps } = mockDeps({ error: "device_mismatch" });
+  const r = await handleIngest(post(v2({ device_id: "nw-000000000000" })), deps);
+  assert.equal(r.status, 403);
+  assert.equal((await r.json() as any).error, "device_mismatch");
+});
+
+test("NFR-06 kept: a v1 body that names a device is still refused (400), and v1 bodies skip the V2 path", async () => {
+  const { deps, calls } = mockDeps();
+  const v1 = { v: 1, sent_at: T0, trigger: "scheduled", fw: "0.1.0", samples: [{ ts: T0, moisture_pct: 40 }], device_id: DEV };
+  assert.equal((await handleIngest(post(v1), deps)).status, 400);
+  assert.equal(calls.length, 0);
+});
+
+// ---------------------------------------------------------------- database: the real ingest_batch (needs cloud/test.sh)
+const url = process.env.NW_TEST_DB_URL;
+const db = url ? { skip: false } : { skip: "NW_TEST_DB_URL not set (run via cloud/test.sh)" };
+const A = "00000000-0000-0000-0000-00000000000a";
+const dbDeps = url ? psqlDeps(url, { "jwt-a": A }) : (undefined as unknown as Deps);
+const q = (sql: string, vars?: Record<string, string>) => { const r = psql(url!, sql, vars); assert.ok(r.ok, r.err); return r.out; };
+
+test("7.7 DB: claim a device, then a V2 reading with null moisture is stored as NULL; a foreign or unknown device_id writes nothing", db, async () => {
+  const ct = await handleClaimToken(new Request("https://x/claim-token", { method: "POST", headers: { authorization: "Bearer jwt-a" } }), dbDeps);
+  const claimTok = (await ct.json() as any).claim_token;
+  const hw = "nw-7777777777aa";
+  const cl = await handleDeviceClaim(new Request("https://x/device-claim", { method: "POST", body: JSON.stringify({ hw_id: hw, claim_token: claimTok, fw: "1.0.0" }) }), dbDeps);
+  assert.equal(cl.status, 200);
+  const { device_token: tok, device_id: devId } = await cl.json() as any;
+  const send = (body: unknown) => handleIngest(new Request("https://x/ingest", { method: "POST", headers: { authorization: `Bearer ${tok}` }, body: JSON.stringify(body) }), dbDeps);
+
+  const ok = await send({ schema_version: 1, device_id: hw, seq: 1, uptime_s: 60, ts: T0, fw: "2.0.0", readings: { moisture_pct: null, moisture_raw: null, temp_c: 21.5, rh_pct: null, lux: null, vbat_mv: null } });
+  assert.equal(ok.status, 200);
+  assert.equal(q(`select (moisture_pct is null)::text || '/' || (moisture_raw is null)::text || '/' || (temp_c = 21.5)::text from public.readings where device_id = :'d'`, { d: devId }), "true/true/true", "null stored as NULL, not 0");
+  assert.equal(q(`select fw_version from public.devices where id = :'d'`, { d: devId }), "2.0.0");
+
+  const again = await send({ schema_version: 1, device_id: hw, seq: 2, uptime_s: 120, ts: T0 + 900, readings: { temp_c: 20 } });
+  assert.equal(again.status, 200);
+  assert.equal(q(`select fw_version from public.devices where id = :'d'`, { d: devId }), "2.0.0", "a report without fw keeps the stored fw");
+
+  const foreign = await send({ schema_version: 1, device_id: "nw-bbbbbbbbbbbb", seq: 3, uptime_s: 180, ts: T0 + 1800, readings: { temp_c: 19 } });
+  assert.equal(foreign.status, 403);
+  const unknown = await send({ schema_version: 1, device_id: "nw-000000000000", seq: 4, uptime_s: 240, ts: T0 + 2700, readings: { temp_c: 19 } });
+  assert.equal(unknown.status, 403);
+  assert.equal(q(`select count(*) from public.readings where device_id = :'d' and ts >= to_timestamp(:'t')`, { d: devId, t: String(T0 + 1800) }), "0", "nothing written for a refused device_id");
+});

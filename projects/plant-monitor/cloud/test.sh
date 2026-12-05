@@ -164,5 +164,13 @@ fi
 echo "== analytics (analytics/test/*.test.ts: pure functions, hand-computed fixtures)"
 node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-reporter=spec analytics/test/*.test.ts
 
-for d in nw_test_rls nw_test_ret nw_test_rollup nw_test_contract nw_test_api nw_test_export nw_test_mcp nw_test_analytics nw_test_apikeys nw_test_ct_src nw_test_ct_mig; do psqlx postgres -c "drop database if exists $d" >/dev/null; done
+# --- 5d. hub-to-cloud ingest 7.7 (V2 hub body on /ingest, A-192/A-193): offline cases always; DB cases (null stays NULL, device binding) on the migrated DB
+echo "== hub ingest 7.7 (test/functions/hub_ingest.test.ts)"
+newdb nw_test_hub yes
+if [ -n "${DATABASE_URL:-}" ]; then export NW_TEST_DB_URL="$BASE/nw_test_hub"
+else export NW_TEST_DB_URL="postgresql://postgres@/nw_test_hub?host=$TMP&port=$PORT"; fi
+node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-reporter=spec test/functions/hub_ingest.test.ts
+unset NW_TEST_DB_URL
+
+for d in nw_test_rls nw_test_ret nw_test_rollup nw_test_contract nw_test_api nw_test_export nw_test_mcp nw_test_hub nw_test_analytics nw_test_apikeys nw_test_ct_src nw_test_ct_mig; do psqlx postgres -c "drop database if exists $d" >/dev/null; done
 echo "ALL CLOUD TESTS PASSED"
