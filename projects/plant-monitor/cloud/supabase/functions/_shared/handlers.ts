@@ -1,6 +1,6 @@
 // Request handlers for the three 4.B2 edge functions. Pure functions of (Request, Deps): the Deno entry points in
 // ../<name>/index.ts wire Deps to supabase-js; the tests wire it to a local PostgreSQL. Contract: docs/interfaces/openapi.yaml.
-import { bearer, type Deps, err, json, readJson, sha256Hex, toBase64Url, toHex, validateReport } from "./lib.ts";
+import { bearer, hubV2ToReport, isHubV2, type Deps, err, json, readJson, sha256Hex, toBase64Url, toHex, validateHubV2, validateReport } from "./lib.ts";
 
 const methodNotAllowed = () => err(405, "method_not_allowed");
 const internal = () => err(500, "internal");   // never leak database messages
@@ -55,16 +55,29 @@ export async function handleDeviceClaim(req: Request, deps: Deps): Promise<Respo
  */
 export async function handleIngest(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== "POST") return methodNotAllowed();
+  // 7.7 / NFR-06: the endpoint is HTTPS only. The Supabase gateway terminates TLS; a request that reached us as plain HTTP is refused.
+  const proto = req.headers.get("x-forwarded-proto");
+  // Fail closed: the header must be present and equal https. An absent header is refused too (A-192).
+  if (proto === null || proto.trim().toLowerCase() !== "https") return err(426, "tls_required", "ingest accepts HTTPS only");
   const token = bearer(req);
   if (!token) return err(401, "token_invalid", "missing bearer token");
   const r = await readJson(req);
   if ("fail" in r) return r.fail;
-  const v = validateReport(r.body);
-  if (v) return err(v.status, v.status === 413 ? "payload_too_large" : "bad_request", v.message);
-  const { data, error } = await deps.rpc("ingest_batch", { p_token_hash: await sha256Hex(token), p_report: r.body });
+  // Hub V2 (7.7, A-193): one reading per request, reshaped into a v1 sample. Device v1 firmware keeps the v1 path unchanged.
+  let report: unknown = r.body;
+  if (isHubV2(r.body)) {
+    const hv = validateHubV2(r.body);
+    if (hv) return err(400, "bad_request", hv.message);
+    report = hubV2ToReport(r.body as Record<string, unknown>, Math.floor(Date.now() / 1000));
+  } else {
+    const v = validateReport(r.body);
+    if (v) return err(v.status, v.status === 413 ? "payload_too_large" : "bad_request", v.message);
+  }
+  const { data, error } = await deps.rpc("ingest_batch", { p_token_hash: await sha256Hex(token), p_report: report });
   if (error || !data) return internal();
   const d = data as Record<string, unknown>;
   if (d.error === "token_invalid" || d.error === "token_revoked") return err(401, d.error as string);
+  if (d.error === "device_mismatch") return err(403, "device_mismatch", "device_id is not the device of this token");
   if (d.error) return internal();
   return json(200, d);
 }

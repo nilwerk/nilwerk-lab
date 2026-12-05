@@ -1,0 +1,12 @@
+(footprint "SOIL_PROBE_7x24mm"
+	(version 20241229)
+	(generator "plant_buddy_gen_footprints")
+	(layer "F.Cu")
+	(descr "Capacitive soil electrode, copper under solder mask (no opening)")
+	(property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (uuid "7ca0e1c2-2400-4286-bad0-c25ffbccf2a1") (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Value" "SOIL_PROBE_7x24mm" (at 0 2 0) (layer "F.Fab") (uuid "c4f24dce-3b3e-4c51-89c4-7ffa4df6a2dd") (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(attr smd exclude_from_pos_files exclude_from_bom)
+	(pad "1" smd roundrect (at 0.000 0.000) (size 7.000 24.000) (layers "F.Cu") (roundrect_rratio 0.12) (uuid "d0a11654-17b5-4b28-b249-7c379edc574a"))
+	(fp_rect (start -3.750 -12.250) (end 3.750 12.250) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd") (uuid "7f8ce484-8bf1-4ca8-8d59-69b781989651"))
+	(fp_text user "SOIL" (at 0.000 0.000 0) (layer "F.Fab") (uuid "3ba6827d-acf3-453d-af4b-e8dcff8ed268") (effects (font (size 1.00 1.00) (thickness 0.12))))
+)

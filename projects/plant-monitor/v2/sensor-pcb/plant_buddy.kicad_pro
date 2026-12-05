@@ -1,0 +1,24 @@
+{
+  "board": {
+    "design_settings": {
+      "defaults": {},
+      "rules": {}
+    }
+  },
+  "meta": {
+    "filename": "plant_buddy.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "drawing": {},
+    "legacy_lib_dir": "",
+    "legacy_lib_list": []
+  },
+  "sheets": [
+    [
+      "654b9ff7-a47b-49ac-ae53-883445b5e7a9",
+      "Root"
+    ]
+  ],
+  "text_variables": {}
+}
