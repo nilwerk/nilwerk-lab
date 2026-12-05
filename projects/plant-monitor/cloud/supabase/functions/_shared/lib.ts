@@ -69,13 +69,15 @@ export function validateReport(r: unknown): { status: 400 | 413; message: string
   const bad = (message: string) => ({ status: 400 as const, message });
   if (!isObj(r)) return bad("body must be an object");
   if (Array.isArray(r.samples) && r.samples.length > MAX_SAMPLES) return { status: 413, message: `more than ${MAX_SAMPLES} samples` };
-  let e = noExtra(r, ["v", "sent_at", "trigger", "fw", "model", "forecast_h", "cal", "ota", "samples", "events"], "report");
+  let e = noExtra(r, ["v", "sent_at", "trigger", "fw", "sensor_id", "model", "forecast_h", "cal", "ota", "samples", "events"], "report");
   if (e) return bad(e);
   for (const k of ["v", "sent_at", "trigger", "fw", "samples"]) if (!(k in r)) return bad(`missing field '${k}'`);
   if (r.v !== 1) return bad("v must be 1");
   if (!isInt(r.sent_at) || r.sent_at < MIN_TS) return bad("sent_at must be unix seconds >= 1700000000");
   if (!["scheduled", "critical", "reconnect"].includes(r.trigger as string)) return bad("trigger must be scheduled|critical|reconnect");
   if (typeof r.fw !== "string" || r.fw.length > 32) return bad("fw must be a string of at most 32 chars");
+  // ADR-019a (A-196): the per-sensor id. Its match with the token's device is checked in ingest_batch (device_mismatch), not here.
+  if ("sensor_id" in r && (typeof r.sensor_id !== "string" || r.sensor_id.length > 64 || !/^nw-[0-9a-f]{12}$/.test(r.sensor_id))) return bad("sensor_id must match ^nw-[0-9a-f]{12}$");
   if ("model" in r && (typeof r.model !== "string" || r.model.length > 32)) return bad("model must be a string of at most 32 chars");
   if ("forecast_h" in r && r.forecast_h !== null && (!isNum(r.forecast_h) || r.forecast_h < 0 || r.forecast_h > 72)) return bad("forecast_h must be null or 0..72");
   if ("cal" in r) {

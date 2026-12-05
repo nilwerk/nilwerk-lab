@@ -38,6 +38,7 @@ test("4.B2b: key names prefer the new model, fall back to the legacy names the h
 test("FR-D04: validateReport agrees with device-report.schema.json fixtures (valid accepted, invalid rejected, 193 samples -> 413)", () => {
   const valid = JSON.parse(readFileSync(join(fx, "device-report.valid.json"), "utf8"));
   assert.equal(validateReport(valid), null);
+  assert.equal(validateReport(JSON.parse(readFileSync(join(fx, "device-report.sensor-id.json"), "utf8"))), null, "ADR-019a: top-level sensor_id accepted");
   for (const f of readdirSync(join(fx, "invalid"))) {
     const v = validateReport(JSON.parse(readFileSync(join(fx, "invalid", f), "utf8")));
     assert.ok(v, `${f} must be rejected`);

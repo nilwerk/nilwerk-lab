@@ -11,6 +11,7 @@
     "sent_at": { "type": "integer", "minimum": 1700000000, "description": "Device clock, unix seconds, SNTP-synced before sending. The device must not send before a successful SNTP sync (it keeps buffering). Server skew = received_at - sent_at; ts of every sample is shifted by it if |skew| > 120 s." },
     "trigger": { "enum": ["scheduled", "critical", "reconnect"], "description": "scheduled = hourly (FR-D02); critical = immediate report on a critical event (FR-E03); reconnect = first report after an offline period (FR-D04)." },
     "fw": { "type": "string", "maxLength": 32, "description": "Running firmware version, e.g. 0.3.1." },
+    "sensor_id": { "type": "string", "maxLength": 64, "pattern": "^nw-[0-9a-f]{12}$", "description": "Per-sensor identity (ADR-019a, A-196): the sensor the batch comes from, nw- plus 12 lower-case hex (same form as the device hw_id). Hub posts send it. It must equal the device hw_id of the token; otherwise 403 device_mismatch and nothing is written. Optional, so v1 device posts are unchanged." },
     "model": { "type": "string", "maxLength": 32, "description": "Running model-set version (edge AI, FR-D05)." },
     "forecast_h": { "type": ["number", "null"], "minimum": 0, "maximum": 72, "description": "Model A output, hours until the dry threshold; null = no forecast yet (model has not produced one); 72.0 = 72 h or more (app shows '> 3 days'). FR-E01, UC-08." },
     "cal": {

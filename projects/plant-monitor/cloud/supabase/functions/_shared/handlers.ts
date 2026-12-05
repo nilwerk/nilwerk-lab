@@ -77,7 +77,7 @@ export async function handleIngest(req: Request, deps: Deps): Promise<Response> 
   if (error || !data) return internal();
   const d = data as Record<string, unknown>;
   if (d.error === "token_invalid" || d.error === "token_revoked") return err(401, d.error as string);
-  if (d.error === "device_mismatch") return err(403, "device_mismatch", "device_id is not the device of this token");
+  if (d.error === "device_mismatch") return err(403, "device_mismatch", "device_id or sensor_id is not the device of this token");
   if (d.error) return internal();
   return json(200, d);
 }

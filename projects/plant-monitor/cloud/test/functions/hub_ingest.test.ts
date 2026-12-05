@@ -133,12 +133,36 @@ test("7.7 body = device-report.schema.json v1: the hub's v1 body (v, sent_at, tr
   assert.deepEqual(calls[0].args.p_report, v1, "the v1 report reaches ingest_batch as sent");
 });
 
-test("7.7 schema: a per-sensor sensor_id is NOT in device-report v1 yet, so it is refused (added only by ADR-019a, PR #306)", async () => {
+test("ADR-019a (A-196): a top-level sensor_id in the v1 report is accepted and forwarded unchanged", async () => {
   const { deps, calls } = mockDeps();
-  const withSensor = { v: 1, sent_at: T0, trigger: "scheduled", fw: "0.3.1", samples: [{ ts: T0, sensor_id: "s1", moisture_pct: 40 }] };
+  const withSensor = { v: 1, sent_at: T0, trigger: "scheduled", fw: "0.3.1", sensor_id: DEV, samples: [{ ts: T0, moisture_pct: 40 }] };
   const r = await handleIngest(post(withSensor), deps);
-  assert.equal(r.status, 400);
+  assert.equal(r.status, 200);
+  assert.deepEqual(calls[0].args.p_report, withSensor);
+});
+
+test("ADR-019a: a sensor_id in a sample (not top-level) is an unknown field -> 400, no database call", async () => {
+  const { deps, calls } = mockDeps();
+  const inSample = { v: 1, sent_at: T0, trigger: "scheduled", fw: "0.3.1", samples: [{ ts: T0, sensor_id: DEV, moisture_pct: 40 }] };
+  assert.equal((await handleIngest(post(inSample), deps)).status, 400);
   assert.equal(calls.length, 0);
+});
+
+test("ADR-019a: a malformed sensor_id (not nw- plus 12 lower-case hex, or longer than 64) -> 400, no database call", async () => {
+  for (const sensor_id of ["sensor-1", "nw-AAAAAAAAAAAA", "nw-aaaaaaaaaaa", 12, "nw-aaaaaaaaaaaa-" + "x".repeat(60)]) {
+    const { deps, calls } = mockDeps();
+    const body = { v: 1, sent_at: T0, trigger: "scheduled", fw: "0.3.1", sensor_id, samples: [{ ts: T0, moisture_pct: 40 }] };
+    assert.equal((await handleIngest(post(body), deps)).status, 400, JSON.stringify(sensor_id));
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("ADR-019a: a sensor_id that is not the token's device -> 403 device_mismatch (the database decides)", async () => {
+  const { deps } = mockDeps({ error: "device_mismatch" });
+  const body = { v: 1, sent_at: T0, trigger: "scheduled", fw: "0.3.1", sensor_id: "nw-000000000000", samples: [{ ts: T0, moisture_pct: 40 }] };
+  const r = await handleIngest(post(body), deps);
+  assert.equal(r.status, 403);
+  assert.equal((await r.json() as any).error, "device_mismatch");
 });
 
 // ---------------------------------------------------------------- database: the real ingest_batch (needs cloud/test.sh)
@@ -171,4 +195,25 @@ test("7.7 DB: claim a device, then a V2 reading with null moisture is stored as 
   const unknown = await send({ schema_version: 1, device_id: "nw-000000000000", seq: 4, uptime_s: 240, ts: T0 + 2700, readings: { temp_c: 19 } });
   assert.equal(unknown.status, 403);
   assert.equal(q(`select count(*) from public.readings where device_id = :'d' and ts >= to_timestamp(:'t')`, { d: devId, t: String(T0 + 1800) }), "0", "nothing written for a refused device_id");
+});
+
+test("ADR-019a DB: a v1 report with the token's sensor_id is stored; a foreign sensor_id is 403 device_mismatch and writes nothing", db, async () => {
+  const ct = await handleClaimToken(new Request("https://x/claim-token", { method: "POST", headers: { authorization: "Bearer jwt-a" } }), dbDeps);
+  const claimTok = (await ct.json() as any).claim_token;
+  const hw = "nw-8888888888aa";
+  const cl = await handleDeviceClaim(new Request("https://x/device-claim", { method: "POST", body: JSON.stringify({ hw_id: hw, claim_token: claimTok, fw: "1.0.0" }) }), dbDeps);
+  assert.equal(cl.status, 200);
+  const { device_token: tok, device_id: devId } = await cl.json() as any;
+  const send = (body: unknown) => handleIngest(new Request("https://x/ingest", { method: "POST", headers: { authorization: `Bearer ${tok}`, "x-forwarded-proto": "https" }, body: JSON.stringify(body) }), dbDeps);
+
+  // sent_at = server clock, so no skew shift is applied to the sample time (ingest_batch shifts ts by the skew when |skew| > 120 s).
+  const now = Math.floor(Date.now() / 1000);
+  const ok = await send({ v: 1, sent_at: now, trigger: "scheduled", fw: "2.0.0", sensor_id: hw, samples: [{ ts: now, moisture_pct: 40.5, temp_c: 21 }] });
+  assert.equal(ok.status, 200);
+  assert.equal(q(`select count(*) from public.readings where device_id = :'d' and ts = to_timestamp(:'t')`, { d: devId, t: String(now) }), "1", "the sample is stored for the token's device");
+
+  const foreign = await send({ v: 1, sent_at: now, trigger: "scheduled", fw: "2.0.0", sensor_id: "nw-bbbbbbbbbbbb", samples: [{ ts: now + 900, moisture_pct: 39 }] });
+  assert.equal(foreign.status, 403);
+  assert.equal((await foreign.json() as any).error, "device_mismatch");
+  assert.equal(q(`select count(*) from public.readings where device_id = :'d' and ts = to_timestamp(:'t')`, { d: devId, t: String(now + 900) }), "0", "nothing written for a foreign sensor_id");
 });
