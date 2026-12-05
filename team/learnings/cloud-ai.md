@@ -148,5 +148,17 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     *Why:* the per-sensor id needed a schema change, and that change had to be decided before the code used it.
     *Source:* PR #306.
 
+34. **Mutate the migration that holds the live function body, and name it in the mutant.** When a later migration uses `create or replace`, a mutant on an earlier copy is overwritten and survives.
+    *Why:* the ingest mutants (SQL-15, SQL-16) target migration 13 for this reason; mutation.sh already documents it for SQL-2 and the RLS policy.
+    *Source:* PR for ADR-019a (Sana, 5 Dec 2026).
+
+35. **Compare the live migration versions with the file names before a runbook says "apply".** The live project records its own version IDs when a migration is applied by hand.
+    *Why:* 12 and 13 were live as 20261205225606 and 20261205225614, so `supabase db push` would not see the files as applied and would run them again.
+    *Source:* DEPLOY-INGEST.md step 2 (owner-supplied IDs, Dec 2026).
+
+36. **Write a smoke body from the schema the ADR accepted, not from an earlier PR's body.** A smoke test built from a superseded body proves the wrong contract.
+    *Why:* step 5 still carried the hub V2 body after ADR-019a made the v1 device report the one body.
+    *Source:* ADR-019a decision 1; DEPLOY-INGEST.md step 5.
+
 ## Adopted from the Drive skills (5 Dec 2026)
 - Parametric models: every dimension named and in mm, checked for validity and bounding box before a render is trusted.
