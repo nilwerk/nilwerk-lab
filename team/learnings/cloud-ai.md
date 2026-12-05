@@ -132,5 +132,21 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     *Why:* the 4.B2c caption carried a PR number, a review ID and migration wording (Needs Arsany content).
     *Source:* Theo on #144 (20 Nov).
 
+30. **A mutation search string must follow the call shape after any API change.** Update the pattern in the same PR as the API change.
+    *Why:* TS-2 broke when the ingest moved to the batch call, and the suite reported a missing pattern, not a real failure.
+    *Source:* PR #303 CI.
+
+31. **Fail closed on the forwarding header: refuse unless it is present and equals `https`.**
+    *Why:* a missing header passed the plain-HTTP check.
+    *Source:* PR #303 QA.
+
+32. **Keep the body in line with the schema the receiver validates.** The schema is the contract, and an unknown field is refused.
+    *Why:* the receiver refuses any field the schema does not list (ADR-019a).
+    *Source:* ADR-019a, PR #306.
+
+33. **Do not invent a field the schema lacks; add it in the ADR first.**
+    *Why:* the per-sensor id needed a schema change, and that change had to be decided before the code used it.
+    *Source:* PR #306.
+
 ## Adopted from the Drive skills (5 Dec 2026)
 - Parametric models: every dimension named and in mm, checked for validity and bounding box before a render is trusted.
