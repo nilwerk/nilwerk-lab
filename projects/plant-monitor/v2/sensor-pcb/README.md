@@ -8,3 +8,4 @@
 - **Fix 3, SW1:** exact orderable code `HX 3x4x2-2P-1.6N` (LCSC C49234124, printed on the datasheet cover). LCSC stock 159,280 on 2026-12-05.
 - **Not imported (by choice):** Gerber zip and layers, freerouting logs and `.ses`, `plant_buddy.net.xml`, `build_pcb.py`, `drc_run.py`, `sync_fields.py`, STEP, PDFs, PNG renders.
 - `erc.rpt` and `drc.json` are the 2026-12-01 release reports and do not cover the three fixes. Re-run needed.
+- ERC/DRC re-run for the current design: 2026-12-05, CI job "V2 sensor board ERC and DRC (errors only)" on branch `agent/devops/7.2-erc-run` (Kai).
