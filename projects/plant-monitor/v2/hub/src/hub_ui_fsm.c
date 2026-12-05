@@ -1,5 +1,7 @@
 #include "hub_ui_fsm.h"
 
+#include <stdio.h>
+
 ui_state_t ui_next(ui_state_t state, ui_event_t event) {
     switch (state) {
     case UI_HOME:
@@ -14,4 +16,16 @@ ui_state_t ui_next(ui_state_t state, ui_event_t event) {
         return UI_PAIR_MODE;
     }
     return state;
+}
+
+int ui_format_reading(char *buf, size_t cap, bool present, int32_t value, const char *unit) {
+    int n;
+    if (buf == NULL || unit == NULL || cap == 0) return -1;
+    if (present) {
+        n = snprintf(buf, cap, "%ld%s", (long)value, unit);
+    } else {
+        n = snprintf(buf, cap, "%s", UI_NO_DATA_TEXT);
+    }
+    if (n < 0 || (size_t)n >= cap) return -1;
+    return n;
 }

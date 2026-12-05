@@ -242,6 +242,27 @@ static void test_touch_ignores_irrelevant_events(void) {
     CHECK(ui_next(UI_PAIR_MODE, UI_EV_TAP_SENSORS) == UI_PAIR_MODE);
 }
 
+/* AC-09 (plan 7.4): null shows "no data" on the OLED; a null never becomes 0. */
+static void test_ui_null_shows_no_data_not_zero(void) {
+    char b[16];
+    CHECK(ui_format_reading(b, sizeof b, false, 0, " %") == 7);
+    CHECK(strcmp(b, "no data") == 0);
+    CHECK(strcmp(b, "0 %") != 0);
+    CHECK(ui_format_reading(b, sizeof b, false, 0, " lx") == 7);
+    CHECK(strcmp(b, "no data") == 0);
+    CHECK(ui_format_reading(b, sizeof b, false, 0, " mV") == 7);
+    CHECK(strcmp(b, "no data") == 0);
+    /* a valid zero stays a value */
+    CHECK(ui_format_reading(b, sizeof b, true, 0, " %") == 3);
+    CHECK(strcmp(b, "0 %") == 0);
+    CHECK(ui_format_reading(b, sizeof b, true, 41, " %") == 4);
+    CHECK(strcmp(b, "41 %") == 0);
+    /* does not fit, or bad arguments: -1, nothing to show */
+    CHECK(ui_format_reading(b, 4, false, 0, "") == -1);
+    CHECK(ui_format_reading(NULL, sizeof b, false, 0, "") == -1);
+    CHECK(ui_format_reading(b, sizeof b, true, 1, NULL) == -1);
+}
+
 /* ---- ingest client ---------------------------------------------------- */
 
 typedef struct {
@@ -359,6 +380,7 @@ int main(void) {
     test_forecast_missing_is_unknown();
     test_touch_transitions();
     test_touch_ignores_irrelevant_events();
+    test_ui_null_shows_no_data_not_zero();
     test_ingest_refuses_plain_http();
     test_report_post_refuses_plain_http();
     test_ingest_post_over_tls_interface();
