@@ -3,7 +3,7 @@
 // null = no forecast yet (shown as "no data", never as 0); 72 = 72 h or more (docs/interfaces/device-report.schema.json: app shows "more than 3 days").
 // ASSUMPTION (not in the repo): "dry soon" = forecast at or under DRY_SOON_HOURS. The value is a proposal for the owner to confirm.
 
-/** Hours at or under which the badge says "dry soon". Proposal, to be confirmed by the owner. */
+/** [proposed] Hours at or under which the badge says "dry soon". Not confirmed by the owner (open question for Arsany, PR #302). */
 export const DRY_SOON_HOURS = 24;
 /** The device caps the forecast at 72 h (schema maximum). */
 export const FORECAST_CAP_HOURS = 72;

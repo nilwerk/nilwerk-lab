@@ -19,6 +19,9 @@ const BADGE_KEY: Record<ForecastBadge, string> = { dry_soon: 'dashboard.latest.b
 
 const orNoData = (v: number | null, fmt: (n: number) => string): string => (v === null ? t('dashboard.latest.noData') : fmt(v));
 
+/** One reading row per sensor: the cloud's sensor id when sent, else the device id (today one device per plant). */
+const sensorKey = (p: PlantSummary): string => p.sensorId ?? p.deviceId ?? 'none';
+
 /** Forecast text under the badge. The device caps the forecast at 72 h (more than 3 days). */
 function forecastText(h: number | null | undefined): string {
   if (typeof h !== 'number' || !Number.isFinite(h)) return t('dashboard.latest.noData');
@@ -44,7 +47,7 @@ function LatestPlant({ p }: { p: PlantSummary }) {
   const badge = forecastBadge(p.forecastH);
   if (!p.deviceId) {
     return (
-      <ListItem testID={`latest-${p.id}`}>
+      <ListItem testID={`latest-${p.id}-none`}>
         <SectionTitle>{p.name}</SectionTitle>
         <Body muted>{t('dashboard.latest.noSensor')}</Body>
       </ListItem>
@@ -52,8 +55,9 @@ function LatestPlant({ p }: { p: PlantSummary }) {
   }
   const l = p.latest;
   return (
-    <ListItem testID={`latest-${p.id}`}>
+    <ListItem testID={`latest-${p.id}-${sensorKey(p)}`}>
       <SectionTitle>{p.name}</SectionTitle>
+      <Caption>{t('dashboard.latest.sensor', { sensor: p.sensorId ?? p.deviceName ?? p.deviceId })}</Caption>
       <ForecastBadgeChip badge={badge} />
       <Body>{t('dashboard.latest.forecast', { text: forecastText(p.forecastH) })}</Body>
       {l ? <Caption>{t('dashboard.latest.at', { time: fmtHour(l.ts) })}</Caption> : <Caption>{t('dashboard.latest.none')}</Caption>}
@@ -94,7 +98,7 @@ export function LatestReadingsSection() {
         </Stack>
       ) : null}
       {state.status === 'ready' && state.plants.length === 0 ? <Body muted>{t('dashboard.latest.noPlants')}</Body> : null}
-      {state.status === 'ready' ? state.plants.map((p) => <LatestPlant key={p.id} p={p} />) : null}
+      {state.status === 'ready' ? state.plants.map((p) => <LatestPlant key={`${p.id}-${sensorKey(p)}`} p={p} />) : null}
     </Card>
   );
 }

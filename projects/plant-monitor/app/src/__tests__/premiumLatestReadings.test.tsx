@@ -9,7 +9,7 @@ import { createFakeAuth } from '../auth/fakeAuth';
 import { PremiumDashboardScreen } from '../screens/PremiumDashboardScreen';
 import { PlantsProvider } from '../plants/PlantsContext';
 import { unconfiguredPlants } from '../plants/unconfiguredPlants';
-import { createRealPlants, toSummary } from '../plants/realPlants';
+import { createRealPlants, SENSOR_ID_FIELD, toSummary } from '../plants/realPlants';
 import { forecastBadge, DRY_SOON_HOURS } from '../plants/forecast';
 import { PlantsError, type PlantSummary, type PlantsService } from '../plants/types';
 import type { AnalyticsService } from '../analytics/analyticsApi';
@@ -87,8 +87,8 @@ describe('premium latest readings: plan gate (FR-P04)', () => {
 describe('premium latest readings: content (FR-E01, FR-P01)', () => {
   test('latest values and the forecast badge per plant, from the response', async () => {
     await mount(true, plantsMock(async () => [basil, cactus]));
-    expect(await screen.findByTestId('latest-p-basil')).toBeTruthy();
-    const b = screen.getByTestId('latest-p-basil');
+    expect(await screen.findByTestId('latest-p-basil-d-1')).toBeTruthy();
+    const b = screen.getByTestId('latest-p-basil-d-1');
     expect(b).toBeTruthy();
     expect(screen.getByText('OK')).toBeTruthy();
     expect(screen.getByText('Dry soon')).toBeTruthy();
@@ -104,7 +104,7 @@ describe('premium latest readings: content (FR-E01, FR-P01)', () => {
 
   test('null values show as "no data" and never as 0', async () => {
     await mount(true, plantsMock(async () => [cactus]));
-    await screen.findByTestId('latest-p-cactus');
+    await screen.findByTestId('latest-p-cactus-d-1');
     expect(screen.getByText(t('dashboard.latest.temp', { value: 'no data' }))).toBeTruthy();
     expect(screen.getByText(t('dashboard.latest.rh', { value: 'no data' }))).toBeTruthy();
     expect(screen.getByText(t('dashboard.latest.lux', { value: 'no data' }))).toBeTruthy();
@@ -138,13 +138,41 @@ describe('premium latest readings: content (FR-E01, FR-P01)', () => {
   });
 });
 
+describe('premium latest readings: one reading per sensor (A-196, ADR-019a pending)', () => {
+  test('each sensor row shows its own reading; the sensor id from the cloud labels it', async () => {
+    const s1 = plant({ id: 'p-basil', name: 'Basil', deviceId: 'd-1', sensorId: 'sen-a', forecastH: 30, latest: { ts: '2026-12-05T10:00:00Z', moisturePct: 38.2, tempC: 21.4, rhPct: 48, lux: 1240, vbatMv: 3820 } });
+    const s2 = plant({ id: 'p-basil', name: 'Basil', deviceId: 'd-2', sensorId: 'sen-b', forecastH: 6, latest: { ts: '2026-12-05T10:00:00Z', moisturePct: 12, tempC: 19, rhPct: null, lux: null, vbatMv: 3500 } });
+    await mount(true, plantsMock(async () => [s1, s2]));
+    expect(await screen.findByTestId('latest-p-basil-sen-a')).toBeTruthy();
+    expect(screen.getByTestId('latest-p-basil-sen-b')).toBeTruthy();
+    expect(screen.getByText(t('dashboard.latest.sensor', { sensor: 'sen-a' }))).toBeTruthy();
+    expect(screen.getByText(t('dashboard.latest.sensor', { sensor: 'sen-b' }))).toBeTruthy();
+    expect(screen.getByText(t('dashboard.latest.soil', { value: '38.2 %' }))).toBeTruthy();
+    expect(screen.getByText(t('dashboard.latest.soil', { value: '12.0 %' }))).toBeTruthy();
+    expect(screen.getByText(t('dashboard.latest.rh', { value: 'no data' }))).toBeTruthy();
+  });
+
+  test('without a cloud sensor id, the row is keyed and labelled by the device', async () => {
+    await mount(true, plantsMock(async () => [basil]));
+    expect(await screen.findByTestId('latest-p-basil-d-1')).toBeTruthy();
+    expect(screen.getByText(t('dashboard.latest.sensor', { sensor: 'NW-d1' }))).toBeTruthy();
+  });
+
+  test('the row maps sensor_id from plant_status when sent, and stays absent (not 0, not a crash) when not', () => {
+    const base = { plant_id: 'p1', name: 'Basil', location_type: 'house', area: null, soil_type: 'potting', device_id: 'd1', device_name: null, last_seen_at: null, open_alerts: [], dry_threshold_pct: 25, wet_threshold_pct: 85, forecast_h: 6, reading_ts: null };
+    expect(toSummary({ ...base, [SENSOR_ID_FIELD]: 'sen-a' }).sensorId).toBe('sen-a');
+    expect(toSummary(base).sensorId).toBeNull();
+    expect(toSummary({ ...base, [SENSOR_ID_FIELD]: 7 }).sensorId).toBeNull();
+  });
+});
+
 describe('premium latest readings: states and retry', () => {
   test('loading line first, then the list', async () => {
     let answer!: (v: PlantSummary[]) => void;
     await mount(true, plantsMock(() => new Promise<PlantSummary[]>((r) => { answer = r; })));
     expect(await screen.findByText(t('dashboard.latest.loading'))).toBeTruthy();
     await act(async () => { answer([basil]); });
-    expect(await screen.findByTestId('latest-p-basil')).toBeTruthy();
+    expect(await screen.findByTestId('latest-p-basil-d-1')).toBeTruthy();
     expect(screen.queryByText(t('dashboard.latest.loading'))).toBeNull();
   });
 
@@ -153,10 +181,10 @@ describe('premium latest readings: states and retry', () => {
     const plants = plantsMock(async () => { if (fail) throw new PlantsError('network'); return [basil]; });
     await mount(true, plants);
     expect(await screen.findByText(t('dashboard.latest.error'))).toBeTruthy();
-    expect(screen.queryByTestId('latest-p-basil')).toBeNull();
+    expect(screen.queryByTestId('latest-p-basil-d-1')).toBeNull();
     fail = false;
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: t('common.tryAgain') })); });
-    expect(await screen.findByTestId('latest-p-basil')).toBeTruthy();
+    expect(await screen.findByTestId('latest-p-basil-d-1')).toBeTruthy();
     expect(screen.queryByText(t('dashboard.latest.error'))).toBeNull();
     expect(plants.listPlants).toHaveBeenCalledTimes(2);
   });
