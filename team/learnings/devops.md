@@ -141,6 +141,21 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     *Why:* taking main's side would have dropped the job added on the PR (#305).
     *Source:* PR #305 (5 Dec 2026 learning round).
 
+33. **Check each path gate against the contract dirs.** Every gate for a code folder must also pass `$CT` (`docs/interfaces/`, `docs/adr/`), so a docs-only contract or ADR change re-runs its consumers.
+    *Check:* `grep -n '^ *gate ' .github/workflows/ci.yml` shows `$CT` on every gate whose folder consumes a contract.
+    *Why:* the v2 gate ignored `docs/adr/`, so an ADR-only change skipped the V2 host tests.
+    *Source:* `ci.yml` detect step (CT comment, gate v2); this S5 task.
+
+34. **A green V2 job is not proof it ran. Read the project group line in its log.** Find the line that names each component tested (hub, sensor) and check it says tested, not skipped.
+    *Check:* `gh run view <id> -R nilwerk/nilwerk-lab --log | grep -nE 'host tests|skipped'` shows a test line for each component the PR touched.
+    *Why:* the v2-host step prints "hub not in this tree: skipped" and still exits 0, so a green job can have tested nothing.
+    *Source:* `ci.yml` v2-host step (the hub and sensor skip lines); S5 learning round.
+
+35. **When a gate's behaviour changes, fix its comment in the same commit.** Re-read the comment above each gate after a project lands in its folder.
+    *Check:* `grep -n 'yet\|today\|main today' .github/workflows/ci.yml` lists no comment that says a project or folder is missing when it now exists.
+    *Why:* the v2pcb comment still said "no KiCad project yet" after sensor-pcb landed, so the next reader took the gate for dead code.
+    *Source:* `ci.yml` detect step (v2pcb comment); S5 learning round.
+
 ## Bench Pi (added 23 Nov 2026, from the bench bring-up)
 - Read `docs/bench-pi.md` before any bench run or change to the bench workflow. Its paths, tools and board facts are the source for the bench steps. *Check:* `test -s docs/bench-pi.md`.
 - Never flash or capture from the Pi without first checking the board's USB serial and stopping other readers on `/dev/ttyACM0`. *Check:* `fuser -v /dev/ttyACM0` lists no reader other than the one intended. *Why:* a reader reset the board and a second board was blank. *Source:* bench bring-up 23 Nov.

@@ -73,6 +73,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 44. Name the contract each new device posts to before drafting its data flow. *Why:* the per-sensor gap surfaced only at the data-flow step. *Source:* ADR-019 (5 Dec 2026).
 45. Check the ADR number and filename against docs/adr before writing. *Why:* ADR-009 already existed, so the new ADR became 019. *Source:* ADR-019 (5 Dec 2026).
 46. Route stale text to its owner, do not leave it. *Why:* ADR-019 still said custom PCB is V2.1 after A-197. *Source:* ADR-019a review (5 Dec 2026).
+47. Read an ADR's status and body from origin/main, not from the brief or the branch. *Why:* a brief can describe an ADR that has since changed; main is what the team reviews against. *Source:* ADR-019a review (5 Dec 2026): `git fetch origin main` showed the same Accepted text as the branch, and the brief was checked against it.
+48. When an ADR supersedes a body, grep README, runbooks and the QA plan for the old names in the same review, and list each hit. *Why:* the V2 body was still described in `cloud/README.md`, `cloud/DEPLOY-INGEST.md` and `qa/v2-demo-test-plan.md` after the ADR said it was replaced. *Source:* ADR-019a section 6 review (5 Dec 2026).
+49. Check each cited decision ID (A-xxx) against the repo before citing it; mark it "not in repo" if it is absent. *Why:* an ID that exists only in chat cannot be traced by the next reader. *Source:* ADR-019a decision options note (5 Dec 2026): A-193, A-196 and A-199 found in `V2.md` and `team/reports/2026-12-05.md`.
 
 ## Adopted from the Drive skills (5 Dec 2026)
 - Every design claim carries its basis: sourced, measured, simulated or assumed. Assumptions are listed, not hidden.

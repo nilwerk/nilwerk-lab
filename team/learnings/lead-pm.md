@@ -58,3 +58,8 @@ Committed 11 items on 23 Nov: 3 agent builds (4.A6, 4.B5, 5.1) and 8 others (4.A
 ## Adopted from the Drive skills (5 Dec 2026)
 - Skip the heavy analysers (full EMC scoring, FEA, Monte Carlo SPICE) unless a specific board needs them.
 - Not adopted: kicad-tools CLI (unvalidated), Ultimaker pipeline (we do not print on Ultimaker), project-specific history from the folder (not rules).
+
+## V2 kick-off learnings (5 Dec 2026)
+- **Re-query open PRs right before a report.** *Why:* the 5 Dec 07:43 Berlin report listed #301, #302, #303 and #305 as open; at 23:22 UTC on 5 Dec (00:22 Berlin, 6 Dec) all of them, and #294, were merged, so the open list was stale. *Source:* `gh api repos/nilwerk/nilwerk-lab/pulls/{n}` on #294, #300 to #303, #305 and #320 to #323; 5 Dec daily report.
+- **Write run times as date, timezone and clock time.** *Why:* "07:43 to 16:30 Berlin" and "23:22 UTC" are different days in the same report set, and a bare time does not say which. *Source:* 5 Dec daily report header; this lead run.
+- **Log each [proposed] constant as a Needs Arsany row the same day.** *Why:* the 24 h dry-soon value in the app and the 30 % moisture rule in the hub README are both [proposed], and no A-number for either could be found in the repo, so no owner decision was asked for. *Source:* `DRY_SOON_HOURS` test in the app (PR #302); `v2/hub/README.md` line 13 (PR #301); `team/reports/open-decisions-2026-12-05.md` row 2.

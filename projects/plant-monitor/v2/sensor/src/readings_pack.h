@@ -14,7 +14,7 @@
 
 #define NWR_SCHEMA_VERSION 1u
 #define NWR_MAX_LINE_BYTES 1024u /* JSON line incl. trailing '\n' (owner, 5 Dec) */
-#define NWR_DEVICE_ID_MAX 32u    /* [A-Za-z0-9_-], 1..32 chars */
+#define NWR_DEVICE_ID_LEN 15u    /* "nw-" + 12 lower-case hex (ADR-019a, device-report.schema.json) */
 
 #define NWR_ERR_ARG (-1)       /* null pointer, bad device_id, bad limit */
 #define NWR_ERR_RANGE (-2)     /* unused: out-of-range readings are packed with their value (FR-D01, ADR-013) */

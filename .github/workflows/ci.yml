@@ -107,12 +107,12 @@ jobs:
           # benchtests = offline tests of the bench scripts (job bench-tests). Only bench/ (the scripts and their tests live there). Never runs the bench itself.
           gate benchtests "test -f bench/firmware/test_wait_setup_window.sh" "bench/"
           # v2pcb = ERC + DRC of the V2 KiCad boards (job v2-pcb). Path-gated to v2/: a change under v2/ turns it on.
-          # While v2/ has no KiCad project (main today) it skips, with a notice.
+          # It skips, with a notice, while v2/ has no KiCad project (sensor-pcb/plant_buddy.kicad_pro is the first one).
           if find "$P/v2" -name '*.kicad_pro' 2>/dev/null | grep -q . && touched v2pcb "$P/v2/"; then echo "v2pcb=true" >> "$GITHUB_OUTPUT"
           elif find "$P/v2" -name '*.kicad_pro' 2>/dev/null | grep -q .; then echo "v2pcb=false" >> "$GITHUB_OUTPUT"; echo "::notice::v2pcb skipped: no changes under $P/v2/"
           else echo "v2pcb=false" >> "$GITHUB_OUTPUT"; echo "::notice::v2pcb skipped: no KiCad project under $P/v2/ yet"; fi
-          # v2 = V2 host tests (job v2-host). Only v2/ changes turn it on. Skips cleanly while v2/ is absent (V2 branches not merged yet).
-          gate v2 "test -d $P/v2" "$P/v2/"
+          # v2 = V2 host tests (job v2-host). v2/ changes and docs/interfaces or docs/adr changes (CT) turn it on. Skips cleanly while v2/ is absent (V2 branches not merged yet).
+          gate v2 "test -d $P/v2" "$P/v2/" $CT
           cat "$GITHUB_OUTPUT"
 
   firmware:

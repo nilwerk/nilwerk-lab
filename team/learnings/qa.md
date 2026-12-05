@@ -101,3 +101,12 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 ## Adopted from the Drive skills (5 Dec 2026)
 - Label every result: CAD-verified, simulated, bench-tested, or unverified. A simulator pass is not a bench pass.
 - A review says which checks ran, which did not, and the gaps. "Not run" is never a pass.
+
+
+## Lessons from the 5 Dec 2026 re-check of PR #300 and #301 (Ines)
+42. Read each job's conclusion by name on the head SHA, not the "Final status" tick. *Why:* PR #301 head a63bdd8 (CI run 47552843726) shows "Final status" success while 14 jobs are skipped (cloud DB, app, firmware, PCB, power budget and others). *Source:* 5 Dec re-check of #300 and #301 (Ines).
+    **Test:** `gh run view <run-id> --json jobs` names the V2 host job as success, and the verdict lists each skipped job by name.
+43. Cite mutant counts with the CI run ID of the job that ran them. A mutant run done locally is labelled "local, not CI" and given no run ID. *Why:* a local kill count cannot be checked against a green check on the head. *Source:* 5 Dec re-check of #300 and #301 (Ines): 3 local mutants, 3 killed, no CI mutant job on these heads.
+    **Test:** every mutant count in the verdict has a run ID or the word "local".
+44. Quote test counts from the CI job log on the head, with its run ID, not from the PR body or from a later main. *Why:* the sensor count on #301 head is 21 tests and 85 checks in the CI log (run 47552843726), while a later main (247490e) runs 29 tests and 131 checks locally. *Source:* 5 Dec re-check of #300 and #301 (Ines).
+    **Test:** the verdict quotes "tests: N run, M failed; checks: X run, Y failed" from the job log of the named run ID.

@@ -3,6 +3,7 @@
 Owner: Emil (PCB Designer). Status as of 2026-12-05 on main (PR #318 merged). Nothing is ordered, carted or paid.
 
 Done already: DRC/ERC gate. CI job "V2 sensor board ERC and DRC (errors only)" is success on 780c47e (PR #318). The local `drc.json` and `erc.rpt` are from 2026-12-01 and stale.
+Note: the stored reports are stale (1 Dec). The current DRC/ERC result is the CI run for the head SHA, not those files. Do not cite the stored files as a result.
 
 | # | Item | Status | Reason / next step |
 |---|------|--------|--------------------|
