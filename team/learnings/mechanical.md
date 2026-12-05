@@ -67,3 +67,8 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 - Keep "CAD-verified" and "physically printed" as separate claims. Never claim a fit from a render.
 - Check the mesh (watertight, bounds, build volume) and print a test coupon before the final part.
 - Print or upload a file only on a separate request from Arsany (TEAM §5). Physical prints go to a work order.
+
+## Added 5 Dec 2026 (mechanical run)
+27. **Read `origin/main`, not local `main`, before you say what is on main or write a brief.** Check the gap first with `git rev-list --count main..origin/main`; a non-zero count means local `main` is stale. *Why:* on 5 Dec local `main` was 97 commits behind `origin/main`, so a check against it reports merged work as missing. *Source:* repo check at 247490e, 5 Dec 2026.
+28. **Never use a sibling part's datasheet values for an exact part code.** Each exact code (LCSC or MPN) needs its own datasheet; a family or sibling sheet gives a typical value, not this code's value. *Why:* the SW1 actuator height came from a Sprout reference only, and a sibling's figure would pass on paper for a part nobody has read. *Source:* `projects/plant-monitor/v2/sensor-pcb/ORDER-CHECKLIST.md` item 6; `projects/plant-monitor/v2/sensor-enclosure/FIT-NOTE.md`.
+29. **Keep SW1 height UNVERIFIED until the exact-code datasheet (LCSC C49234124) or a caliper measurement is on file.** Until then the fit check leaves the switch clearance OPEN and claims no fit. *Why:* a guessed switch height can pass the fit on paper and still jam the lid. *Source:* `ORDER-CHECKLIST.md` item 6; FIT-NOTE component heights marked UNVERIFIED.
