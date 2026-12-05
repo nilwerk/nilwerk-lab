@@ -2,7 +2,11 @@
   "board": {
     "design_settings": {
       "defaults": {},
-      "rules": {}
+      "rules": {
+        "min_track_width": 0.15,
+        "min_clearance": 0.15,
+        "min_copper_edge_clearance": 0.5
+      }
     }
   },
   "meta": {
@@ -20,5 +24,30 @@
       "Root"
     ]
   ],
-  "text_variables": {}
+  "text_variables": {},
+  "net_settings": {
+    "classes": [
+      {
+        "name": "Default",
+        "clearance": 0.15,
+        "track_width": 0.15,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "diff_pair_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "line_style": 0,
+        "wire_width": 6,
+        "bus_width": 12,
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)"
+      }
+    ],
+    "meta": {
+      "version": 4
+    },
+    "netclass_assignments": null,
+    "netclass_patterns": []
+  }
 }
