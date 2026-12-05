@@ -36,6 +36,7 @@ jobs:
       powerbudget: ${{ steps.d.outputs.powerbudget }}
       costs: ${{ steps.d.outputs.costs }}
       benchtests: ${{ steps.d.outputs.benchtests }}
+      v2: ${{ steps.d.outputs.v2 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,6 +105,8 @@ jobs:
           gate costs "find $P/docs/costs -name 'test_*.py' 2>/dev/null | grep -q ." "$P/docs/costs/"
           # benchtests = offline tests of the bench scripts (job bench-tests). Only bench/ (the scripts and their tests live there). Never runs the bench itself.
           gate benchtests "test -f bench/firmware/test_wait_setup_window.sh" "bench/"
+          # v2 = V2 host tests (job v2-host). Only v2/ changes turn it on. Skips cleanly while v2/ is absent (V2 branches not merged yet).
+          gate v2 "test -d $P/v2" "$P/v2/"
           cat "$GITHUB_OUTPUT"
 
   firmware:
@@ -636,9 +639,35 @@ jobs:
       - name: "bench_artifacts (workflow text: upload if: failure() and always(), redaction check)"
         run: timeout 300 bash bench/app/test_bench_artifacts.sh
 
+  v2-host:
+    name: V2 host tests (sensor, hub; cloud and app when they add host tests)
+    needs: detect
+    if: needs.detect.outputs.v2 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check V2 host test entry points exist
+        # The job is gated on v2/ existing (detect). Once v2/ exists, each component must have its host tests:
+        # a missing entry point FAILS the job. A gated run with no test must not pass silently.
+        run: |
+          missing=0
+          for f in "$P/v2/hub/test/CMakeLists.txt" "$P/v2/sensor/Makefile" "$P/v2/sensor/test/test_sensor.c"; do
+            if [ ! -f "$f" ]; then echo "::error::V2 host test file missing: $f (v2 host tests are required once v2/ exists)"; missing=1; fi
+          done
+          [ "$missing" = 0 ] || { echo "V2 host tests RED: test entry point missing (see errors above)"; exit 1; }
+          echo "V2 host test entry points found: hub (CMake), sensor (Makefile)"
+      - name: V2 hub host tests (cmake, ctest)
+        # Same convention as the firmware host tests: CMake project under test/, built with cmake and run with ctest.
+        run: |
+          cmake -S "$P/v2/hub/test" -B "$RUNNER_TEMP/v2-hub-host" && cmake --build "$RUNNER_TEMP/v2-hub-host" && ctest --test-dir "$RUNNER_TEMP/v2-hub-host" --output-on-failure
+      - name: V2 sensor host tests (make, plain cc, -Werror)
+        # Same command as the sensor README: make -C projects/plant-monitor/v2/sensor test
+        run: make -C "$P/v2/sensor" test
+
   summary:
     name: Final status
-    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests]
+    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests, v2-host]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -663,10 +692,11 @@ jobs:
             echo "| powerbudget | ${{ needs.powerbudget.result }} |"
             echo "| costs | ${{ needs.costs.result }} |"
             echo "| bench-tests | ${{ needs.bench-tests.result }} |"
+            echo "| v2-host | ${{ needs.v2-host.result }} |"
           } >> "$GITHUB_STEP_SUMMARY"
           # Detect must succeed: if it fails, every job is skipped and that must not look green.
           [ "${{ needs.detect.result }}" = "success" ] || { echo "Pipeline RED: Detect ${{ needs.detect.result }}"; exit 1; }
-          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}"; do
+          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}" "${{ needs.v2-host.result }}"; do
             if [ "$r" = "failure" ] || [ "$r" = "cancelled" ]; then echo "Pipeline RED"; exit 1; fi
           done
           echo "Pipeline GREEN (skipped = workstream not started yet)"
