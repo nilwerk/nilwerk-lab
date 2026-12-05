@@ -35,3 +35,7 @@ bench/app/result.json
 
 # Bench CI scratch: APK and firmware downloaded by bench.yml steps 1 and 2. Never commit.
 bench-artifacts/
+
+# V2 hub (7.4): ingest config holds the device token. Never commit. Host test build dir.
+projects/plant-monitor/v2/hub/config/*.local.json
+build-hub-host/
