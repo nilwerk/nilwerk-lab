@@ -8,3 +8,11 @@
 - **Fix 3, SW1:** exact orderable code `HX 3x4x2-2P-1.6N` (LCSC C49234124, printed on the datasheet cover). LCSC stock 159,280 on 2026-12-05.
 - **Not imported (by choice):** Gerber zip and layers, freerouting logs and `.ses`, `plant_buddy.net.xml`, `build_pcb.py`, `drc_run.py`, `sync_fields.py`, STEP, PDFs, PNG renders.
 - `erc.rpt` and `drc.json` are the 2026-12-01 release reports and do not cover the three fixes. Re-run needed.
+
+## DRC fixes (PR 7.2, not yet verified by KiCad)
+
+- **Rules:** `plant_buddy.kicad_pro` sets minimum track width and minimum clearance to **0.15 mm** (was KiCad default 0.20 mm). Source: JLCPCB 1-2 layer standard capability, 0.127 mm trace width and spacing (`skills/vendor/jlcpcb/SKILL.md`), plus 0.023 mm margin. Board edge clearance stays 0.50 mm.
+- **Real faults fixed:** fiducial FD2 moved off the IFA radiator leg (25.5, 2.5) to (14, 4.5); fiducial FD3 moved off the GND pour (25, 30) to (14, 76.5). Two signal nudges of 0.01 mm: ANT track at U1.21 (VINTA pad gap) and the SOIL_ADC track at U1.24 (LIGHT_ADC pad gap).
+- **Board edge:** GND_F and GND_B fill clipped to 0.52 mm inside the outline, and slivers under 0.2 mm removed. This is a hand clip of the stored fill, not a KiCad refill. Run Edit > Fill All Zones in KiCad 10 and save before the Gerber export.
+- **BOM and CPL:** no part added, removed or rotated. Fiducials are excluded from both.
+- **Not run:** DRC and ERC were not run locally (no kicad-cli here). The CI run is the verdict.
