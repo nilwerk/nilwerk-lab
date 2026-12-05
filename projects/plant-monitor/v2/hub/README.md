@@ -7,7 +7,7 @@ This folder holds the pure-C logic and its host tests. No ESP-IDF, no board need
 transport behind `ingest_transport_t`, and any flashing. Those need the dev board (Peter, work order).
 
 ## Modules (`src/`, headers in `include/`)
-- `hub_pairing`: paired sensor ids (max 8), bonded flag (A-191).
+- `hub_pairing`: paired sensor ids (max 8), bonded flag. A-191 is decided (ADR-019, Accepted 5 Dec 2026): sensor-to-hub BLE is NUS with bonded, encrypted pairing; the 6-digit passkey step is proposed within it.
 - `hub_poll`: poll scheduler, one slot per paired sensor, 60 s interval (`[proposed]`).
 - `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
 - `hub_forecast`: rule-based dry-soon when moisture < 30 % (`[proposed]`, not calibrated).

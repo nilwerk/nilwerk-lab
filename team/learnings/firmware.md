@@ -100,6 +100,12 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 
 45. **Mutate every guard and record the killed count from the same head's runner output.** *Why:* one guard survived in the first pass. *Source:* PR #300, PR #301.
 
+46. **After a CHANGES REQUESTED, a fix push needs a new verdict on the new head before merge.** A verdict on the old SHA does not cover the fix. *Why:* the fix commit is the code that ships, so only a verdict on that SHA proves it. *Source:* 5 Dec 2026 V2 hub task (lead direction).
+
+47. **A merged head with an unverified verdict is a process gap: report it, do not merge over it.** Check the verdict on the exact head SHA (`git rev-parse HEAD`) before the merge call. *Why:* a merge on an unverified head means the reviewed code and the shipped code can differ. *Source:* 5 Dec 2026 V2 hub task (lead direction).
+
+48. **Find the component a task names with `grep` before editing it.** Confirm the function or regex is in the folder the task gives. *Why:* the V2 "hub device_id check" task named `v2/hub/`, but the only `device_id_ok` is in `v2/sensor/src/readings_pack.c`; a fix in the named folder would have changed nothing. *Source:* 5 Dec 2026 V2 hub task.
+
 ## Adopted from the Drive skills (5 Dec 2026)
 - Confirm the exact board revision and pinout from vendor docs before wiring. Look-alike boards differ.
 - Publish null or a status flag for missing data, never a fabricated zero.
