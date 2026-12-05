@@ -37,6 +37,7 @@ jobs:
       costs: ${{ steps.d.outputs.costs }}
       benchtests: ${{ steps.d.outputs.benchtests }}
       v2pcb: ${{ steps.d.outputs.v2pcb }}
+      v2: ${{ steps.d.outputs.v2 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -110,6 +111,8 @@ jobs:
           if find "$P/v2" -name '*.kicad_pro' 2>/dev/null | grep -q . && touched v2pcb "$P/v2/"; then echo "v2pcb=true" >> "$GITHUB_OUTPUT"
           elif find "$P/v2" -name '*.kicad_pro' 2>/dev/null | grep -q .; then echo "v2pcb=false" >> "$GITHUB_OUTPUT"; echo "::notice::v2pcb skipped: no changes under $P/v2/"
           else echo "v2pcb=false" >> "$GITHUB_OUTPUT"; echo "::notice::v2pcb skipped: no KiCad project under $P/v2/ yet"; fi
+          # v2 = V2 host tests (job v2-host). Only v2/ changes turn it on. Skips cleanly while v2/ is absent (V2 branches not merged yet).
+          gate v2 "test -d $P/v2" "$P/v2/"
           cat "$GITHUB_OUTPUT"
 
   firmware:
@@ -686,9 +689,46 @@ jobs:
           path: v2-kicad-out
           if-no-files-found: ignore
 
+  v2-host:
+    name: V2 host tests (sensor, hub; cloud and app when they add host tests)
+    needs: detect
+    if: needs.detect.outputs.v2 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check V2 host test entry points exist
+        # The job is gated on v2/ existing (detect). Each component folder that is present (hub/, sensor/) must have its
+        # host tests, else the job FAILS. A component folder that is absent in this tree is skipped and printed.
+        # No component at all under v2/ = nothing to test = FAIL (a gated run with no test must not pass silently).
+        run: |
+          missing=0; present=0
+          if [ -d "$P/v2/hub" ]; then
+            present=$((present+1))
+            [ -f "$P/v2/hub/test/CMakeLists.txt" ] || { echo "::error::V2 hub test missing: $P/v2/hub/test/CMakeLists.txt"; missing=1; }
+          else echo "hub not in this tree: hub host tests skipped (printed)"; fi
+          if [ -d "$P/v2/sensor" ]; then
+            present=$((present+1))
+            for f in "$P/v2/sensor/Makefile" "$P/v2/sensor/test/test_sensor.c"; do
+              [ -f "$f" ] || { echo "::error::V2 sensor test file missing: $f"; missing=1; }
+            done
+          else echo "sensor not in this tree: sensor host tests skipped (printed)"; fi
+          [ "$present" -gt 0 ] || { echo "::error::no V2 component (hub, sensor) under $P/v2: no host tests to run"; missing=1; }
+          [ "$missing" = 0 ] || { echo "V2 host tests RED: test entry point missing (see errors above)"; exit 1; }
+      - name: V2 hub host tests (cmake, ctest)
+        # Same convention as the firmware host tests: CMake project under test/, built with cmake and run with ctest.
+        run: |
+          if [ ! -d "$P/v2/hub" ]; then echo "hub not in this tree: skipped"; exit 0; fi
+          cmake -S "$P/v2/hub/test" -B "$RUNNER_TEMP/v2-hub-host" && cmake --build "$RUNNER_TEMP/v2-hub-host" && ctest --test-dir "$RUNNER_TEMP/v2-hub-host" --output-on-failure
+      - name: V2 sensor host tests (make, plain cc, -Werror)
+        # Same command as the sensor README: make -C projects/plant-monitor/v2/sensor test
+        run: |
+          if [ ! -d "$P/v2/sensor" ]; then echo "sensor not in this tree: skipped"; exit 0; fi
+          make -C "$P/v2/sensor" test
+
   summary:
     name: Final status
-    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests, v2-pcb]
+    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests, v2-pcb, v2-host]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -714,10 +754,11 @@ jobs:
             echo "| costs | ${{ needs.costs.result }} |"
             echo "| bench-tests | ${{ needs.bench-tests.result }} |"
             echo "| v2-pcb | ${{ needs.v2-pcb.result }} |"
+            echo "| v2-host | ${{ needs.v2-host.result }} |"
           } >> "$GITHUB_STEP_SUMMARY"
           # Detect must succeed: if it fails, every job is skipped and that must not look green.
           [ "${{ needs.detect.result }}" = "success" ] || { echo "Pipeline RED: Detect ${{ needs.detect.result }}"; exit 1; }
-          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}" "${{ needs.v2-pcb.result }}"; do
+          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}" "${{ needs.v2-pcb.result }}" "${{ needs.v2-host.result }}"; do
             if [ "$r" = "failure" ] || [ "$r" = "cancelled" ]; then echo "Pipeline RED"; exit 1; fi
           done
           echo "Pipeline GREEN (skipped = workstream not started yet)"
