@@ -113,3 +113,45 @@ export function validateReport(r: unknown): { status: 400 | 413; message: string
   }
   return null;
 }
+
+// ---------------------------------------------------------------- hub V2 report (task 7.7; A-192 TLS + per-device token, A-193 hub posts to this endpoint)
+// One reading per request: {schema_version:1, device_id, seq, uptime_s, ts, fw?, readings:{...}}. `ts` is the reading's unix time
+// from the hub's SNTP clock (the sample key, FR-D04). A value the hub does not have is null and is stored as NULL, never 0.
+// seq and uptime_s are checked but not stored (no column; ts is the idempotency key).
+export const HUB_READING_KEYS = ["moisture_pct", "moisture_raw", "temp_c", "rh_pct", "lux", "vbat_mv"];
+export const isHubV2 = (b: unknown): boolean => isObj(b) && "schema_version" in b;
+
+/** Returns null if the V2 body is valid, else a 400 with the reason. Does not touch the database. */
+export function validateHubV2(b: unknown): { status: 400; message: string } | null {
+  const bad = (message: string) => ({ status: 400 as const, message });
+  if (!isObj(b)) return bad("body must be an object");
+  let e = noExtra(b, ["schema_version", "device_id", "seq", "uptime_s", "ts", "fw", "readings"], "report");
+  if (e) return bad(e);
+  for (const k of ["schema_version", "device_id", "seq", "uptime_s", "ts", "readings"]) if (!(k in b)) return bad(`missing field '${k}'`);
+  if (b.schema_version !== 1) return bad("schema_version must be 1");
+  if (typeof b.device_id !== "string" || !/^nw-[0-9a-f]{12}$/.test(b.device_id)) return bad("device_id must be nw-<12 lower-case hex>");
+  if (!isInt(b.seq) || b.seq < 0) return bad("seq must be an integer >= 0");
+  if (!isInt(b.uptime_s) || b.uptime_s < 0) return bad("uptime_s must be an integer >= 0");
+  if (!isInt(b.ts) || b.ts < MIN_TS) return bad("ts must be unix seconds >= 1700000000 (the reading's time)");
+  if ("fw" in b && (typeof b.fw !== "string" || b.fw.length > 32)) return bad("fw must be a string of at most 32 chars");
+  if (!isObj(b.readings)) return bad("readings must be an object (a missing value is null inside it, not the whole object)");
+  const rd = b.readings;
+  if ((e = noExtra(rd, HUB_READING_KEYS, "readings"))) return bad(e);
+  for (const k of ["moisture_pct", "temp_c", "rh_pct", "lux"]) if (rd[k] !== undefined && rd[k] !== null && !isNum(rd[k])) return bad(`readings.${k} must be a number or null`);
+  if (rd.moisture_raw !== undefined && rd.moisture_raw !== null && (!isInt(rd.moisture_raw) || rd.moisture_raw < 0 || rd.moisture_raw > 4095)) return bad("readings.moisture_raw must be an integer 0..4095 or null");
+  if (rd.vbat_mv !== undefined && rd.vbat_mv !== null && !isInt(rd.vbat_mv)) return bad("readings.vbat_mv must be an integer or null");
+  return null;
+}
+
+/**
+ * Reshapes a valid V2 body into the v1 report that ingest_batch stores (one sample). Nulls stay null. sent_at is the server's
+ * receive time, so no clock correction is applied: the hub's ts is used as it is (the hub must be SNTP-synced).
+ */
+export function hubV2ToReport(b: Obj, nowSec: number): Obj {
+  const rd = b.readings as Obj;
+  const sample: Obj = { ts: b.ts };
+  for (const k of HUB_READING_KEYS) sample[k] = rd[k] ?? null;
+  const r: Obj = { v: 1, sent_at: nowSec, trigger: "scheduled", samples: [sample], device_id: b.device_id };
+  if ("fw" in b) r.fw = b.fw;
+  return r;
+}
