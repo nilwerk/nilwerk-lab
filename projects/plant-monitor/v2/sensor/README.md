@@ -14,20 +14,24 @@ Needs only a C11 compiler and make.
 ## What is here
 
 - `src/readings_pack.{h,c}`: one JSON line per reading set. Fields: `schema_version` (1),
-  `device_id`, `seq`, `uptime_s`, `readings` (`soil_moisture_pct`, `light_lux`,
-  `temperature_c`). A missing sensor is `null`, never 0. Limit 1024 bytes including `\n`.
+  `device_id`, `seq`, `uptime_s`, `readings` (`moisture_pct`, `lux`,
+  `temp_c`). A missing sensor is `null`, never 0. Limit 1024 bytes including `\n`.
   The line is never truncated: over the limit or the buffer it returns an error.
 - `src/pairing.{h,c}`: state machine `IDLE`, `PAIR_MODE` (60 s), `PAIRED`, `BONDED`.
   A button hold of 3 s enters pair mode once per press; a short press does nothing.
   The serial command `PAIR` (any case) enters pair mode. A stored bond makes a timeout
   return to `BONDED`, not `IDLE`.
-- `test/test_sensor.c`: 21 tests, 77 checks. Covers the 3 s hold, the short press, the
-  serial command, null for a missing sensor, the 1024-byte limit, and a golden line.
+- `src/ble_adv.{h,c}`: BLE readings advertisement (ADR-019a decision 3 names, `sensor_id`
+  `nw-` + 12 lower-case hex). Missing values are `null`, never 0. Behind a transport interface;
+  the tests use a fake transport. No BLE stack here. The payload limit (251 bytes) is `[proposed]`.
+- `test/test_sensor.c`: 29 tests, 131 checks. Covers the 3 s hold, the short press, the
+  serial command, null for a missing sensor and in the advertisement, the 1024-byte limit,
+  the sensor_id format, and golden lines.
 
 ## Not in this round (open, not verified)
 
-- Next slice: BLE advertising (the pair-mode advertisement and the NUS link). This PR has no BLE code;
-  the title no longer says BLE.
+- BLE advertising on the CH571F SDK and the NUS link are still open: the advertisement layer
+  above is host-only and has no radio code.
 - BLE advertising and the Nordic UART service (A-191) need the CH571F SDK. The packed
   line is the payload. A 1024-byte line must be chunked to the negotiated NUS MTU.
 - Sleep between readings, current per state (NFR-01) and the hardware button: not run.
