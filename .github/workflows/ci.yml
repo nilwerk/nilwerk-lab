@@ -647,20 +647,23 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Run V2 host tests found under v2/
-        working-directory: projects/plant-monitor/v2
+      - name: Check V2 host test entry points exist
+        # The job is gated on v2/ existing (detect). Once v2/ exists, each component must have its host tests:
+        # a missing entry point FAILS the job. A gated run with no test must not pass silently.
         run: |
-          # Same convention as the firmware host tests: <component>/test/host/CMakeLists.txt, built with cmake and run with ctest.
-          # Nothing found = nothing to run (printed, not failed). A test that fails fails the job.
-          found=0
-          while IFS= read -r f; do
-            found=1
-            d="$(dirname "$f")"
-            echo "::group::host tests in $d"
-            cmake -S "$d" -B "$d/build-host" && cmake --build "$d/build-host" && ctest --test-dir "$d/build-host" --output-on-failure
-            echo "::endgroup::"
-          done < <(find . -path '*/test/host/CMakeLists.txt' | sort)
-          [ "$found" = 1 ] || echo "No V2 host tests yet (no v2/**/test/host/CMakeLists.txt). Skipped."
+          missing=0
+          for f in "$P/v2/hub/test/CMakeLists.txt" "$P/v2/sensor/Makefile" "$P/v2/sensor/test/test_sensor.c"; do
+            if [ ! -f "$f" ]; then echo "::error::V2 host test file missing: $f (v2 host tests are required once v2/ exists)"; missing=1; fi
+          done
+          [ "$missing" = 0 ] || { echo "V2 host tests RED: test entry point missing (see errors above)"; exit 1; }
+          echo "V2 host test entry points found: hub (CMake), sensor (Makefile)"
+      - name: V2 hub host tests (cmake, ctest)
+        # Same convention as the firmware host tests: CMake project under test/, built with cmake and run with ctest.
+        run: |
+          cmake -S "$P/v2/hub/test" -B "$RUNNER_TEMP/v2-hub-host" && cmake --build "$RUNNER_TEMP/v2-hub-host" && ctest --test-dir "$RUNNER_TEMP/v2-hub-host" --output-on-failure
+      - name: V2 sensor host tests (make, plain cc, -Werror)
+        # Same command as the sensor README: make -C projects/plant-monitor/v2/sensor test
+        run: make -C "$P/v2/sensor" test
 
   summary:
     name: Final status
