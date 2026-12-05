@@ -17,12 +17,12 @@
 #define NWR_DEVICE_ID_MAX 32u    /* [A-Za-z0-9_-], 1..32 chars */
 
 #define NWR_ERR_ARG (-1)       /* null pointer, bad device_id, bad limit */
-#define NWR_ERR_RANGE (-2)     /* unused since FR-D01: out-of-range readings are dropped to null */
+#define NWR_ERR_RANGE (-2)     /* unused: out-of-range readings are packed with their value (FR-D01, ADR-013) */
 #define NWR_ERR_TOO_LONG (-3)  /* line would exceed the limit or the output buffer */
 
 typedef struct {
     bool soil_valid;            /* false = sensor missing or failed -> JSON null */
-    int32_t soil_moisture_pct;  /* 0..100 */
+    int32_t soil_moisture_pct;  /* packed as its value even if outside 0..100 (FR-D01, ADR-013) */
     bool light_valid;
     uint32_t light_lux;         /* 0..200000 */
     bool temp_valid;

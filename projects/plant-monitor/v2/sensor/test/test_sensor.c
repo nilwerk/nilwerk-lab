@@ -180,36 +180,45 @@ static void test_bad_device_id_rejected(void)
     CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
 }
 
-/* FR-D01 (owner, 5 Dec): an out-of-range reading drops only that reading; the
- * other readings in the line survive, and the dropped one is null, never 0. */
-static void test_out_of_range_reading_drops_only_that_reading(void)
+/* FR-D01 / ADR-013 (5 Dec): an out-of-range reading is stored, not dropped. The
+ * device packs its value as is, and the cloud marks it plausible=false. Only a
+ * sensor that did not read is null. */
+static void test_out_of_range_reading_packed_as_value(void)
 {
     char buf[NWR_MAX_LINE_BYTES + 1];
     nwr_message_t m = full_message();
     int n;
 
-    m.readings.light_lux = 200001u; /* lux above 200000 */
+    m.readings.light_lux = 200001u; /* lux above 200000: packed as 200001 */
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(strcmp(buf,
                  "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
-                 "\"readings\":{\"soil_moisture_pct\":37,\"light_lux\":null,\"temperature_c\":21.5}}\n") == 0);
+                 "\"readings\":{\"soil_moisture_pct\":37,\"light_lux\":200001,\"temperature_c\":21.5}}\n") == 0);
 
     m = full_message();
-    m.readings.temperature_tenths = 851; /* above 85.0 C */
+    m.readings.temperature_tenths = 851; /* above 85.0 C: packed as 85.1 */
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(strcmp(buf,
                  "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
-                 "\"readings\":{\"soil_moisture_pct\":37,\"light_lux\":1200,\"temperature_c\":null}}\n") == 0);
+                 "\"readings\":{\"soil_moisture_pct\":37,\"light_lux\":1200,\"temperature_c\":85.1}}\n") == 0);
 
     m = full_message();
-    m.readings.soil_moisture_pct = 101; /* relative moisture above 100 % */
+    m.readings.soil_moisture_pct = 101; /* relative moisture above 100 %: packed as 101 */
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(strcmp(buf,
                  "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
-                 "\"readings\":{\"soil_moisture_pct\":null,\"light_lux\":1200,\"temperature_c\":21.5}}\n") == 0);
+                 "\"readings\":{\"soil_moisture_pct\":101,\"light_lux\":1200,\"temperature_c\":21.5}}\n") == 0);
+
+    /* A missing sensor is still null, and a value out of range is never null. */
+    m = full_message();
+    m.readings.soil_valid = false;
+    m.readings.soil_moisture_pct = 101;
+    n = nwr_pack_line(&m, buf, sizeof buf);
+    CHECK(n > 0);
+    CHECK(strstr(buf, "\"soil_moisture_pct\":null,") != NULL);
 
     /* Bottom edges stay in range: -40.0 C and 0 % are kept as values. */
     m = full_message();
@@ -378,7 +387,7 @@ int main(void)
     RUN(test_limit_1024_rejects_over_limit);
     RUN(test_output_buffer_too_small_writes_nothing);
     RUN(test_bad_device_id_rejected);
-    RUN(test_out_of_range_reading_drops_only_that_reading);
+    RUN(test_out_of_range_reading_packed_as_value);
     RUN(test_init_states);
     RUN(test_hold_3s_enters_pair_mode);
     RUN(test_hold_released_at_3s_without_tick_enters_pair_mode);

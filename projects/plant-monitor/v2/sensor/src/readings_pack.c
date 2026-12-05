@@ -82,24 +82,6 @@ static bool device_id_ok(const char *id)
     return n > 0;
 }
 
-/*
- * FR-D01 (owner, 5 Dec): an out-of-range reading drops only that reading. Its
- * valid flag is cleared, so it is packed as JSON null (never 0). The other
- * readings in the line are kept.
- */
-static void drop_out_of_range(nwr_readings_t *r)
-{
-    if (r->soil_valid && (r->soil_moisture_pct < 0 || r->soil_moisture_pct > 100)) {
-        r->soil_valid = false;
-    }
-    if (r->light_valid && r->light_lux > 200000u) {
-        r->light_valid = false;
-    }
-    if (r->temp_valid && (r->temperature_tenths < -400 || r->temperature_tenths > 850)) {
-        r->temp_valid = false;
-    }
-}
-
 int nwr_pack_line_limit(const nwr_message_t *msg, char *out, size_t out_cap, size_t max_bytes)
 {
     /* Staging buffer: the limit is at most NWR_MAX_LINE_BYTES, plus the NUL. */
@@ -113,7 +95,6 @@ int nwr_pack_line_limit(const nwr_message_t *msg, char *out, size_t out_cap, siz
         return NWR_ERR_ARG;
     }
     r = msg->readings;
-    drop_out_of_range(&r);
 
     w.p = stage;
     w.left = max_bytes;
