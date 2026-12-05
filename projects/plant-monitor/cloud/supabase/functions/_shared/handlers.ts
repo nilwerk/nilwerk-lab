@@ -57,7 +57,8 @@ export async function handleIngest(req: Request, deps: Deps): Promise<Response> 
   if (req.method !== "POST") return methodNotAllowed();
   // 7.7 / NFR-06: the endpoint is HTTPS only. The Supabase gateway terminates TLS; a request that reached us as plain HTTP is refused.
   const proto = req.headers.get("x-forwarded-proto");
-  if (proto !== null && proto.split(",")[0].trim().toLowerCase() !== "https") return err(426, "tls_required", "ingest accepts HTTPS only");
+  // Fail closed: the header must be present and equal https. An absent header is refused too (A-192).
+  if (proto === null || proto.trim().toLowerCase() !== "https") return err(426, "tls_required", "ingest accepts HTTPS only");
   const token = bearer(req);
   if (!token) return err(401, "token_invalid", "missing bearer token");
   const r = await readJson(req);

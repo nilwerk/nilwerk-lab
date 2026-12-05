@@ -59,14 +59,14 @@ test("NFR-06: handlers send only SHA-256 digests to the database, never plaintex
     deleteUserPhotos: async () => null, deleteAuthUser: async () => null, signPhotoUrls: async () => ({ urls: {} }),
   };
   const valid = readFileSync(join(fx, "device-report.valid.json"), "utf8");
-  const r = await handleIngest(new Request("http://x/ingest", { method: "POST", headers: { authorization: "Bearer SECRET-TOKEN" }, body: valid }), deps);
+  const r = await handleIngest(new Request("http://x/ingest", { method: "POST", headers: { authorization: "Bearer SECRET-TOKEN", "x-forwarded-proto": "https" }, body: valid }), deps);
   assert.equal(r.status, 401);
   assert.equal(seen[0].p_token_hash, await sha256Hex("SECRET-TOKEN"));
   assert.ok(!JSON.stringify(seen).includes("SECRET-TOKEN"));
-  assert.equal((await handleIngest(new Request("http://x/ingest", { method: "POST", body: valid }), deps)).status, 401);
+  assert.equal((await handleIngest(new Request("http://x/ingest", { method: "POST", headers: { "x-forwarded-proto": "https" }, body: valid }), deps)).status, 401);
   assert.equal((await handleIngest(new Request("http://x/ingest", { method: "GET" }), deps)).status, 405);
   assert.equal(seen.length, 1, "no database call without a token");
-  const big = await handleIngest(new Request("http://x/ingest", { method: "POST", headers: { authorization: "Bearer t" }, body: " ".repeat(65 * 1024) }), deps);
+  const big = await handleIngest(new Request("http://x/ingest", { method: "POST", headers: { authorization: "Bearer t", "x-forwarded-proto": "https" }, body: " ".repeat(65 * 1024) }), deps);
   assert.equal(big.status, 413);
   assert.equal((await handleClaimToken(new Request("http://x/claim-token", { method: "POST" }), deps)).status, 401);
 });
@@ -77,7 +77,7 @@ const db = url ? { skip: false } : { skip: "NW_TEST_DB_URL not set (run via clou
 const deps = url ? psqlDeps(url, { "jwt-a": A, "jwt-b": B, "jwt-c": C, "jwt-d": D }) : (undefined as unknown as Deps);
 const q = (sql: string, vars?: Record<string, string>) => { const r = psql(url!, sql, vars); assert.ok(r.ok, r.err); return r.out; };
 const post = (fn: typeof handleIngest, path: string, body: unknown, auth?: string) =>
-  fn(new Request(`http://x/${path}`, { method: "POST", headers: auth ? { authorization: `Bearer ${auth}` } : {}, body: JSON.stringify(body) }), deps);
+  fn(new Request(`http://x/${path}`, { method: "POST", headers: { "x-forwarded-proto": "https", ...(auth ? { authorization: `Bearer ${auth}` } : {}) }, body: JSON.stringify(body) }), deps);
 async function claimToken(jwt: string) {
   const r = await handleClaimToken(new Request("http://x/claim-token", { method: "POST", headers: { authorization: `Bearer ${jwt}` } }), deps);
   return { status: r.status, body: await r.json() as Record<string, string> };

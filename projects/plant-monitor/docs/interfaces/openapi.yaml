@@ -114,7 +114,7 @@ paths:
         request counts once. Samples are stamped with the token owner's id and plant at insert time (FR-A08).
         7.7 (hub V2): a body with `schema_version` is also accepted, one reading per request:
         `{schema_version: 1, device_id: "nw-<12 hex>", seq, uptime_s, ts, fw?, readings: {moisture_pct?, moisture_raw?, temp_c?, rh_pct?, lux?, vbat_mv?}}`.
-        A null reading is stored as NULL, never 0. `device_id` must be the device of the token (else 403). Plain HTTP gets 426. The v1 schema below is the sensor's body.
+        A null reading is stored as NULL, never 0. `device_id` must be the device of the token (else 403). Plain HTTP gets 426; so does a request whose x-forwarded-proto is absent or is not exactly https (fail closed). The v1 schema below is the sensor's body.
       security: [{ deviceToken: [] }]
       requestBody:
         required: true

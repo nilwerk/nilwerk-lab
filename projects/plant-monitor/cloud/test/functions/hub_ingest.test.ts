@@ -60,12 +60,12 @@ function mockDeps(result: Record<string, unknown> = { server_time: 1, accepted: 
   };
   return { deps, calls };
 }
-const post = (body: unknown, headers: Record<string, string> = { authorization: "Bearer tok-hub" }) =>
+const post = (body: unknown, headers: Record<string, string> = { authorization: "Bearer tok-hub", "x-forwarded-proto": "https" }) =>
   new Request("https://x/ingest", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 
 test("7.7 reject: missing token -> 401 before any database call", async () => {
   const { deps, calls } = mockDeps();
-  const r = await handleIngest(post(v2(), {}), deps);
+  const r = await handleIngest(post(v2(), { "x-forwarded-proto": "https" }), deps);
   assert.equal(r.status, 401);
   assert.equal(calls.length, 0);
 });
@@ -78,6 +78,16 @@ test("7.7 reject: plain HTTP (x-forwarded-proto http) -> 426 before any database
   assert.equal(calls.length, 0, "nothing written over plain HTTP");
   const tls = await handleIngest(post(v2(), { authorization: "Bearer tok-hub", "x-forwarded-proto": "https" }), deps);
   assert.equal(tls.status, 200);
+});
+
+test("7.7 reject: plain HTTP is refused when x-forwarded-proto is ABSENT (fail closed) -> 426, no database call", async () => {
+  const { deps, calls } = mockDeps();
+  const none = await handleIngest(post(v2(), { authorization: "Bearer tok-hub" }), deps);
+  assert.equal(none.status, 426, "no x-forwarded-proto header must not pass");
+  assert.equal((await none.json() as any).error, "tls_required");
+  const junk = await handleIngest(post(v2(), { authorization: "Bearer tok-hub", "x-forwarded-proto": "http, https" }), deps);
+  assert.equal(junk.status, 426, "a value that is not exactly https is refused");
+  assert.equal(calls.length, 0, "nothing reached the database");
 });
 
 test("7.7 accept: V2 body reaches ingest_batch as one sample with the token hash, device_id and nulls kept", async () => {
@@ -114,6 +124,23 @@ test("NFR-06 kept: a v1 body that names a device is still refused (400), and v1 
   assert.equal(calls.length, 0);
 });
 
+test("7.7 body = device-report.schema.json v1: the hub's v1 body (v, sent_at, trigger, fw, samples with ts) is accepted and forwarded unchanged", async () => {
+  const { deps, calls } = mockDeps();
+  const v1 = { v: 1, sent_at: T0, trigger: "scheduled", fw: "0.3.1", forecast_h: null, samples: [{ ts: T0, moisture_pct: 40, temp_c: 21, vbat_mv: 3900 }, { ts: T0 - 900, moisture_pct: null }] };
+  const r = await handleIngest(post(v1, { authorization: "Bearer tok-hub", "x-forwarded-proto": "https" }), deps);
+  assert.equal(r.status, 200);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].args.p_report, v1, "the v1 report reaches ingest_batch as sent");
+});
+
+test("7.7 schema: a per-sensor sensor_id is NOT in device-report v1 yet, so it is refused (added only by ADR-019a, PR #306)", async () => {
+  const { deps, calls } = mockDeps();
+  const withSensor = { v: 1, sent_at: T0, trigger: "scheduled", fw: "0.3.1", samples: [{ ts: T0, sensor_id: "s1", moisture_pct: 40 }] };
+  const r = await handleIngest(post(withSensor), deps);
+  assert.equal(r.status, 400);
+  assert.equal(calls.length, 0);
+});
+
 // ---------------------------------------------------------------- database: the real ingest_batch (needs cloud/test.sh)
 const url = process.env.NW_TEST_DB_URL;
 const db = url ? { skip: false } : { skip: "NW_TEST_DB_URL not set (run via cloud/test.sh)" };
@@ -128,7 +155,7 @@ test("7.7 DB: claim a device, then a V2 reading with null moisture is stored as 
   const cl = await handleDeviceClaim(new Request("https://x/device-claim", { method: "POST", body: JSON.stringify({ hw_id: hw, claim_token: claimTok, fw: "1.0.0" }) }), dbDeps);
   assert.equal(cl.status, 200);
   const { device_token: tok, device_id: devId } = await cl.json() as any;
-  const send = (body: unknown) => handleIngest(new Request("https://x/ingest", { method: "POST", headers: { authorization: `Bearer ${tok}` }, body: JSON.stringify(body) }), dbDeps);
+  const send = (body: unknown) => handleIngest(new Request("https://x/ingest", { method: "POST", headers: { authorization: `Bearer ${tok}`, "x-forwarded-proto": "https" }, body: JSON.stringify(body) }), dbDeps);
 
   const ok = await send({ schema_version: 1, device_id: hw, seq: 1, uptime_s: 60, ts: T0, fw: "2.0.0", readings: { moisture_pct: null, moisture_raw: null, temp_c: 21.5, rh_pct: null, lux: null, vbat_mv: null } });
   assert.equal(ok.status, 200);
