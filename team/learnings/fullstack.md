@@ -87,3 +87,15 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 20. **Make every on-screen word match a rendered element.** A word such as "comparison" or "graphs" in copy or in a traceability row needs a visible element on the screen, or QA fails it.
     *Why:* 4.A6 mapped FR-P01 to a comparison view that was not built, and the copy said "graphs" with none rendered.
     *Source:* S4 report 23 Nov (QA criterion 3; Theo on 4.A6).
+21. **Keep fields the API does not send yet out of the select list.** Name only columns the view or endpoint already returns.
+    *Why:* PostgREST rejects the whole call for a column the view lacks.
+    *Source:* PR #302.
+22. **Use the REST API for PR edits and comments (`gh api`), not GraphQL.**
+    *Why:* `gh pr edit` and PR comments via GraphQL fail in agent sessions.
+    *Source:* PR #302.
+23. **Mark every constant that is not in the plan as `[proposed]` and list it as a question.** Do not present an invented number as settled.
+    *Why:* the 24 h dry-soon threshold was not in any source.
+    *Source:* PR #302.
+24. **Check the premium gate and the free screen before a feature is called done.** Free users must see the unchanged screen.
+    *Why:* a gated feature can leak into the free tier or change the free screen without anyone noticing.
+    *Source:* PR #302 tests.
