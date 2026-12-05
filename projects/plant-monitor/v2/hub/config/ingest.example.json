@@ -1,0 +1,4 @@
+{
+  "ingest_url": "https://REPLACE-WITH-INGEST-HOST/ingest",
+  "ingest_token": "REPLACE_ME"
+}
