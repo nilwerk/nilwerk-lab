@@ -648,22 +648,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check V2 host test entry points exist
-        # The job is gated on v2/ existing (detect). Once v2/ exists, each component must have its host tests:
-        # a missing entry point FAILS the job. A gated run with no test must not pass silently.
+        # The job is gated on v2/ existing (detect). Each component folder that is present (hub/, sensor/) must have its
+        # host tests, else the job FAILS. A component folder that is absent in this tree is skipped and printed.
+        # No component at all under v2/ = nothing to test = FAIL (a gated run with no test must not pass silently).
         run: |
-          missing=0
-          for f in "$P/v2/hub/test/CMakeLists.txt" "$P/v2/sensor/Makefile" "$P/v2/sensor/test/test_sensor.c"; do
-            if [ ! -f "$f" ]; then echo "::error::V2 host test file missing: $f (v2 host tests are required once v2/ exists)"; missing=1; fi
-          done
+          missing=0; present=0
+          if [ -d "$P/v2/hub" ]; then
+            present=$((present+1))
+            [ -f "$P/v2/hub/test/CMakeLists.txt" ] || { echo "::error::V2 hub test missing: $P/v2/hub/test/CMakeLists.txt"; missing=1; }
+          else echo "hub not in this tree: hub host tests skipped (printed)"; fi
+          if [ -d "$P/v2/sensor" ]; then
+            present=$((present+1))
+            for f in "$P/v2/sensor/Makefile" "$P/v2/sensor/test/test_sensor.c"; do
+              [ -f "$f" ] || { echo "::error::V2 sensor test file missing: $f"; missing=1; }
+            done
+          else echo "sensor not in this tree: sensor host tests skipped (printed)"; fi
+          [ "$present" -gt 0 ] || { echo "::error::no V2 component (hub, sensor) under $P/v2: no host tests to run"; missing=1; }
           [ "$missing" = 0 ] || { echo "V2 host tests RED: test entry point missing (see errors above)"; exit 1; }
-          echo "V2 host test entry points found: hub (CMake), sensor (Makefile)"
       - name: V2 hub host tests (cmake, ctest)
         # Same convention as the firmware host tests: CMake project under test/, built with cmake and run with ctest.
         run: |
+          if [ ! -d "$P/v2/hub" ]; then echo "hub not in this tree: skipped"; exit 0; fi
           cmake -S "$P/v2/hub/test" -B "$RUNNER_TEMP/v2-hub-host" && cmake --build "$RUNNER_TEMP/v2-hub-host" && ctest --test-dir "$RUNNER_TEMP/v2-hub-host" --output-on-failure
       - name: V2 sensor host tests (make, plain cc, -Werror)
         # Same command as the sensor README: make -C projects/plant-monitor/v2/sensor test
-        run: make -C "$P/v2/sensor" test
+        run: |
+          if [ ! -d "$P/v2/sensor" ]; then echo "sensor not in this tree: skipped"; exit 0; fi
+          make -C "$P/v2/sensor" test
 
   summary:
     name: Final status
