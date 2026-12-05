@@ -4,7 +4,8 @@
  *
  * Contract: projects/plant-monitor/V2.md "Pairing" and the owner scope of 5 Dec:
  * pair by holding the button 3 s, or by a serial command; pair mode lasts 60 s.
- * Open item A-191 (BLE pairing security) is not decided here.
+ * A-191 (BLE pairing security) is decided in ADR-019 (Accepted 5 Dec 2026): NUS with bonded,
+ * encrypted pairing; the passkey step is proposed. The radio and key exchange are not in this file.
  */
 #ifndef NWR_PAIRING_H
 #define NWR_PAIRING_H

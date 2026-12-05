@@ -65,21 +65,24 @@ static void w_tenths(wr_t *w, int32_t t)
     w_ch(w, (char)('0' + (t % 10)));
 }
 
+/* Same form as the cloud ingest and device-report.schema.json: "nw-" + 12 lower-case hex. */
 static bool device_id_ok(const char *id)
 {
-    size_t n = 0;
-    if (id == NULL) {
+    size_t i;
+    if (id == NULL || strlen(id) != NWR_DEVICE_ID_LEN) {
         return false;
     }
-    for (; id[n] != '\0'; n++) {
-        char c = id[n];
-        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-                  c == '_' || c == '-';
-        if (!ok || n >= NWR_DEVICE_ID_MAX) {
+    if (id[0] != 'n' || id[1] != 'w' || id[2] != '-') {
+        return false;
+    }
+    for (i = 3u; i < NWR_DEVICE_ID_LEN; i++) {
+        char c = id[i];
+        bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+        if (!hex) {
             return false;
         }
     }
-    return n > 0;
+    return true;
 }
 
 int nwr_pack_line_limit(const nwr_message_t *msg, char *out, size_t out_cap, size_t max_bytes)

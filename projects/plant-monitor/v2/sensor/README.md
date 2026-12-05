@@ -37,4 +37,5 @@ Needs only a C11 compiler and make.
 - Sleep between readings, current per state (NFR-01) and the hardware button: not run.
 - Bench steps for the hardware are not run. A bench procedure is still to be written
   under `tests/procedures/`.
-- BLE pairing security (A-191) and TLS (A-192) are not decided here.
+- BLE pairing security (A-191) is decided in ADR-019 (Accepted 5 Dec 2026): NUS with bonded,
+  encrypted pairing; the passkey step is proposed. TLS (A-192) is not decided here.

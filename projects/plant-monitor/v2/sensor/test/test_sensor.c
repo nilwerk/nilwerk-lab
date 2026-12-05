@@ -42,7 +42,7 @@ static int g_failed_tests;
 static nwr_message_t full_message(void)
 {
     nwr_message_t m;
-    m.device_id = "plant-01";
+    m.device_id = "nw-0123456789ab";
     m.seq = 42u;
     m.uptime_s = 3600u;
     m.readings.moisture_pct_valid = true;
@@ -59,7 +59,7 @@ static void test_pack_golden_line(void)
     char buf[NWR_MAX_LINE_BYTES + 1];
     nwr_message_t m = full_message();
     const char *want =
-        "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
+        "{\"schema_version\":1,\"device_id\":\"nw-0123456789ab\",\"seq\":42,\"uptime_s\":3600,"
         "\"readings\":{\"moisture_pct\":37,\"lux\":1200,\"temp_c\":21.5}}\n";
     int n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n == (int)strlen(want));
@@ -114,11 +114,11 @@ static void test_negative_temperature_format(void)
 
 static void test_worst_case_line_within_1024(void)
 {
-    /* Longest valid message: 32-char device_id, max uint32 seq and uptime,
+    /* Longest valid message: 15-char device_id, max uint32 seq and uptime,
      * max-width readings. */
     char buf[NWR_MAX_LINE_BYTES + 1];
     nwr_message_t m = full_message();
-    m.device_id = "abcdefghijklmnopqrstuvwxyz012345";
+    m.device_id = "nw-ffffffffffff";
     m.seq = 4294967295u;
     m.uptime_s = 4294967295u;
     m.readings.moisture_pct = 100;
@@ -137,7 +137,7 @@ static void test_limit_1024_rejects_over_limit(void)
      * tighter, and must write nothing to the output. */
     char buf[NWR_MAX_LINE_BYTES + 1];
     nwr_message_t m = full_message();
-    m.device_id = "abcdefghijklmnopqrstuvwxyz012345";
+    m.device_id = "nw-ffffffffffff";
     m.seq = 4294967295u;
     m.uptime_s = 4294967295u;
     m.readings.moisture_pct = 100;
@@ -175,10 +175,28 @@ static void test_bad_device_id_rejected(void)
     CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
     m.device_id = "";
     CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
-    m.device_id = "abcdefghijklmnopqrstuvwxyz0123456"; /* 33 chars */
+    m.device_id = "nw-0123456789abc"; /* 13 hex: wrong length */
     CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
-    m.device_id = "plant\"01"; /* quote would break the JSON */
+    m.device_id = "nw-0123456789a"; /* 11 hex: wrong length */
     CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
+    m.device_id = "nw-0123456789ABCDEF0"; /* too long, and upper case */
+    CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
+    m.device_id = "nw-0123456789AB"; /* upper case */
+    CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
+    m.device_id = "nw-0123456789ag"; /* 'g' is not hex */
+    CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
+    m.device_id = "xx-0123456789ab"; /* wrong prefix */
+    CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
+    m.device_id = "0123456789ab000"; /* no nw- prefix, right length */
+    CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
+    m.device_id = "plant-01"; /* old v1-style id: not the device id form */
+    CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
+    m.device_id = "nw-0123456789\"b"; /* quote would break the JSON */
+    CHECK(nwr_pack_line(&m, buf, sizeof buf) == NWR_ERR_ARG);
+
+    /* The accepted form packs. */
+    m.device_id = "nw-0123456789ab";
+    CHECK(nwr_pack_line(&m, buf, sizeof buf) > 0);
 }
 
 /* FR-D01 / ADR-013 (5 Dec): an out-of-range reading is stored, not dropped. The
@@ -194,7 +212,7 @@ static void test_out_of_range_reading_packed_as_value(void)
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(strcmp(buf,
-                 "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
+                 "{\"schema_version\":1,\"device_id\":\"nw-0123456789ab\",\"seq\":42,\"uptime_s\":3600,"
                  "\"readings\":{\"moisture_pct\":37,\"lux\":200001,\"temp_c\":21.5}}\n") == 0);
 
     m = full_message();
@@ -202,7 +220,7 @@ static void test_out_of_range_reading_packed_as_value(void)
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(strcmp(buf,
-                 "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
+                 "{\"schema_version\":1,\"device_id\":\"nw-0123456789ab\",\"seq\":42,\"uptime_s\":3600,"
                  "\"readings\":{\"moisture_pct\":37,\"lux\":1200,\"temp_c\":85.1}}\n") == 0);
 
     m = full_message();
@@ -210,7 +228,7 @@ static void test_out_of_range_reading_packed_as_value(void)
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(strcmp(buf,
-                 "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
+                 "{\"schema_version\":1,\"device_id\":\"nw-0123456789ab\",\"seq\":42,\"uptime_s\":3600,"
                  "\"readings\":{\"moisture_pct\":101,\"lux\":1200,\"temp_c\":21.5}}\n") == 0);
 
     /* A missing sensor is still null, and a value out of range is never null. */
