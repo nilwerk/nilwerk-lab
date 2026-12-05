@@ -4,6 +4,8 @@ import React from 'react';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../auth/AuthContext';
+import { PlantsProvider } from '../plants/PlantsContext';
+import { unconfiguredPlants } from '../plants/unconfiguredPlants';
 import { createFakeAuth } from '../auth/fakeAuth';
 import { PremiumDashboardScreen } from '../screens/PremiumDashboardScreen';
 import { AnalyticsError, type AnalyticsService } from '../analytics/analyticsApi';
@@ -42,7 +44,9 @@ const analyticsStub = (fetchWindow: AnalyticsService['fetchWindow']) => ({ fetch
 const frame = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 const mountScreen = async (auth: ReturnType<typeof svcWith>, analytics: AnalyticsService) => {
   const onPremium = jest.fn();
-  await render(<SafeAreaProvider initialMetrics={frame}><AuthProvider service={auth}><PremiumDashboardScreen analytics={analytics} onBack={() => undefined} onPremium={onPremium} /></AuthProvider></SafeAreaProvider>);
+  // the latest-readings section (7.8) reads the cloud copy through PlantsService; here it answers with no plants, so these tests see only the analytics content
+  const plants = { ...unconfiguredPlants(), listPlants: async () => [] };
+  await render(<SafeAreaProvider initialMetrics={frame}><AuthProvider service={auth}><PlantsProvider service={plants}><PremiumDashboardScreen analytics={analytics} onBack={() => undefined} onPremium={onPremium} /></PlantsProvider></AuthProvider></SafeAreaProvider>);
   return { onPremium };
 };
 /** The chart is measured by onLayout (no layout pass runs in jest): the test calls the handler with a 300 px width, inside act. */

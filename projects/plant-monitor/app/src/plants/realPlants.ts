@@ -26,6 +26,13 @@ export interface RealPlantsDeps {
   photoFetchImpl?: typeof fetch;
 }
 
+/**
+ * Name of the per-sensor id column in plant_status (A-196, ADR-019a amendment: not merged yet, the API does not send it).
+ * The one place that names it. toSummary reads it when present. It is NOT in detailCols yet, because
+ * PostgREST rejects a select of a column the view does not have. The switch to the real field: add ",<SENSOR_ID_FIELD>" to detailCols.
+ */
+export const SENSOR_ID_FIELD = 'sensor_id';
+
 const fileName = (now: Date) => `plant-monitor-export-${now.toISOString().slice(0, 10)}.zip`; // json: export.json + photos/, csv: the tables
 
 const ALERTS: readonly string[] = ['too_dry', 'too_wet', 'low_battery', 'device_offline', 'wetting_unexpected', 'waterlogged', 'sensor_out_of_soil', 'sensor_fault'];
@@ -45,6 +52,8 @@ export function toSummary(r: Record<string, unknown>): PlantSummary {
     deviceId: str(r.device_id), deviceName: str(r.device_name), lastSeenAt: str(r.last_seen_at),
     openAlerts: (Array.isArray(r.open_alerts) ? r.open_alerts : []).filter((k): k is AlertKind => typeof k === 'string' && ALERTS.includes(k)),
     dryThresholdPct: num(r.dry_threshold_pct) ?? 25, wetThresholdPct: num(r.wet_threshold_pct) ?? 85,
+    forecastH: num(r.forecast_h),
+    sensorId: str(r[SENSOR_ID_FIELD]),
     latest: ts ? { ts, moisturePct: num(r.moisture_pct), tempC: num(r.temp_c), rhPct: num(r.rh_pct), lux: num(r.lux), vbatMv: num(r.vbat_mv) } : null,
   };
 }
@@ -59,7 +68,7 @@ export function createRealPlants(d: RealPlantsDeps): PlantsService {
   const rest: RestDeps = { baseUrl: d.baseUrl, publishableKey: d.publishableKey, getAccessToken: d.getAccessToken, fetchImpl: d.fetchImpl };
   const now = () => (d.now ?? (() => new Date()))();
   const checkId = (id: string) => { if (!UUID.test(id)) throw new PlantsError('not_found'); };
-  const detailCols = 'plant_id,name,location_type,area,soil_type,device_id,device_name,last_seen_at,open_alerts,dry_threshold_pct,wet_threshold_pct,reading_ts,moisture_pct,temp_c,rh_pct,lux,vbat_mv';
+  const detailCols = 'plant_id,name,location_type,area,soil_type,device_id,device_name,last_seen_at,open_alerts,dry_threshold_pct,wet_threshold_pct,forecast_h,reading_ts,moisture_pct,temp_c,rh_pct,lux,vbat_mv';
   return {
     ...unconfiguredPlants(),
     async listPlants() {
