@@ -32,6 +32,8 @@ export interface PlantSummary {
   dryThresholdPct: number;
   wetThresholdPct: number;
   latest: LatestReading | null;
+  /** devices.forecast_h via plant_status (task 7.8): hours until the dry threshold. null = no forecast (shown as no data). Absent = not read. */
+  forecastH?: number | null;
 }
 
 /**

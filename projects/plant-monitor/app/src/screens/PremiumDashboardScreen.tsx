@@ -1,4 +1,4 @@
-// S41 Premium dashboard (task 4.A6, daily line chart 4.A6b). Requirements: FR-P01 (30- and 90-day line chart from the daily series (4.A6b),
+// S41 Premium dashboard (task 4.A6, daily line chart 4.A6b; latest readings and forecast badge, task 7.8). Requirements: FR-P01 (30- and 90-day line chart from the daily series (4.A6b),
 // aggregates, trends, watering events, plant comparison), FR-P04 (premium only: the plan is read first and free accounts never trigger the analytics call; the server still answers 403 premium_required and that shows the upgrade state too), NFR-06 (own plants only).
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { useAuth } from '../auth/AuthContext';
 import type { AnalyticsService } from '../analytics/analyticsApi';
 import { AnalyticsError } from '../analytics/analyticsApi';
+import { LatestReadingsSection } from '../ui/LatestReadings';
 import { ANALYTICS_WINDOWS, fmtPct, fmtSigned, fmtVolt, windowIsEmpty, type AnalyticsResponse, type AnalyticsWindow, type PlantAnalytics } from '../analytics/analyticsModel';
 
 type Plan = 'checking' | 'premium' | 'free' | 'planError';
@@ -147,6 +148,7 @@ export function PremiumDashboardScreen({ analytics, onBack, onPremium }: { analy
   return (
     <Screen title={title} onBack={onBack}>
       <Body muted>{t('dashboard.intro')}</Body>
+      <LatestReadingsSection />
       {data.status === 'loading' || data.status === 'idle' ? <Body muted>{t('dashboard.loading')}</Body> : null}
       {data.status === 'error' ? (
         <>
