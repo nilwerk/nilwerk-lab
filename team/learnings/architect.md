@@ -69,6 +69,10 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 42. After agreeing a status string or an ADR addendum, grep every mention of it in all touched files, and check an addendum against main before approving it.
     *Why:* the agreed F-01 wording reached the checklist only after two architect rounds, each review found lines that the previous fix had missed.
     *Source:* S5 PR #284 (2 Dec, verdicts at 20:39 and 20:48 UTC); S5 PR #287 (ADR-004 addendum checked against commit a071978 on main, matches).
+43. Check the body each sender produces against the receiver's validator in the same review. *Why:* #301 and #303 disagreed on ts and envelope, and each PR looked fine alone. *Source:* 5 Dec architecture reviews (#301, #303).
+44. Name the contract each new device posts to before drafting its data flow. *Why:* the per-sensor gap surfaced only at the data-flow step. *Source:* ADR-019 (5 Dec 2026).
+45. Check the ADR number and filename against docs/adr before writing. *Why:* ADR-009 already existed, so the new ADR became 019. *Source:* ADR-019 (5 Dec 2026).
+46. Route stale text to its owner, do not leave it. *Why:* ADR-019 still said custom PCB is V2.1 after A-197. *Source:* ADR-019a review (5 Dec 2026).
 
 ## Adopted from the Drive skills (5 Dec 2026)
 - Every design claim carries its basis: sourced, measured, simulated or assumed. Assumptions are listed, not hidden.
