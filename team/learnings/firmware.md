@@ -92,6 +92,14 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 
 41. **Check every advertised BLE name and UUID against the contract before a bench run.** A mismatch shows up as "no sensor found", not as a clear error. *Why:* the first S4 "no sensor found" was a wrong advertised service UUID. *Source:* S4 report 25 Nov (root cause 1, #212).
 
+42. **Check an approved field against the schema's `additionalProperties` before coding it.** *Why:* the per-sensor id was approved but the schema rejects unknown fields. *Source:* PR #301.
+
+43. **Check the QA suggested fix against the requirement before coding it.** *Why:* QA suggested flagging; the requirement and ADR-013 said store-with-flag, and the first fix dropped the reading. *Source:* PR #300, FR-D01.
+
+44. **Derived outputs are not dropped readings: flag them, do not change them.** *Why:* the hub forecast for an out-of-range moisture is a derived result. *Source:* PR #301 decision.
+
+45. **Mutate every guard and record the killed count from the same head's runner output.** *Why:* one guard survived in the first pass. *Source:* PR #300, PR #301.
+
 ## Adopted from the Drive skills (5 Dec 2026)
 - Confirm the exact board revision and pinout from vendor docs before wiring. Look-alike boards differ.
 - Publish null or a status flag for missing data, never a fabricated zero.
