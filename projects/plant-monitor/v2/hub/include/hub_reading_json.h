@@ -21,6 +21,8 @@ typedef struct {
     int32_t moisture_pct;   /* relative 0..100 */
     bool    temp_present;
     int32_t temp_centi_c;   /* hundredths of a degree C, 2140 = 21.40 */
+    bool    rh_present;
+    int32_t rh_pct;         /* air relative humidity, schema rh_pct 0..100 */
     bool    lux_present;
     int32_t lux;
     bool    vbat_present;
@@ -38,6 +40,8 @@ typedef struct {
     const char        *fw;        /* running firmware, [A-Za-z0-9._-], 1..32 chars */
     const hub_sample_t *samples;  /* oldest first */
     size_t             n_samples; /* 1..192 */
+    bool               forecast_present; /* false: no forecast, encoded as null (the hub has no hours yet) */
+    int32_t            forecast_h;       /* hours to dry, 0..72 (72 = 72 h or more), when present */
 } hub_report_t;
 
 /* Writes one NUL-terminated JSON object into buf (capacity cap).

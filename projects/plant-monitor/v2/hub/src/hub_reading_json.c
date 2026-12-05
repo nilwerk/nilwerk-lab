@@ -54,6 +54,7 @@ static bool put_sample(char *buf, size_t cap, size_t *len, const hub_sample_t *s
     return put(buf, cap, len, "{\"ts\":%" PRIu32, s->ts) &&
            put_int_field(buf, cap, len, "moisture_pct", s->r.moisture_present, s->r.moisture_pct) &&
            put_centi_field(buf, cap, len, "temp_c", s->r.temp_present, s->r.temp_centi_c) &&
+           put_int_field(buf, cap, len, "rh_pct", s->r.rh_present, s->r.rh_pct) &&
            put_int_field(buf, cap, len, "lux", s->r.lux_present, s->r.lux) &&
            put_int_field(buf, cap, len, "vbat_mv", s->r.vbat_present, s->r.vbat_mv) &&
            put(buf, cap, len, "}");
@@ -68,10 +69,13 @@ int report_json_encode(char *buf, size_t cap, const hub_report_t *rep) {
     for (size_t i = 0; i < rep->n_samples; i++) {
         if (rep->samples[i].ts < HUB_UNIX_TS_MIN) return -1;
     }
+    if (rep->forecast_present && (rep->forecast_h < 0 || rep->forecast_h > 72)) return -1;
     buf[0] = '\0';
     bool ok = put(buf, cap, &len, "{\"v\":%d,\"sent_at\":%" PRIu32 ",\"trigger\":\"%s\","
-                                  "\"fw\":\"%s\",\"samples\":[",
+                                  "\"fw\":\"%s\"",
                   HUB_REPORT_SCHEMA_VERSION, rep->sent_at, rep->trigger, rep->fw);
+    ok = ok && put_int_field(buf, cap, &len, "forecast_h", rep->forecast_present, rep->forecast_h);
+    ok = ok && put(buf, cap, &len, ",\"samples\":[");
     for (size_t i = 0; ok && i < rep->n_samples; i++) {
         if (i > 0) ok = put(buf, cap, &len, ",");
         if (ok) ok = put_sample(buf, cap, &len, &rep->samples[i]);
