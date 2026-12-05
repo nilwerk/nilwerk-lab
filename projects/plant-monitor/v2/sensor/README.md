@@ -14,8 +14,8 @@ Needs only a C11 compiler and make.
 ## What is here
 
 - `src/readings_pack.{h,c}`: one JSON line per reading set. Fields: `schema_version` (1),
-  `device_id`, `seq`, `uptime_s`, `readings` (`soil_moisture_pct`, `light_lux`,
-  `temperature_c`). A missing sensor is `null`, never 0. Limit 1024 bytes including `\n`.
+  `device_id`, `seq`, `uptime_s`, `readings` (`moisture_pct`, `lux`,
+  `temp_c`). A missing sensor is `null`, never 0. Limit 1024 bytes including `\n`.
   The line is never truncated: over the limit or the buffer it returns an error.
 - `src/pairing.{h,c}`: state machine `IDLE`, `PAIR_MODE` (60 s), `PAIRED`, `BONDED`.
   A button hold of 3 s enters pair mode once per press; a short press does nothing.

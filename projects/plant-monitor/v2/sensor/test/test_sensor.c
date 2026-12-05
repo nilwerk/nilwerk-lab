@@ -45,12 +45,12 @@ static nwr_message_t full_message(void)
     m.device_id = "plant-01";
     m.seq = 42u;
     m.uptime_s = 3600u;
-    m.readings.soil_valid = true;
-    m.readings.soil_moisture_pct = 37;
-    m.readings.light_valid = true;
-    m.readings.light_lux = 1200u;
-    m.readings.temp_valid = true;
-    m.readings.temperature_tenths = 215;
+    m.readings.moisture_pct_valid = true;
+    m.readings.moisture_pct = 37;
+    m.readings.lux_valid = true;
+    m.readings.lux = 1200u;
+    m.readings.temp_c_valid = true;
+    m.readings.temp_tenths = 215;
     return m;
 }
 
@@ -60,7 +60,7 @@ static void test_pack_golden_line(void)
     nwr_message_t m = full_message();
     const char *want =
         "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
-        "\"readings\":{\"soil_moisture_pct\":37,\"light_lux\":1200,\"temperature_c\":21.5}}\n";
+        "\"readings\":{\"moisture_pct\":37,\"lux\":1200,\"temp_c\":21.5}}\n";
     int n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n == (int)strlen(want));
     CHECK(strcmp(buf, want) == 0);
@@ -70,46 +70,46 @@ static void test_missing_sensor_is_null_not_zero(void)
 {
     char buf[NWR_MAX_LINE_BYTES + 1];
     nwr_message_t m = full_message();
-    m.readings.soil_valid = false;
-    m.readings.soil_moisture_pct = 0; /* must not leak into the output */
-    m.readings.light_valid = false;
-    m.readings.light_lux = 0u;
-    m.readings.temp_valid = false;
-    m.readings.temperature_tenths = 0;
+    m.readings.moisture_pct_valid = false;
+    m.readings.moisture_pct = 0; /* must not leak into the output */
+    m.readings.lux_valid = false;
+    m.readings.lux = 0u;
+    m.readings.temp_c_valid = false;
+    m.readings.temp_tenths = 0;
     CHECK(nwr_pack_line(&m, buf, sizeof buf) > 0);
-    CHECK(strstr(buf, "\"soil_moisture_pct\":null") != NULL);
-    CHECK(strstr(buf, "\"light_lux\":null") != NULL);
-    CHECK(strstr(buf, "\"temperature_c\":null") != NULL);
-    CHECK(strstr(buf, "\"readings\":{\"soil_moisture_pct\":null,\"light_lux\":null,"
-                      "\"temperature_c\":null}}\n") != NULL);
+    CHECK(strstr(buf, "\"moisture_pct\":null") != NULL);
+    CHECK(strstr(buf, "\"lux\":null") != NULL);
+    CHECK(strstr(buf, "\"temp_c\":null") != NULL);
+    CHECK(strstr(buf, "\"readings\":{\"moisture_pct\":null,\"lux\":null,"
+                      "\"temp_c\":null}}\n") != NULL);
 }
 
 static void test_valid_zero_is_zero_not_null(void)
 {
     char buf[NWR_MAX_LINE_BYTES + 1];
     nwr_message_t m = full_message();
-    m.readings.soil_moisture_pct = 0;
-    m.readings.light_lux = 0u;
-    m.readings.temperature_tenths = 0;
+    m.readings.moisture_pct = 0;
+    m.readings.lux = 0u;
+    m.readings.temp_tenths = 0;
     CHECK(nwr_pack_line(&m, buf, sizeof buf) > 0);
-    CHECK(strstr(buf, "\"soil_moisture_pct\":0,") != NULL);
-    CHECK(strstr(buf, "\"light_lux\":0,") != NULL);
-    CHECK(strstr(buf, "\"temperature_c\":0.0}") != NULL);
+    CHECK(strstr(buf, "\"moisture_pct\":0,") != NULL);
+    CHECK(strstr(buf, "\"lux\":0,") != NULL);
+    CHECK(strstr(buf, "\"temp_c\":0.0}") != NULL);
 }
 
 static void test_negative_temperature_format(void)
 {
     char buf[NWR_MAX_LINE_BYTES + 1];
     nwr_message_t m = full_message();
-    m.readings.temperature_tenths = -5;
+    m.readings.temp_tenths = -5;
     CHECK(nwr_pack_line(&m, buf, sizeof buf) > 0);
-    CHECK(strstr(buf, "\"temperature_c\":-0.5}") != NULL);
-    m.readings.temperature_tenths = -400;
+    CHECK(strstr(buf, "\"temp_c\":-0.5}") != NULL);
+    m.readings.temp_tenths = -400;
     CHECK(nwr_pack_line(&m, buf, sizeof buf) > 0);
-    CHECK(strstr(buf, "\"temperature_c\":-40.0}") != NULL);
-    m.readings.temperature_tenths = 850;
+    CHECK(strstr(buf, "\"temp_c\":-40.0}") != NULL);
+    m.readings.temp_tenths = 850;
     CHECK(nwr_pack_line(&m, buf, sizeof buf) > 0);
-    CHECK(strstr(buf, "\"temperature_c\":85.0}") != NULL);
+    CHECK(strstr(buf, "\"temp_c\":85.0}") != NULL);
 }
 
 static void test_worst_case_line_within_1024(void)
@@ -121,9 +121,9 @@ static void test_worst_case_line_within_1024(void)
     m.device_id = "abcdefghijklmnopqrstuvwxyz012345";
     m.seq = 4294967295u;
     m.uptime_s = 4294967295u;
-    m.readings.soil_moisture_pct = 100;
-    m.readings.light_lux = 200000u;
-    m.readings.temperature_tenths = -400;
+    m.readings.moisture_pct = 100;
+    m.readings.lux = 200000u;
+    m.readings.temp_tenths = -400;
     int n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(n <= (int)NWR_MAX_LINE_BYTES);
@@ -140,9 +140,9 @@ static void test_limit_1024_rejects_over_limit(void)
     m.device_id = "abcdefghijklmnopqrstuvwxyz012345";
     m.seq = 4294967295u;
     m.uptime_s = 4294967295u;
-    m.readings.soil_moisture_pct = 100;
-    m.readings.light_lux = 200000u;
-    m.readings.temperature_tenths = -400;
+    m.readings.moisture_pct = 100;
+    m.readings.lux = 200000u;
+    m.readings.temp_tenths = -400;
 
     memset(buf, 'Z', sizeof buf);
     CHECK(nwr_pack_line_limit(&m, buf, sizeof buf, 100u) == NWR_ERR_TOO_LONG);
@@ -190,45 +190,45 @@ static void test_out_of_range_reading_packed_as_value(void)
     nwr_message_t m = full_message();
     int n;
 
-    m.readings.light_lux = 200001u; /* lux above 200000: packed as 200001 */
+    m.readings.lux = 200001u; /* lux above 200000: packed as 200001 */
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(strcmp(buf,
                  "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
-                 "\"readings\":{\"soil_moisture_pct\":37,\"light_lux\":200001,\"temperature_c\":21.5}}\n") == 0);
+                 "\"readings\":{\"moisture_pct\":37,\"lux\":200001,\"temp_c\":21.5}}\n") == 0);
 
     m = full_message();
-    m.readings.temperature_tenths = 851; /* above 85.0 C: packed as 85.1 */
+    m.readings.temp_tenths = 851; /* above 85.0 C: packed as 85.1 */
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(strcmp(buf,
                  "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
-                 "\"readings\":{\"soil_moisture_pct\":37,\"light_lux\":1200,\"temperature_c\":85.1}}\n") == 0);
+                 "\"readings\":{\"moisture_pct\":37,\"lux\":1200,\"temp_c\":85.1}}\n") == 0);
 
     m = full_message();
-    m.readings.soil_moisture_pct = 101; /* relative moisture above 100 %: packed as 101 */
+    m.readings.moisture_pct = 101; /* relative moisture above 100 %: packed as 101 */
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
     CHECK(strcmp(buf,
                  "{\"schema_version\":1,\"device_id\":\"plant-01\",\"seq\":42,\"uptime_s\":3600,"
-                 "\"readings\":{\"soil_moisture_pct\":101,\"light_lux\":1200,\"temperature_c\":21.5}}\n") == 0);
+                 "\"readings\":{\"moisture_pct\":101,\"lux\":1200,\"temp_c\":21.5}}\n") == 0);
 
     /* A missing sensor is still null, and a value out of range is never null. */
     m = full_message();
-    m.readings.soil_valid = false;
-    m.readings.soil_moisture_pct = 101;
+    m.readings.moisture_pct_valid = false;
+    m.readings.moisture_pct = 101;
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
-    CHECK(strstr(buf, "\"soil_moisture_pct\":null,") != NULL);
+    CHECK(strstr(buf, "\"moisture_pct\":null,") != NULL);
 
     /* Bottom edges stay in range: -40.0 C and 0 % are kept as values. */
     m = full_message();
-    m.readings.temperature_tenths = -400;
-    m.readings.soil_moisture_pct = 0;
+    m.readings.temp_tenths = -400;
+    m.readings.moisture_pct = 0;
     n = nwr_pack_line(&m, buf, sizeof buf);
     CHECK(n > 0);
-    CHECK(strstr(buf, "\"soil_moisture_pct\":0,") != NULL);
-    CHECK(strstr(buf, "\"temperature_c\":-40.0}") != NULL);
+    CHECK(strstr(buf, "\"moisture_pct\":0,") != NULL);
+    CHECK(strstr(buf, "\"temp_c\":-40.0}") != NULL);
 }
 
 /* ---------- pairing state machine ---------- */

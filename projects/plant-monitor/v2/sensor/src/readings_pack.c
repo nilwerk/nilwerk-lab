@@ -108,21 +108,21 @@ int nwr_pack_line_limit(const nwr_message_t *msg, char *out, size_t out_cap, siz
     w_u32(&w, msg->seq);
     w_str(&w, ",\"uptime_s\":");
     w_u32(&w, msg->uptime_s);
-    w_str(&w, ",\"readings\":{\"soil_moisture_pct\":");
-    if (r.soil_valid) {
-        w_i32(&w, r.soil_moisture_pct);
+    w_str(&w, ",\"readings\":{\"moisture_pct\":");
+    if (r.moisture_pct_valid) {
+        w_i32(&w, r.moisture_pct);
     } else {
         w_str(&w, "null");
     }
-    w_str(&w, ",\"light_lux\":");
-    if (r.light_valid) {
-        w_u32(&w, r.light_lux);
+    w_str(&w, ",\"lux\":");
+    if (r.lux_valid) {
+        w_u32(&w, r.lux);
     } else {
         w_str(&w, "null");
     }
-    w_str(&w, ",\"temperature_c\":");
-    if (r.temp_valid) {
-        w_tenths(&w, r.temperature_tenths);
+    w_str(&w, ",\"temp_c\":");
+    if (r.temp_c_valid) {
+        w_tenths(&w, r.temp_tenths);
     } else {
         w_str(&w, "null");
     }

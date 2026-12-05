@@ -21,12 +21,12 @@
 #define NWR_ERR_TOO_LONG (-3)  /* line would exceed the limit or the output buffer */
 
 typedef struct {
-    bool soil_valid;            /* false = sensor missing or failed -> JSON null */
-    int32_t soil_moisture_pct;  /* packed as its value even if outside 0..100 (FR-D01, ADR-013) */
-    bool light_valid;
-    uint32_t light_lux;         /* 0..200000 */
-    bool temp_valid;
-    int32_t temperature_tenths; /* -400..850 means -40.0..85.0 C */
+    bool moisture_pct_valid;            /* false = sensor missing or failed -> JSON null */
+    int32_t moisture_pct;  /* packed as its value even if outside 0..100 (FR-D01, ADR-013) */
+    bool lux_valid;
+    uint32_t lux;         /* 0..200000 */
+    bool temp_c_valid;
+    int32_t temp_tenths; /* -400..850 means -40.0..85.0 C */
 } nwr_readings_t;
 
 typedef struct {
