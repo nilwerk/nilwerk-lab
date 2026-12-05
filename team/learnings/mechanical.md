@@ -59,6 +59,8 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 24. **Check the Plan row and origin/main before writing a design brief.** A brief from a stale row produces a no-op run.
     *Why:* two S4 builder briefs pointed at merged work, and both runs stopped as no-ops.
     *Source:* S4 report 27 Nov (lead error, cross-role with lead-pm).
+25. Derive every enclosure dimension from the board file (outline, component positions, footprints, PCB export) and label each number sourced, reference or [proposed] in the fit note. *Why:* mounting holes and component heights were not in the repo, so the first design rests on proposals. *Source:* PR #307 body (board has no mounting holes; every dimension labelled sourced, reference or proposed).
+26. Route a missing clearance, such as a switch or component height, to the PCB owner as a Needs Arsany item and leave it open until answered; never assume it. *Why:* the switch height was unverified, and a guessed clearance passes on paper. *Source:* PR #307 body (component heights UNVERIFIED, open questions); TEAM §5 (messages go only to Arsany).
 
 ## Adopted from the Drive skills (5 Dec 2026)
 - Use only sourced or measured dimensions, each with its source logged. Never invent a placeholder size. *Why:* past parts were built on guessed sizes.

@@ -138,3 +138,15 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 - Zero ERC/DRC errors is not functional proof. Dry-run edits on a copy of the KiCad files.
 - Never upload, quote or order. Cart upload and "confirm and order" steps stay human-only (TEAM §5).
 - Label each claim: simulated, bench-tested or unverified.
+28. Read the manufacturer part number from the datasheet cover, not from the LCSC description.
+    *Why:* the LCSC record showed only a description for the switch.
+    *Source:* PR #304.
+29. Check the assembly side and the fee tier together.
+    *Why:* Economic is top-side only, so a two-sided choice changes the tier, not just the placement file.
+    *Source:* PR #304, SIDE-OPTIONS.md.
+30. Check the footprint layer in the library against the board instance.
+    *Why:* a library F.Cu footprint can differ from the B.Cu instance on the board.
+    *Source:* PR #304.
+31. ERC and DRC must run on the saved files in CI; a report from before the fixes is stale.
+    *Why:* the 1 Dec reports did not cover the fixes.
+    *Source:* PR #305.
