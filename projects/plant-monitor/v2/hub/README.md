@@ -9,7 +9,7 @@ transport behind `ingest_transport_t`, and any flashing. Those need the dev boar
 ## Modules (`src/`, headers in `include/`)
 - `hub_pairing`: paired sensor ids (max 8), bonded flag (A-191).
 - `hub_poll`: poll scheduler, one slot per paired sensor, 60 s interval (`[proposed]`).
-- `hub_reading_json`: reading to JSON, schema_version 1; missing values are `null`, never 0.
+- `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
 - `hub_forecast`: rule-based dry-soon when moisture < 30 % (`[proposed]`, not calibrated).
 - `hub_ui_fsm`: touch screen states home, sensor list, pair mode.
 - `hub_ingest`: POST client; refuses non-`https://` URLs and missing or placeholder tokens.
@@ -28,5 +28,7 @@ ctest --test-dir build-hub-host --output-on-failure
 
 ## Open questions for the Lead
 - Poll interval (60 s) and dry threshold (30 %) are `[proposed]`; neither is in V2.md.
-- The readings payload uses `schema_version` and `readings`, as in the V2 plan, but
-  `docs/interfaces/device-report.schema.json` uses `v` and `samples`. Which contract does A-193 use?
+- Decided: the POST body follows `device-report.schema.json` (`v`, `samples`), one token per sensor.
+- Open: the approved per-sensor id has no field in the schema (`samples` and the top level are
+  `additionalProperties: false`). This round the id is not in the body; the token identifies the sensor.
+  Adding an id needs a schema change (ADR). Also, PR #303 (cloud) accepts the older `schema_version`/`readings` body and must match this shape.

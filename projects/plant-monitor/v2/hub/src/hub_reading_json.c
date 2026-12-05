@@ -16,50 +16,66 @@ static bool put(char *buf, size_t cap, size_t *len, const char *fmt, ...) {
     return true;
 }
 
-static bool device_id_ok(const char *id) {
-    size_t n = id ? strlen(id) : 0;
-    if (n == 0 || n > HUB_DEVICE_ID_MAX) return false;
+static bool trigger_ok(const char *t) {
+    return t && (strcmp(t, "scheduled") == 0 || strcmp(t, "critical") == 0 ||
+                 strcmp(t, "reconnect") == 0);
+}
+
+/* fw is written without escaping, so only characters that need no escaping are allowed. */
+static bool fw_ok(const char *fw) {
+    size_t n = fw ? strlen(fw) : 0;
+    if (n == 0 || n > HUB_FW_MAX) return false;
     for (size_t i = 0; i < n; i++) {
-        char c = id[i];
+        char c = fw[i];
         bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-                  c == '-' || c == '_';
+                  c == '-' || c == '_' || c == '.';
         if (!ok) return false;
     }
     return true;
 }
 
+/* Writes ,"key":value, or ,"key":null when the reading is missing. */
 static bool put_int_field(char *buf, size_t cap, size_t *len, const char *key, bool present,
                           int32_t v) {
-    if (!present) return put(buf, cap, len, "\"%s\":null", key);
-    return put(buf, cap, len, "\"%s\":%" PRId32, key, v);
+    if (!present) return put(buf, cap, len, ",\"%s\":null", key);
+    return put(buf, cap, len, ",\"%s\":%" PRId32, key, v);
 }
 
 /* Fixed two decimals from an integer in hundredths, no float formatting. */
 static bool put_centi_field(char *buf, size_t cap, size_t *len, const char *key, bool present,
                             int32_t centi) {
-    if (!present) return put(buf, cap, len, "\"%s\":null", key);
+    if (!present) return put(buf, cap, len, ",\"%s\":null", key);
     int64_t u = centi < 0 ? -(int64_t)centi : (int64_t)centi;
-    return put(buf, cap, len, "\"%s\":%s%" PRId64 ".%02" PRId64, key, centi < 0 ? "-" : "",
+    return put(buf, cap, len, ",\"%s\":%s%" PRId64 ".%02" PRId64, key, centi < 0 ? "-" : "",
                u / 100, u % 100);
 }
 
-int reading_json_encode(char *buf, size_t cap, const char *device_id, uint32_t seq,
-                        uint32_t uptime_s, const hub_readings_t *r) {
+static bool put_sample(char *buf, size_t cap, size_t *len, const hub_sample_t *s) {
+    return put(buf, cap, len, "{\"ts\":%" PRIu32, s->ts) &&
+           put_int_field(buf, cap, len, "moisture_pct", s->r.moisture_present, s->r.moisture_pct) &&
+           put_centi_field(buf, cap, len, "temp_c", s->r.temp_present, s->r.temp_centi_c) &&
+           put_int_field(buf, cap, len, "lux", s->r.lux_present, s->r.lux) &&
+           put_int_field(buf, cap, len, "vbat_mv", s->r.vbat_present, s->r.vbat_mv) &&
+           put(buf, cap, len, "}");
+}
+
+int report_json_encode(char *buf, size_t cap, const hub_report_t *rep) {
     size_t len = 0;
-    if (!buf || cap == 0 || !r || !device_id_ok(device_id)) return -1;
+    if (!buf || cap == 0 || !rep || !rep->samples) return -1;
+    if (rep->n_samples == 0 || rep->n_samples > HUB_REPORT_MAX_SAMPLES) return -1;
+    if (!trigger_ok(rep->trigger) || !fw_ok(rep->fw)) return -1;
+    if (rep->sent_at < HUB_UNIX_TS_MIN) return -1; /* no SNTP sync yet: keep buffering */
+    for (size_t i = 0; i < rep->n_samples; i++) {
+        if (rep->samples[i].ts < HUB_UNIX_TS_MIN) return -1;
+    }
     buf[0] = '\0';
-    bool ok =
-        put(buf, cap, &len,
-            "{\"schema_version\":%d,\"device_id\":\"%s\",\"seq\":%" PRIu32 ",\"uptime_s\":%" PRIu32
-            ",\"readings\":{",
-            HUB_READING_SCHEMA_VERSION, device_id, seq, uptime_s) &&
-        put_int_field(buf, cap, &len, "moisture_pct", r->moisture_present, r->moisture_pct) &&
-        put(buf, cap, &len, ",") &&
-        put_centi_field(buf, cap, &len, "temp_c", r->temp_present, r->temp_centi_c) &&
-        put(buf, cap, &len, ",") &&
-        put_int_field(buf, cap, &len, "lux", r->lux_present, r->lux) &&
-        put(buf, cap, &len, ",") &&
-        put_int_field(buf, cap, &len, "vbat_mv", r->vbat_present, r->vbat_mv) &&
-        put(buf, cap, &len, "}}");
+    bool ok = put(buf, cap, &len, "{\"v\":%d,\"sent_at\":%" PRIu32 ",\"trigger\":\"%s\","
+                                  "\"fw\":\"%s\",\"samples\":[",
+                  HUB_REPORT_SCHEMA_VERSION, rep->sent_at, rep->trigger, rep->fw);
+    for (size_t i = 0; ok && i < rep->n_samples; i++) {
+        if (i > 0) ok = put(buf, cap, &len, ",");
+        if (ok) ok = put_sample(buf, cap, &len, &rep->samples[i]);
+    }
+    ok = ok && put(buf, cap, &len, "]}");
     return ok ? (int)len : -1;
 }

@@ -105,51 +105,103 @@ static void test_poll_wraparound(void) {
     CHECK(poll_next_due(&s, 0xFFFFFFFFu) == -1);
 }
 
-/* ---- reading JSON ----------------------------------------------------- */
+/* ---- report JSON (device-report schema) ------------------------------ */
+
+#define T0 1765000000u /* 2025-12-06, past the schema minimum */
 
 static void test_json_null_not_zero(void) {
-    char buf[256];
-    hub_readings_t r;
-    memset(&r, 0, sizeof r); /* all fields "missing" */
-    int n = reading_json_encode(buf, sizeof buf, "nw-0a1b2c3d4e5f", 1, 60, &r);
+    char buf[320];
+    hub_sample_t s = {0};
+    s.ts = T0;                       /* all readings missing */
+    hub_report_t rep = {T0, "scheduled", "0.3.1", &s, 1};
+    int n = report_json_encode(buf, sizeof buf, &rep);
     CHECK(n > 0);
-    CHECK(strcmp(buf, "{\"schema_version\":1,\"device_id\":\"nw-0a1b2c3d4e5f\",\"seq\":1,"
-                      "\"uptime_s\":60,\"readings\":{\"moisture_pct\":null,\"temp_c\":null,"
-                      "\"lux\":null,\"vbat_mv\":null}}") == 0);
+    CHECK(strcmp(buf, "{\"v\":1,\"sent_at\":1765000000,\"trigger\":\"scheduled\",\"fw\":\"0.3.1\","
+                      "\"samples\":[{\"ts\":1765000000,\"moisture_pct\":null,\"temp_c\":null,"
+                      "\"lux\":null,\"vbat_mv\":null}]}") == 0);
     CHECK(strstr(buf, "\"moisture_pct\":0") == NULL);
     CHECK(strstr(buf, "\"temp_c\":0") == NULL);
 }
 
 static void test_json_full_and_partial(void) {
-    char buf[256];
-    hub_readings_t r = {0};
-    r.moisture_present = true; r.moisture_pct = 41;
-    r.temp_present = true;     r.temp_centi_c = 2140;
-    r.lux_present = true;      r.lux = 320;
-    r.vbat_present = true;     r.vbat_mv = 3920;
-    CHECK(reading_json_encode(buf, sizeof buf, "nw-0a1b2c3d4e5f", 7, 3600, &r) > 0);
-    CHECK(strcmp(buf, "{\"schema_version\":1,\"device_id\":\"nw-0a1b2c3d4e5f\",\"seq\":7,"
-                      "\"uptime_s\":3600,\"readings\":{\"moisture_pct\":41,\"temp_c\":21.40,"
-                      "\"lux\":320,\"vbat_mv\":3920}}") == 0);
+    char buf[320];
+    hub_sample_t s[2] = {{0}, {0}};
+    s[0].ts = T0;
+    s[0].r.moisture_present = true; s[0].r.moisture_pct = 41;
+    s[0].r.temp_present = true;     s[0].r.temp_centi_c = 2140;
+    s[0].r.lux_present = true;      s[0].r.lux = 320;
+    s[0].r.vbat_present = true;     s[0].r.vbat_mv = 3920;
+    s[1].ts = T0 + 900u;
+    s[1].r.temp_present = true;     s[1].r.temp_centi_c = -5; /* -0.05 C */
+    hub_report_t rep = {T0 + 900u, "critical", "0.3.1", s, 2};
+    CHECK(report_json_encode(buf, sizeof buf, &rep) > 0);
+    CHECK(strcmp(buf, "{\"v\":1,\"sent_at\":1765000900,\"trigger\":\"critical\",\"fw\":\"0.3.1\","
+                      "\"samples\":[{\"ts\":1765000000,\"moisture_pct\":41,\"temp_c\":21.40,"
+                      "\"lux\":320,\"vbat_mv\":3920},"
+                      "{\"ts\":1765000900,\"moisture_pct\":null,\"temp_c\":-0.05,"
+                      "\"lux\":null,\"vbat_mv\":null}]}") == 0);
+}
 
-    hub_readings_t p = {0};
-    p.temp_present = true; p.temp_centi_c = -5; /* -0.05 C, sign and leading zero */
-    CHECK(reading_json_encode(buf, sizeof buf, "dev_1", 0, 0, &p) > 0);
-    CHECK(strstr(buf, "\"moisture_pct\":null,\"temp_c\":-0.05,\"lux\":null") != NULL);
+static void test_json_only_schema_keys(void) {
+    char buf[320];
+    hub_sample_t s = {0};
+    s.ts = T0;
+    hub_report_t rep = {T0, "reconnect", "1.0", &s, 1};
+    CHECK(report_json_encode(buf, sizeof buf, &rep) > 0);
+    CHECK(strstr(buf, "\"device_id\"") == NULL);  /* not in device-report.schema.json */
+    CHECK(strstr(buf, "\"seq\"") == NULL);
+    CHECK(strstr(buf, "\"readings\"") == NULL);
+    CHECK(strstr(buf, "\"schema_version\"") == NULL);
+    CHECK(strncmp(buf, "{\"v\":1,", 7) == 0);
 }
 
 static void test_json_rejects_bad_input(void) {
-    char buf[256];
-    hub_readings_t r = {0};
-    CHECK(reading_json_encode(buf, sizeof buf, "bad id", 0, 0, &r) == -1);   /* space */
-    CHECK(reading_json_encode(buf, sizeof buf, "a\"b", 0, 0, &r) == -1);      /* quote */
-    CHECK(reading_json_encode(buf, sizeof buf, "", 0, 0, &r) == -1);
-    CHECK(reading_json_encode(buf, sizeof buf,
-                              "0123456789abcdef0123456789abcdef0", 0, 0, &r) == -1); /* 33 */
-    CHECK(reading_json_encode(buf, sizeof buf, NULL, 0, 0, &r) == -1);
-    CHECK(reading_json_encode(buf, sizeof buf, "dev", 0, 0, NULL) == -1);
-    CHECK(reading_json_encode(buf, 20, "dev", 0, 0, &r) == -1);              /* too small */
-    CHECK(reading_json_encode(NULL, 0, "dev", 0, 0, &r) == -1);
+    char buf[320];
+    hub_sample_t s = {0};
+    s.ts = T0;
+    hub_report_t ok = {T0, "scheduled", "0.3.1", &s, 1};
+    CHECK(report_json_encode(buf, sizeof buf, &ok) > 0);
+    CHECK(report_json_encode(NULL, 0, &ok) == -1);
+    CHECK(report_json_encode(buf, sizeof buf, NULL) == -1);
+    CHECK(report_json_encode(buf, 40, &ok) == -1);              /* too small, never truncated */
+
+    hub_report_t r = ok;
+    r.trigger = "hourly";                                       /* not in the enum */
+    CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
+    r = ok; r.trigger = NULL;
+    CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
+    r = ok; r.fw = "0.3\"1";                                    /* would need escaping */
+    CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
+    r = ok; r.fw = "";
+    CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
+    r = ok; r.fw = "0123456789abcdef0123456789abcdef0";          /* 33 chars */
+    CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
+    r = ok; r.n_samples = 0;
+    CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
+    r = ok; r.n_samples = HUB_REPORT_MAX_SAMPLES + 1;
+    CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
+}
+
+static void test_json_refuses_before_sntp_sync(void) {
+    char buf[320];
+    hub_sample_t s = {0};
+    s.ts = T0;
+    hub_report_t r = {0, "scheduled", "0.3.1", &s, 1};         /* sent_at 0: no SNTP yet */
+    CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
+    r.sent_at = T0;
+    s.ts = 1000u;                                               /* sample from a boot clock */
+    CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
+    s.ts = HUB_UNIX_TS_MIN;                                     /* exactly the minimum: allowed */
+    CHECK(report_json_encode(buf, sizeof buf, &r) > 0);
+}
+
+static void test_json_sample_count_bounds(void) {
+    static hub_sample_t many[HUB_REPORT_MAX_SAMPLES];
+    static char buf[20000];
+    for (size_t i = 0; i < HUB_REPORT_MAX_SAMPLES; i++) many[i].ts = T0 + (uint32_t)i * 900u;
+    hub_report_t r = {T0 + 900u * 191u, "reconnect", "0.3.1", many, HUB_REPORT_MAX_SAMPLES};
+    CHECK(report_json_encode(buf, sizeof buf, &r) > 0);
+    CHECK(strstr(buf, "\"ts\":1765171900,") != NULL);          /* last sample, oldest first */
 }
 
 /* ---- forecast --------------------------------------------------------- */
@@ -237,11 +289,11 @@ static void test_ingest_post_over_tls_interface(void) {
     fake_transport_t f = {0};
     ingest_client_t c;
     CHECK(ingest_init(&c, "https://cloud.example/ingest", "tok123", fake_iface(&f)) == INGEST_OK);
-    CHECK(ingest_post(&c, "{\"schema_version\":1}", 19) == INGEST_OK);
+    CHECK(ingest_post(&c, "{\"v\":1}", 7) == INGEST_OK);
     CHECK(f.calls == 1);
     CHECK(strcmp(f.url, "https://cloud.example/ingest") == 0);
     CHECK(strcmp(f.token, "tok123") == 0);
-    CHECK(f.body_len == 19);
+    CHECK(f.body_len == 7);
 
     f.fail = 1;
     CHECK(ingest_post(&c, "{}", 2) == INGEST_ERR_TRANSPORT);
@@ -266,6 +318,30 @@ static void test_ingest_token_required(void) {
     CHECK(f.calls == 0);
 }
 
+/* A device-report body is refused over plain HTTP at the client, and never reaches the
+ * transport. Covers the path the hub really uses: encode, then post. */
+static void test_report_post_refuses_plain_http(void) {
+    fake_transport_t f = {0};
+    ingest_client_t c;
+    char body[320];
+    hub_sample_t s = {0};
+    s.ts = 1765000000u;
+    s.r.moisture_present = true; s.r.moisture_pct = 41;
+    hub_report_t rep = {1765000000u, "scheduled", "0.3.1", &s, 1};
+    int n = report_json_encode(body, sizeof body, &rep);
+    CHECK(n > 0);
+
+    CHECK(ingest_init(&c, "http://cloud.example/ingest", "tok123", fake_iface(&f)) ==
+          INGEST_ERR_INSECURE);
+    CHECK(ingest_init(&c, "https://cloud.example/ingest", "tok123", fake_iface(&f)) == INGEST_OK);
+    CHECK(ingest_post(&c, body, (size_t)n) == INGEST_OK);
+    CHECK(f.calls == 1 && f.body_len == (size_t)n);
+
+    c.url = "http://cloud.example/ingest";                      /* altered after init */
+    CHECK(ingest_post(&c, body, (size_t)n) == INGEST_ERR_INSECURE);
+    CHECK(f.calls == 1);                                        /* still only the first post */
+}
+
 int main(void) {
     test_pairing_add_and_remove();
     test_pairing_rejects_zero_and_full();
@@ -275,12 +351,16 @@ int main(void) {
     test_poll_wraparound();
     test_json_null_not_zero();
     test_json_full_and_partial();
+    test_json_only_schema_keys();
     test_json_rejects_bad_input();
+    test_json_refuses_before_sntp_sync();
+    test_json_sample_count_bounds();
     test_forecast_thresholds();
     test_forecast_missing_is_unknown();
     test_touch_transitions();
     test_touch_ignores_irrelevant_events();
     test_ingest_refuses_plain_http();
+    test_report_post_refuses_plain_http();
     test_ingest_post_over_tls_interface();
     test_ingest_token_required();
 
