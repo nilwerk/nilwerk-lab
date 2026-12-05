@@ -36,6 +36,7 @@ jobs:
       powerbudget: ${{ steps.d.outputs.powerbudget }}
       costs: ${{ steps.d.outputs.costs }}
       benchtests: ${{ steps.d.outputs.benchtests }}
+      v2: ${{ steps.d.outputs.v2 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,6 +105,8 @@ jobs:
           gate costs "find $P/docs/costs -name 'test_*.py' 2>/dev/null | grep -q ." "$P/docs/costs/"
           # benchtests = offline tests of the bench scripts (job bench-tests). Only bench/ (the scripts and their tests live there). Never runs the bench itself.
           gate benchtests "test -f bench/firmware/test_wait_setup_window.sh" "bench/"
+          # v2 = V2 host tests (job v2-host). Only v2/ changes turn it on. Skips cleanly while v2/ is absent (V2 branches not merged yet).
+          gate v2 "test -d $P/v2" "$P/v2/"
           cat "$GITHUB_OUTPUT"
 
   firmware:
@@ -636,9 +639,32 @@ jobs:
       - name: "bench_artifacts (workflow text: upload if: failure() and always(), redaction check)"
         run: timeout 300 bash bench/app/test_bench_artifacts.sh
 
+  v2-host:
+    name: V2 host tests (sensor, hub; cloud and app when they add host tests)
+    needs: detect
+    if: needs.detect.outputs.v2 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run V2 host tests found under v2/
+        working-directory: projects/plant-monitor/v2
+        run: |
+          # Same convention as the firmware host tests: <component>/test/host/CMakeLists.txt, built with cmake and run with ctest.
+          # Nothing found = nothing to run (printed, not failed). A test that fails fails the job.
+          found=0
+          while IFS= read -r f; do
+            found=1
+            d="$(dirname "$f")"
+            echo "::group::host tests in $d"
+            cmake -S "$d" -B "$d/build-host" && cmake --build "$d/build-host" && ctest --test-dir "$d/build-host" --output-on-failure
+            echo "::endgroup::"
+          done < <(find . -path '*/test/host/CMakeLists.txt' | sort)
+          [ "$found" = 1 ] || echo "No V2 host tests yet (no v2/**/test/host/CMakeLists.txt). Skipped."
+
   summary:
     name: Final status
-    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests]
+    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests, v2-host]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -663,10 +689,11 @@ jobs:
             echo "| powerbudget | ${{ needs.powerbudget.result }} |"
             echo "| costs | ${{ needs.costs.result }} |"
             echo "| bench-tests | ${{ needs.bench-tests.result }} |"
+            echo "| v2-host | ${{ needs.v2-host.result }} |"
           } >> "$GITHUB_STEP_SUMMARY"
           # Detect must succeed: if it fails, every job is skipped and that must not look green.
           [ "${{ needs.detect.result }}" = "success" ] || { echo "Pipeline RED: Detect ${{ needs.detect.result }}"; exit 1; }
-          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}"; do
+          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}" "${{ needs.v2-host.result }}"; do
             if [ "$r" = "failure" ] || [ "$r" = "cancelled" ]; then echo "Pipeline RED"; exit 1; fi
           done
           echo "Pipeline GREEN (skipped = workstream not started yet)"
