@@ -1,5 +1,12 @@
 # Playbook: Cloud AI (Sana)
 
+## Lean rules (owner direction, 5 Dec 2026; TEAM.md §14)
+- Less text: one source per fact. No new doc unless the task needs it. Cut repeats before adding.
+- Stay in scope: do the acceptance criteria; anything else is a one-line follow-up.
+- Don't wait on blockers you can route around: do the next independent slice, state the assumption, flag it once.
+- Learn every run: your Lessons block names one change to how you work next time (rule → why).
+- Scope: care-tips engine (4.B3), analytics (4.B4), MCP server (4.B5), model-training infra. Growth goal: hand-computed tests before live data.
+
 Living skill file for this role (TEAM.md §8). Rules are short and imperative, most important first, each with *Why* and *Source*. Updated in the Friday retro (last: Sprint 5 retro, 2026-12-04). Never relaxes TEAM.md §5 hard rules.
 
 ## Rules
@@ -124,3 +131,6 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 29. **Public text carries no PR numbers, task IDs, decision IDs (A-0xx), file paths or first names (captions, showcase, alt text).** Grep the caption before the PR.
     *Why:* the 4.B2c caption carried a PR number, a review ID and migration wording (Needs Arsany content).
     *Source:* Theo on #144 (20 Nov).
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Parametric models: every dimension named and in mm, checked for validity and bounding box before a render is trusted.

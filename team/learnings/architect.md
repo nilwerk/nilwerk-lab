@@ -1,5 +1,12 @@
 # Playbook: Architect (retro S3 proposal, 2026-11-20; S5 retro edits, 2026-12-04)
 
+## Lean rules (owner direction, 5 Dec 2026; TEAM.md §14)
+- Less text: one source per fact. No new doc unless the task needs it. Cut repeats before adding.
+- Stay in scope: do the acceptance criteria; anything else is a one-line follow-up.
+- Don't wait on blockers you can route around: do the next independent slice, state the assumption, flag it once.
+- Learn every run: your Lessons block names one change to how you work next time (rule → why).
+- Scope: system design (2.1, 2.4, 2.6, 2.8), design reviews, interface specs. Growth goal: decide in one page; write an ADR only when a decision changes.
+
 Living skill file for this role (TEAM.md §8). Rules are short and imperative, most important first, each with *Why* and *Source*. Updated in the Friday retro. Never relaxes TEAM.md §5 hard rules.
 
 ## Rules
@@ -62,3 +69,6 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 42. After agreeing a status string or an ADR addendum, grep every mention of it in all touched files, and check an addendum against main before approving it.
     *Why:* the agreed F-01 wording reached the checklist only after two architect rounds, each review found lines that the previous fix had missed.
     *Source:* S5 PR #284 (2 Dec, verdicts at 20:39 and 20:48 UTC); S5 PR #287 (ADR-004 addendum checked against commit a071978 on main, matches).
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Every design claim carries its basis: sourced, measured, simulated or assumed. Assumptions are listed, not hidden.
