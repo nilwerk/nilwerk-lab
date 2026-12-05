@@ -13,15 +13,15 @@ SQL8=supabase/migrations/20261117000008_export_account.sql
 # replaces SQL5's policy: a mutant on SQL5 is overwritten and survives. The RLS mutants therefore target SQL9 and DBS (the contract
 # file, which test.sh section 0b requires to equal migration 1 + SQL9) in step, so the contract drift check does not kill them first.
 SQL9=supabase/migrations/20261122000009_setup_save_plant_rpc.sql
-# 7.7 (20261205000012) redefines ingest_batch with create or replace, so the ingest-body mutants target it: a mutant on the
-# migration-4 copy is overwritten and survives. The mutant on migration 4 for the same text is no longer the live code.
-SQL12=supabase/migrations/20261205000012_ingest_hub_v2.sql
+# A-196 (20261205000013) redefines ingest_batch with create or replace (on top of 7.7's 20261205000012), so the ingest-body
+# mutants target the live definition in migration 13: a mutant on an older copy (migration 4 or 12) is overwritten and survives.
+SQL13=supabase/migrations/20261205000013_ingest_sensor_id.sql
 DBS=../docs/interfaces/db-schema.sql
 EXP=supabase/functions/_shared/export.ts
 LIB=supabase/functions/_shared/lib.ts
 HAN=supabase/functions/_shared/handlers.ts
-BK="$(mktemp -d)"; cp "$SQL" "$BK/sql"; cp "$SQL5" "$BK/sql5"; cp "$SQL6" "$BK/sql6"; cp "$SQL8" "$BK/sql8"; cp "$SQL9" "$BK/sql9"; cp "$SQL12" "$BK/sql12"; cp "$DBS" "$BK/dbs"; cp "$EXP" "$BK/exp"; cp "$LIB" "$BK/lib"; cp "$HAN" "$BK/han"
-restore() { cp "$BK/sql" "$SQL"; cp "$BK/sql5" "$SQL5"; cp "$BK/sql6" "$SQL6"; cp "$BK/sql8" "$SQL8"; cp "$BK/sql9" "$SQL9"; cp "$BK/sql12" "$SQL12"; cp "$BK/dbs" "$DBS"; cp "$BK/exp" "$EXP"; cp "$BK/lib" "$LIB"; cp "$BK/han" "$HAN"; }
+BK="$(mktemp -d)"; cp "$SQL" "$BK/sql"; cp "$SQL5" "$BK/sql5"; cp "$SQL6" "$BK/sql6"; cp "$SQL8" "$BK/sql8"; cp "$SQL9" "$BK/sql9"; cp "$SQL13" "$BK/sql13"; cp "$DBS" "$BK/dbs"; cp "$EXP" "$BK/exp"; cp "$LIB" "$BK/lib"; cp "$HAN" "$BK/han"
+restore() { cp "$BK/sql" "$SQL"; cp "$BK/sql5" "$SQL5"; cp "$BK/sql6" "$SQL6"; cp "$BK/sql8" "$SQL8"; cp "$BK/sql9" "$SQL9"; cp "$BK/sql13" "$SQL13"; cp "$BK/dbs" "$DBS"; cp "$BK/exp" "$EXP"; cp "$BK/lib" "$LIB"; cp "$BK/han" "$HAN"; }
 trap 'restore; rm -rf "$BK"' EXIT
 survived=0; total=0
 mutant() { # name file old new [stage] [also_file: same substitution applied to this file too]
@@ -49,9 +49,9 @@ mutant "TS-3 device token = hash of different input (claim stores hash of claim 
 mutant "SQL-1 claim stores plaintext-decoded token not the digest" "$SQL" "insert into public.device_credentials(device_id, token_hash) values (d.id, decode(p_token_hash, 'hex'))" "insert into public.device_credentials(device_id, token_hash) values (d.id, convert_to(p_token_hash, 'UTF8'))"
 mutant "TLS-1 plain HTTP accepted when x-forwarded-proto is absent" "$HAN" 'if (proto === null || proto.trim().toLowerCase() !== "https")' 'if (proto !== null && proto.trim().toLowerCase() !== "https")'
 # token auth / isolation
-mutant "SQL-2 ingest accepts any token (auth bypass, writes to first credential's device)" "$SQL12" "select * into c from public.device_credentials where token_hash = decode(p_token_hash, 'hex');" "select * into c from public.device_credentials order by created_at limit 1;"
-mutant "SQL-3 revoked credential still accepted"        "$SQL12" "if c.revoked_at is not null or d.owner_id is null then" "if d.owner_id is null then"
-mutant "SQL-4 readings stamped with a fixed other owner (isolation)" "$SQL12" "select d.id, ts, d.owner_id, d.plant_id, m, mr" "select d.id, ts, '00000000-0000-0000-0000-00000000000b'::uuid, d.plant_id, m, mr"
+mutant "SQL-2 ingest accepts any token (auth bypass, writes to first credential's device)" "$SQL13" "select * into c from public.device_credentials where token_hash = decode(p_token_hash, 'hex');" "select * into c from public.device_credentials order by created_at limit 1;"
+mutant "SQL-3 revoked credential still accepted"        "$SQL13" "if c.revoked_at is not null or d.owner_id is null then" "if d.owner_id is null then"
+mutant "SQL-4 readings stamped with a fixed other owner (isolation)" "$SQL13" "select d.id, ts, d.owner_id, d.plant_id, m, mr" "select d.id, ts, '00000000-0000-0000-0000-00000000000b'::uuid, d.plant_id, m, mr"
 # claim
 mutant "SQL-5 claim token reusable"                      "$SQL" "if not found or ct.used_at is not null or ct.expires_at <= now() then" "if not found or ct.expires_at <= now() then"
 mutant "SQL-6 claim token never expires"                 "$SQL" "if not found or ct.used_at is not null or ct.expires_at <= now() then" "if not found or ct.used_at is not null then"
@@ -59,18 +59,18 @@ mutant "SQL-7 device owned by another user is taken over" "$SQL" "if found and d
 mutant "SQL-8 re-claim does not rotate the credential"   "$SQL" "on conflict (device_id) do update set token_hash = excluded.token_hash, created_at = now(), revoked_at = null;" "on conflict (device_id) do nothing;"
 mutant "SQL-9 open claim token cap removed"              "$SQL" "and expires_at > now()) >= 10 then" "and expires_at > now()) >= 10000 then"
 # idempotency (FR-D04)
-mutant "SQL-10 readings: duplicate ts overwrites and is counted as accepted" "$SQL12" "    on conflict (device_id, ts) do nothing
+mutant "SQL-10 readings: duplicate ts overwrites and is counted as accepted" "$SQL13" "    on conflict (device_id, ts) do nothing
     returning plausible" "    on conflict (device_id, ts) do update set moisture_pct = excluded.moisture_pct
     returning plausible"
-mutant "SQL-11 readings duplicate ts updates the stored row" "$SQL12" "on conflict (device_id, ts) do nothing" "on conflict (device_id, ts) do update set received_at = excluded.received_at"
-mutant "SQL-12 event replay overwrites the stored row (critical flag)" "$SQL12" "  on conflict (device_id, ts, type) do nothing;" "  on conflict (device_id, ts, type) do update set critical = false;"
-mutant "SQL-13 duplicates reported as 0"                 "$SQL12" "'duplicates', v_total - v_acc" "'duplicates', 0"
+mutant "SQL-11 readings duplicate ts updates the stored row" "$SQL13" "on conflict (device_id, ts) do nothing" "on conflict (device_id, ts) do update set received_at = excluded.received_at"
+mutant "SQL-12 event replay overwrites the stored row (critical flag)" "$SQL13" "  on conflict (device_id, ts, type) do nothing;" "  on conflict (device_id, ts, type) do update set critical = false;"
+mutant "SQL-13 duplicates reported as 0"                 "$SQL13" "'duplicates', v_total - v_acc" "'duplicates', 0"
 mutant "TS-4 batch cap 192 raised to 100000"             "$LIB" "export const MAX_SAMPLES = 192;" "export const MAX_SAMPLES = 100000;"
 # boundary values named in the QA review of PR #45 (Ines, mutants I-5..I-12) + plant link on re-claim
 mutant "QA-1 claim token lifetime 15 min -> 150 min"     "$SQL" "now() + interval '15 minutes'" "now() + interval '150 minutes'"
 mutant "QA-2 claim token lifetime 15 min -> 14 min"      "$SQL" "now() + interval '15 minutes'" "now() + interval '14 minutes'"
-mutant "QA-3 clock-skew tolerance 120 s -> 121 s"        "$SQL12" "if abs(v_skew) <= 120 then" "if abs(v_skew) <= 121 then"
-mutant "QA-4 clock-skew tolerance 120 s -> 119 s"        "$SQL12" "if abs(v_skew) <= 120 then" "if abs(v_skew) <= 119 then"
+mutant "QA-3 clock-skew tolerance 120 s -> 121 s"        "$SQL13" "if abs(v_skew) <= 120 then" "if abs(v_skew) <= 121 then"
+mutant "QA-4 clock-skew tolerance 120 s -> 119 s"        "$SQL13" "if abs(v_skew) <= 120 then" "if abs(v_skew) <= 119 then"
 mutant "QA-5 events cap 32 -> 33"                        "$LIB" "r.events.length > 32" "r.events.length > 33"
 mutant "QA-6 events cap 32 -> 31"                        "$LIB" "r.events.length > 32" "r.events.length > 31"
 mutant "QA-7 MIN_TS 1700000000 -> 1700000001"            "$LIB" "const MIN_TS = 1700000000;" "const MIN_TS = 1700000001;"
