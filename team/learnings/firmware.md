@@ -1,5 +1,12 @@
 # Playbook: Firmware + Edge AI (retro S3 proposal, 2026-11-20; updated Sprint 5 retro, 2026-12-04)
 
+## Lean rules (owner direction, 5 Dec 2026; TEAM.md §14)
+- Less text: one source per fact. No new doc unless the task needs it. Cut repeats before adding.
+- Stay in scope: do the acceptance criteria; anything else is a one-line follow-up.
+- Don't wait on blockers you can route around: do the next independent slice, state the assumption, flag it once.
+- Learn every run: your Lessons block names one change to how you work next time (rule → why).
+- Scope: firmware (4.F*), edge AI (2.7, 4.AI*). Growth goal: host tests and simulator before any bench step; bench work goes to a work order.
+
 Living skill file for this role (TEAM.md §8). Rules are short and imperative, most important first, each with *Why* and *Source*. Updated in the Friday retro. Never relaxes TEAM.md §5 hard rules.
 
 ## Rules
