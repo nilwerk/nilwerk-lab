@@ -1,0 +1,478 @@
+{
+ "#FLG1": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "VBAT"
+  },
+  "sym": "PWR_FLAG",
+  "value": "PWR_FLAG"
+ },
+ "#FLG2": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "GND"
+  },
+  "sym": "PWR_FLAG",
+  "value": "PWR_FLAG"
+ },
+ "#FLG3": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "VDCI"
+  },
+  "sym": "PWR_FLAG",
+  "value": "PWR_FLAG"
+ },
+ "#FLG4": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "VINTA"
+  },
+  "sym": "PWR_FLAG",
+  "value": "PWR_FLAG"
+ },
+ "AE1": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "ANT_FEED",
+   "2": "GND"
+  },
+  "sym": "ANT_IFA",
+  "value": "IFA_2G4"
+ },
+ "BT1": {
+  "lcsc": "C2902340",
+  "mpn": "MY-2032-16",
+  "pins": {
+   "1": "VBAT_RAW",
+   "2": "VBAT_RAW",
+   "3": "GND"
+  },
+  "sym": "CR2032_CLIP",
+  "value": "CR2032"
+ },
+ "C1": {
+  "lcsc": "C59461",
+  "mpn": "CL10A226MQ8NRNC",
+  "pins": {
+   "1": "VBAT",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "22uF"
+ },
+ "C10": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "ANT",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "DNP"
+ },
+ "C11": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "ANT_FEED",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "DNP"
+ },
+ "C2": {
+  "lcsc": "C12530",
+  "mpn": "CL05A225MQ5NSNC",
+  "pins": {
+   "1": "VBAT",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "2.2uF"
+ },
+ "C3": {
+  "lcsc": "C1525",
+  "mpn": "CL05B104KO5NNNC",
+  "pins": {
+   "1": "VBAT",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "100nF"
+ },
+ "C4": {
+  "lcsc": "C12530",
+  "mpn": "CL05A225MQ5NSNC",
+  "pins": {
+   "1": "VDCI",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "2.2uF"
+ },
+ "C5": {
+  "lcsc": "C1525",
+  "mpn": "CL05B104KO5NNNC",
+  "pins": {
+   "1": "VDCI",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "100nF"
+ },
+ "C6": {
+  "lcsc": "C52923",
+  "mpn": "CL05A105KA5NQNC",
+  "pins": {
+   "1": "VINTA",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "1uF"
+ },
+ "C7": {
+  "lcsc": "C1523",
+  "mpn": "0402B102K500NT",
+  "pins": {
+   "1": "SOIL_ADC",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "1nF"
+ },
+ "C8": {
+  "lcsc": "C52923",
+  "mpn": "CL05A105KA5NQNC",
+  "pins": {
+   "1": "LIGHT_ADC",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "1uF"
+ },
+ "C9": {
+  "lcsc": "C1525",
+  "mpn": "CL05B104KO5NNNC",
+  "pins": {
+   "1": "TEMP_ADC",
+   "2": "GND"
+  },
+  "sym": "C",
+  "value": "100nF"
+ },
+ "D1": {
+  "lcsc": "C17702994",
+  "mpn": "BAT54WS",
+  "pins": {
+   "1": "SOIL_ADC",
+   "2": "SOIL_PROBE"
+  },
+  "sym": "D_SCHOTTKY",
+  "value": "BAT54WS"
+ },
+ "D2": {
+  "lcsc": "C2286",
+  "mpn": "KT-0603R",
+  "pins": {
+   "1": "GND",
+   "2": "LED_L_A"
+  },
+  "sym": "LED",
+  "value": "KT-0603R"
+ },
+ "D3": {
+  "lcsc": "C2286",
+  "mpn": "KT-0603R",
+  "pins": {
+   "1": "GND",
+   "2": "LED_R_A"
+  },
+  "sym": "LED",
+  "value": "KT-0603R"
+ },
+ "E1": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "SOIL_PROBE"
+  },
+  "sym": "SOIL_ELECTRODE",
+  "value": "SOIL_PROBE"
+ },
+ "L1": {
+  "lcsc": "C383393",
+  "mpn": "MLZ1608M220WT000",
+  "pins": {
+   "1": "VSW",
+   "2": "VDCI"
+  },
+  "sym": "L",
+  "value": "22uH"
+ },
+ "Q1": {
+  "lcsc": "C15127",
+  "mpn": "AO3401A",
+  "pins": {
+   "1": "GND",
+   "2": "VBAT",
+   "3": "VBAT_RAW"
+  },
+  "sym": "PMOS_GSD",
+  "value": "AO3401A"
+ },
+ "R1": {
+  "lcsc": "C17168",
+  "mpn": "0402WGF0000TCE",
+  "pins": {
+   "1": "ANT",
+   "2": "ANT_FEED"
+  },
+  "sym": "R",
+  "value": "0R"
+ },
+ "R2": {
+  "lcsc": "C25744",
+  "mpn": "0402WGF1002TCE",
+  "pins": {
+   "1": "SOIL_PWM",
+   "2": "SOIL_PROBE"
+  },
+  "sym": "R",
+  "value": "10k"
+ },
+ "R3": {
+  "lcsc": "C26083",
+  "mpn": "0402WGF1004TCE",
+  "pins": {
+   "1": "SOIL_ADC",
+   "2": "GND"
+  },
+  "sym": "R",
+  "value": "1M"
+ },
+ "R4": {
+  "lcsc": "C25741",
+  "mpn": "0402WGF1003TCE",
+  "pins": {
+   "1": "LIGHT_ADC",
+   "2": "LIGHT_RHI"
+  },
+  "sym": "R",
+  "value": "100k"
+ },
+ "R5": {
+  "lcsc": "C25879",
+  "mpn": "0402WGF2201TCE",
+  "pins": {
+   "1": "LIGHT_ADC",
+   "2": "LIGHT_RLO"
+  },
+  "sym": "R",
+  "value": "2.2k"
+ },
+ "R6": {
+  "lcsc": "C25744",
+  "mpn": "0402WGF1002TCE",
+  "pins": {
+   "1": "SENS_EN",
+   "2": "TEMP_ADC"
+  },
+  "sym": "R",
+  "value": "10k"
+ },
+ "R7": {
+  "lcsc": "C11702",
+  "mpn": "0402WGF1001TCE",
+  "pins": {
+   "1": "LED_L",
+   "2": "LED_L_A"
+  },
+  "sym": "R",
+  "value": "1k"
+ },
+ "R8": {
+  "lcsc": "C11702",
+  "mpn": "0402WGF1001TCE",
+  "pins": {
+   "1": "LED_R",
+   "2": "LED_R_A"
+  },
+  "sym": "R",
+  "value": "1k"
+ },
+ "SW1": {
+  "lcsc": "C49234124",
+  "mpn": "HX 3x4x2-2P-1.6N",
+  "pins": {
+   "1": "BTN",
+   "2": "GND"
+  },
+  "sym": "SW_PUSH",
+  "value": "HX 3x4x2"
+ },
+ "TH1": {
+  "lcsc": "C333993",
+  "mpn": "NCU15XH103F6SRC",
+  "pins": {
+   "1": "TEMP_ADC",
+   "2": "GND"
+  },
+  "sym": "THERMISTOR",
+  "value": "10k NTC B3380"
+ },
+ "TP1": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "VBAT"
+  },
+  "sym": "TESTPOINT",
+  "value": "VBAT"
+ },
+ "TP10": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "UART_RX"
+  },
+  "sym": "TESTPOINT",
+  "value": "UART_RX"
+ },
+ "TP2": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "GND"
+  },
+  "sym": "TESTPOINT",
+  "value": "GND"
+ },
+ "TP3": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "TIO"
+  },
+  "sym": "TESTPOINT",
+  "value": "TIO"
+ },
+ "TP4": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "TCK"
+  },
+  "sym": "TESTPOINT",
+  "value": "TCK"
+ },
+ "TP5": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "RST"
+  },
+  "sym": "TESTPOINT",
+  "value": "RST"
+ },
+ "TP6": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "USB_DP"
+  },
+  "sym": "TESTPOINT",
+  "value": "USB_DP"
+ },
+ "TP7": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "USB_DM"
+  },
+  "sym": "TESTPOINT",
+  "value": "USB_DM"
+ },
+ "TP8": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "BTN"
+  },
+  "sym": "TESTPOINT",
+  "value": "BTN"
+ },
+ "TP9": {
+  "lcsc": "",
+  "mpn": "",
+  "pins": {
+   "1": "UART_TX"
+  },
+  "sym": "TESTPOINT",
+  "value": "UART_TX"
+ },
+ "U1": {
+  "lcsc": "C2856288",
+  "mpn": "CH571F",
+  "pins": {
+   "1": null,
+   "10": "LIGHT_RLO",
+   "11": "LIGHT_RHI",
+   "12": "USB_DP",
+   "13": "USB_DM",
+   "14": "UART_TX",
+   "15": "UART_RX",
+   "16": "RST",
+   "17": "BTN",
+   "18": "XO",
+   "19": "XI",
+   "2": null,
+   "20": "VINTA",
+   "21": "ANT",
+   "22": "VDCI",
+   "23": "SOIL_ADC",
+   "24": "LIGHT_ADC",
+   "25": "LED_R",
+   "26": null,
+   "27": "SENS_EN",
+   "28": "TEMP_ADC",
+   "29": "GND",
+   "3": "VDCI",
+   "4": "VSW",
+   "5": "VBAT",
+   "6": "LED_L",
+   "7": "SOIL_PWM",
+   "8": "TCK",
+   "9": "TIO"
+  },
+  "sym": "CH571F",
+  "value": "CH571F"
+ },
+ "U2": {
+  "lcsc": "C146233",
+  "mpn": "ALS-PT19-315C/L177/TR8",
+  "pins": {
+   "1": "SENS_EN",
+   "2": "LIGHT_ADC"
+  },
+  "sym": "ALS_PT19",
+  "value": "ALS-PT19-315C"
+ },
+ "Y1": {
+  "lcsc": "C2682773",
+  "mpn": "X201632MOB4SI",
+  "pins": {
+   "1": "XI",
+   "2": "GND",
+   "3": "XO",
+   "4": "GND"
+  },
+  "sym": "XTAL_4P",
+  "value": "32MHz 12pF"
+ }
+}
