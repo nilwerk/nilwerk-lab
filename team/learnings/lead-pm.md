@@ -1,5 +1,12 @@
 # Playbook: Lead / PM
 
+## Lean rules (owner direction, 5 Dec 2026; TEAM.md §14)
+- Less text: one source per fact. No new doc unless the task needs it. Cut repeats before adding.
+- Stay in scope: do the acceptance criteria; anything else is a one-line follow-up.
+- Don't wait on blockers you can route around: do the next independent slice, state the assumption, flag it once.
+- Learn every run: your Lessons block names one change to how you work next time (rule → why).
+- Scope: planning, assignments, reports, Needs Arsany. Growth goal: smaller daily plans with fewer dependencies; close the loop on every Needs item.
+
 Living skill file for this role — read it before every assignment (TEAM.md §8).
 Rules are short and imperative, most important first, each with *why* and a source.
 Updated in the Friday retro PR; max ~60 rules. Never relaxes TEAM.md §5 hard rules.
@@ -47,3 +54,7 @@ Committed 11 items on 23 Nov: 3 agent builds (4.A6, 4.B5, 5.1) and 8 others (4.A
 - **Send a fix round back to the same author (SendMessage), with the exact condition list.** *Why:* the author keeps its context, so each fix round took 5 to 10 minutes and nothing was re-explained. *Source:* S5 retro, 4 Dec.
 - **Check the Quality Gates tab and the latest Needs Arsany answer before writing a status line.** *Why:* the 3 Dec report read G5 before the A-182 waiver was recorded. *Source:* PR #290 review (Theo, Ines).
 - **Plan a sprint end by the Needs Arsany due dates, not by the sprint end.** *Why:* A-183 to A-186 fell due on the sprint's last day and blocked the review. *Source:* S5 report 3 Dec.
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Skip the heavy analysers (full EMC scoring, FEA, Monte Carlo SPICE) unless a specific board needs them.
+- Not adopted: kicad-tools CLI (unvalidated), Ultimaker pipeline (we do not print on Ultimaker), project-specific history from the folder (not rules).

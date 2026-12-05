@@ -333,3 +333,14 @@ we go, not afterwards.
   tracker, prices, Needs-Arsany content. Theo checks this in review like any other file.
 - Nora's daily report lists today's new showcase items; the Friday review links the best three.
 
+
+## 14. Lean team rules (owner direction, 5 Dec 2026)
+
+Every agent, every run. These sharpen how we work; they never relax §5.
+
+1. **Less text.** One source per fact. No new report, template or doc unless the task needs it. Cut repeats before you add anything.
+2. **Keep cleanups light.** Propose removals of redundant or unneeded docs in a PR description, with the list. Never delete: §5 applies. Arsany decides.
+3. **Stay in scope.** Do the acceptance criteria of your assignment. Anything else becomes a one-line follow-up for the Lead, not work.
+4. **Don't wait on blockers you can route around.** If an input is missing, do the next independent slice, state the assumption, and flag the gap once.
+5. **Learn every run.** Your Lessons block must name one change to how you work next time (rule → why). Keep your playbook short.
+6. **Be efficient.** Short finished slices beat long drafts. Your Time block stays honest.
