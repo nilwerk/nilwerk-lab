@@ -115,6 +115,7 @@ paths:
         7.7 (hub V2): a body with `schema_version` is also accepted, one reading per request:
         `{schema_version: 1, device_id: "nw-<12 hex>", seq, uptime_s, ts, fw?, readings: {moisture_pct?, moisture_raw?, temp_c?, rh_pct?, lux?, vbat_mv?}}`.
         A null reading is stored as NULL, never 0. `device_id` must be the device of the token (else 403). Plain HTTP gets 426; so does a request whose x-forwarded-proto is absent or is not exactly https (fail closed). The v1 schema below is the sensor's body.
+        ADR-019a (A-196): the v1 body may carry a top-level optional `sensor_id: "nw-<12 hex>"`. When present it must equal the device of the token (else 403 device_mismatch, nothing is written). It is not stored. A `sensor_id` inside a sample is an unknown field (400).
       security: [{ deviceToken: [] }]
       requestBody:
         required: true
@@ -128,6 +129,7 @@ paths:
               fw: "0.1.0"
               model: "m0"
               forecast_h: 36.5
+              sensor_id: "nw-5e0a1c3f9b27"
               samples:
                 - { ts: 1798997200, moisture_pct: 41.2, moisture_raw: 1900, temp_c: 21.4, rh_pct: 48, lux: 320, vbat_mv: 3920 }
                 - { ts: 1798998100, moisture_pct: 41.0, moisture_raw: 1904, temp_c: 21.5, rh_pct: 48, lux: 310, vbat_mv: 3918 }
@@ -151,7 +153,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { description: "error: token_invalid (missing, malformed or unknown token) | token_revoked", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "405": { $ref: "#/components/responses/MethodNotAllowed" }
-        "403": { description: "error: device_mismatch (hub V2 body whose device_id is not the device of this token, 7.7; nothing is written)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "error: device_mismatch (a body whose device_id (hub V2, 7.7) or sensor_id (ADR-019a) is not the device of this token; nothing is written)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "426": { description: "error: tls_required (request arrived as plain HTTP; ingest is HTTPS only, A-192)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "413": { description: "error: payload_too_large (more than 192 samples or body > 64 KiB)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "[not in 4.B2] error: rate_limited; the 6-per-hour limit is not implemented yet", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

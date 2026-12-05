@@ -1,6 +1,6 @@
 # ADR-019a: V2 ingest contract (hub posts the device report)
 
-Status: Proposed, for Arsany's approval · Date: 2026-12-05 · Deciders: Arsany (owner), Theo
+Status: Accepted (owner approval: A-196, A-199) · Date: 2026-12-05 · Deciders: Arsany (owner), Theo
 Amends: ADR-019 decision 2 and data-flow step 3. Supersedes the "Wire format" note in `projects/plant-monitor/V2.md` and the V2 body in PRs #301 and #303.
 Requirements: FR-D01 (plausibility, null = no data), FR-D04 (one sample = one 15-min reading), NFR-04, NFR-06.
 Approved inputs: A-193 (hub posts to the existing ingest), A-196 (per-sensor field), A-199 (one token per sensor; reading names and ts as in PR #303).
