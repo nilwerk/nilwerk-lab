@@ -82,18 +82,22 @@ static bool device_id_ok(const char *id)
     return n > 0;
 }
 
-static bool readings_in_range(const nwr_readings_t *r)
+/*
+ * FR-D01 (owner, 5 Dec): an out-of-range reading drops only that reading. Its
+ * valid flag is cleared, so it is packed as JSON null (never 0). The other
+ * readings in the line are kept.
+ */
+static void drop_out_of_range(nwr_readings_t *r)
 {
     if (r->soil_valid && (r->soil_moisture_pct < 0 || r->soil_moisture_pct > 100)) {
-        return false;
+        r->soil_valid = false;
     }
     if (r->light_valid && r->light_lux > 200000u) {
-        return false;
+        r->light_valid = false;
     }
     if (r->temp_valid && (r->temperature_tenths < -400 || r->temperature_tenths > 850)) {
-        return false;
+        r->temp_valid = false;
     }
-    return true;
 }
 
 int nwr_pack_line_limit(const nwr_message_t *msg, char *out, size_t out_cap, size_t max_bytes)
@@ -102,14 +106,14 @@ int nwr_pack_line_limit(const nwr_message_t *msg, char *out, size_t out_cap, siz
     char stage[NWR_MAX_LINE_BYTES + 1];
     wr_t w;
     size_t len;
+    nwr_readings_t r;
 
     if (msg == NULL || out == NULL || out_cap == 0u || max_bytes == 0u ||
         max_bytes > NWR_MAX_LINE_BYTES || !device_id_ok(msg->device_id)) {
         return NWR_ERR_ARG;
     }
-    if (!readings_in_range(&msg->readings)) {
-        return NWR_ERR_RANGE;
-    }
+    r = msg->readings;
+    drop_out_of_range(&r);
 
     w.p = stage;
     w.left = max_bytes;
@@ -124,20 +128,20 @@ int nwr_pack_line_limit(const nwr_message_t *msg, char *out, size_t out_cap, siz
     w_str(&w, ",\"uptime_s\":");
     w_u32(&w, msg->uptime_s);
     w_str(&w, ",\"readings\":{\"soil_moisture_pct\":");
-    if (msg->readings.soil_valid) {
-        w_i32(&w, msg->readings.soil_moisture_pct);
+    if (r.soil_valid) {
+        w_i32(&w, r.soil_moisture_pct);
     } else {
         w_str(&w, "null");
     }
     w_str(&w, ",\"light_lux\":");
-    if (msg->readings.light_valid) {
-        w_u32(&w, msg->readings.light_lux);
+    if (r.light_valid) {
+        w_u32(&w, r.light_lux);
     } else {
         w_str(&w, "null");
     }
     w_str(&w, ",\"temperature_c\":");
-    if (msg->readings.temp_valid) {
-        w_tenths(&w, msg->readings.temperature_tenths);
+    if (r.temp_valid) {
+        w_tenths(&w, r.temperature_tenths);
     } else {
         w_str(&w, "null");
     }
