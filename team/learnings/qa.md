@@ -92,6 +92,12 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 37. **Trace each FR to a rendered or runnable element, and fail the criterion when the trace word has no counterpart.** A counterpart is an element, route or test assertion that shows the thing the trace word names (for example, "comparison" needs a comparison view on the screen); check the wording against the screen or the test, not against the feature name. *Why:* FR-P01 was mapped to a comparison view that did not exist, and QA criterion 3 failed on 4.A6. *Source:* S4 report 23 Nov (4.A6 QA FAIL).
     **Test:** for each trace word in the FR mapping, `grep -rn <word-element> <screen-or-test-folder>` returns at least one hit; a zero-hit word fails the criterion and is named in the verdict.
 
+### Lessons from the 5 Dec 2026 V2 QA round
+38. Re-read the PR head right before posting a verdict, and name that head SHA in the verdict. *Why:* heads moved during the run, so a verdict can certify a commit that is no longer the head. *Source:* 5 Dec V2 QA round.
+39. Grep the required strings from the plan in the code, not only in the tests. *Why:* "no data" was absent from the hub code while its tests passed. *Source:* PR #301, AC-09.
+40. Write NOT RUN plainly, with the reason. *Why:* bench and phone steps cannot run in this environment, and a vague "pending" reads as a pass. *Source:* all V2 QA verdicts.
+41. Every bench step names the exact button, LED and serial text, marked [proposed] until firmware confirms. *Why:* a bench step must not rely on guessing what the firmware does. *Source:* V2 test plan, PR #299.
+
 ## Adopted from the Drive skills (5 Dec 2026)
 - Label every result: CAD-verified, simulated, bench-tested, or unverified. A simulator pass is not a bench pass.
 - A review says which checks ran, which did not, and the gaps. "Not run" is never a pass.
