@@ -115,3 +115,11 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 27. **Mark dev-kit calibration points as placeholder ASSUMED until the owner measures air and water readings.** Do not read a clamped reading as a result.
     *Why:* placeholder points (dry 2800, wet 1200) clamped both bench readings to 100 %.
     *Source:* S4 report 25 Nov (calibration, WO-firmware-4.F1 step 8).
+
+## Adopted from the Drive skills (5 Dec 2026; source: digest of the skills folder)
+- Source by exact MPN, JLCPCB/LCSC first, with a dated stock check. A catalogue listing is not orderable or assembly-eligible. *Why:* stock changes within hours.
+- Read pinouts and footprints from the datasheet or drawing, never from the family name. *Why:* look-alike parts differ.
+- Never connect a LiPo directly to a rail. Add a hardware current limit. *Why:* charger settings do not cap discharge.
+- Zero ERC/DRC errors is not functional proof. Dry-run edits on a copy of the KiCad files.
+- Never upload, quote or order. Cart upload and "confirm and order" steps stay human-only (TEAM §5).
+- Label each claim: simulated, bench-tested or unverified.

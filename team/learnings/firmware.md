@@ -91,3 +91,10 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 40. **Change app or firmware only after the bench artifact for the failing step is linked in the PR.** The artifact is the screen dump, serial line, HTTP response body or journal line for that step. *Why:* the Appium and BLE causes were wrong until the Pi journal and the step log arrived. *Source:* S4 reports 24 and 27 Nov (A-134).
 
 41. **Check every advertised BLE name and UUID against the contract before a bench run.** A mismatch shows up as "no sensor found", not as a clear error. *Why:* the first S4 "no sensor found" was a wrong advertised service UUID. *Source:* S4 report 25 Nov (root cause 1, #212).
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Confirm the exact board revision and pinout from vendor docs before wiring. Look-alike boards differ.
+- Publish null or a status flag for missing data, never a fabricated zero.
+- Keep credentials, SSID, broker address and tokens out of the repo and out of logs (TEAM §5).
+- Flash or drive physical boards only through a work order for Peter (TEAM §12), after the serial port is confirmed.
+- Report simulator results separately from physical tests.

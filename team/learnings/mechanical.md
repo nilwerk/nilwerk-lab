@@ -59,3 +59,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 24. **Check the Plan row and origin/main before writing a design brief.** A brief from a stale row produces a no-op run.
     *Why:* two S4 builder briefs pointed at merged work, and both runs stopped as no-ops.
     *Source:* S4 report 27 Nov (lead error, cross-role with lead-pm).
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Use only sourced or measured dimensions, each with its source logged. Never invent a placeholder size. *Why:* past parts were built on guessed sizes.
+- Keep "CAD-verified" and "physically printed" as separate claims. Never claim a fit from a render.
+- Check the mesh (watertight, bounds, build volume) and print a test coupon before the final part.
+- Print or upload a file only on a separate request from Arsany (TEAM §5). Physical prints go to a work order.

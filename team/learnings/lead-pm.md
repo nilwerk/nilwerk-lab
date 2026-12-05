@@ -54,3 +54,7 @@ Committed 11 items on 23 Nov: 3 agent builds (4.A6, 4.B5, 5.1) and 8 others (4.A
 - **Send a fix round back to the same author (SendMessage), with the exact condition list.** *Why:* the author keeps its context, so each fix round took 5 to 10 minutes and nothing was re-explained. *Source:* S5 retro, 4 Dec.
 - **Check the Quality Gates tab and the latest Needs Arsany answer before writing a status line.** *Why:* the 3 Dec report read G5 before the A-182 waiver was recorded. *Source:* PR #290 review (Theo, Ines).
 - **Plan a sprint end by the Needs Arsany due dates, not by the sprint end.** *Why:* A-183 to A-186 fell due on the sprint's last day and blocked the review. *Source:* S5 report 3 Dec.
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Skip the heavy analysers (full EMC scoring, FEA, Monte Carlo SPICE) unless a specific board needs them.
+- Not adopted: kicad-tools CLI (unvalidated), Ultimaker pipeline (we do not print on Ultimaker), project-specific history from the folder (not rules).

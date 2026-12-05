@@ -131,3 +131,6 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 29. **Public text carries no PR numbers, task IDs, decision IDs (A-0xx), file paths or first names (captions, showcase, alt text).** Grep the caption before the PR.
     *Why:* the 4.B2c caption carried a PR number, a review ID and migration wording (Needs Arsany content).
     *Source:* Theo on #144 (20 Nov).
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Parametric models: every dimension named and in mm, checked for validity and bounding box before a render is trusted.

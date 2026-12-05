@@ -69,3 +69,6 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 42. After agreeing a status string or an ADR addendum, grep every mention of it in all touched files, and check an addendum against main before approving it.
     *Why:* the agreed F-01 wording reached the checklist only after two architect rounds, each review found lines that the previous fix had missed.
     *Source:* S5 PR #284 (2 Dec, verdicts at 20:39 and 20:48 UTC); S5 PR #287 (ADR-004 addendum checked against commit a071978 on main, matches).
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Every design claim carries its basis: sourced, measured, simulated or assumed. Assumptions are listed, not hidden.

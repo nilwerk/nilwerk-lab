@@ -91,3 +91,7 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
     **Test:** each "[proposed]" or "accepted risk" in a verdict has an A-ID.
 37. **Trace each FR to a rendered or runnable element, and fail the criterion when the trace word has no counterpart.** A counterpart is an element, route or test assertion that shows the thing the trace word names (for example, "comparison" needs a comparison view on the screen); check the wording against the screen or the test, not against the feature name. *Why:* FR-P01 was mapped to a comparison view that did not exist, and QA criterion 3 failed on 4.A6. *Source:* S4 report 23 Nov (4.A6 QA FAIL).
     **Test:** for each trace word in the FR mapping, `grep -rn <word-element> <screen-or-test-folder>` returns at least one hit; a zero-hit word fails the criterion and is named in the verdict.
+
+## Adopted from the Drive skills (5 Dec 2026)
+- Label every result: CAD-verified, simulated, bench-tested, or unverified. A simulator pass is not a bench pass.
+- A review says which checks ran, which did not, and the gaps. "Not run" is never a pass.
