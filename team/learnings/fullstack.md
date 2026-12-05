@@ -99,3 +99,11 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 24. **Check the premium gate and the free screen before a feature is called done.** Free users must see the unchanged screen.
     *Why:* a gated feature can leak into the free tier or change the free screen without anyone noticing.
     *Source:* PR #302 tests.
+
+25. **Show one empty-state line for a row with no data, not a placeholder per field.** A sensor with no reading gets one "No reading yet." line; the per-field "no data" lines are for a reading that exists but lacks a value.
+    *Why:* five repeated "no data" lines under a sensor with no reading hid the real state and made the card hard to scan.
+    *Source:* latest readings slice (LatestReadings.tsx; premiumLatestReadings test).
+
+26. **Never show a raw device or sensor id as a label; label by position ("Sensor 1") and keep the id only as a key or test id.** Check every fallback in a `??` chain for ids, not only the first one.
+    *Why:* the label chain `sensorId ?? deviceName ?? deviceId` put raw ids on screen, and a name that looks like an id (e.g. "NW-d1") is still an id to a user.
+    *Source:* latest readings slice (LatestReadings.tsx, label line).

@@ -120,6 +120,16 @@ describe('premium latest readings: content (FR-E01, FR-P01)', () => {
     expect(screen.getByText(t('dashboard.latest.none'))).toBeTruthy();
   });
 
+  test('a sensor with no reading shows one "No reading yet." line, not a "no data" line per field', async () => {
+    await mount(true, plantsMock(async () => [offline]));
+    expect(await screen.findByTestId('latest-p-orchid-d-1')).toBeTruthy();
+    expect(screen.getAllByText(t('dashboard.latest.none'))).toHaveLength(1);
+    expect(screen.queryByText(t('dashboard.latest.soil', { value: 'no data' }))).toBeNull();
+    expect(screen.queryByText(t('dashboard.latest.temp', { value: 'no data' }))).toBeNull();
+    expect(screen.queryByText(t('dashboard.latest.battery', { value: 'no data' }))).toBeNull();
+    expect(screen.getAllByText(/^(no data|Forecast: no data)$/)).toHaveLength(2); // the badge chip and the forecast line only
+  });
+
   test('a plant without a sensor shows the no-sensor line and no forecast badge', async () => {
     await mount(true, plantsMock(async () => [noSensor]));
     expect(await screen.findByText(t('dashboard.latest.noSensor'))).toBeTruthy();
@@ -145,17 +155,19 @@ describe('premium latest readings: one reading per sensor (A-196, ADR-019a pendi
     await mount(true, plantsMock(async () => [s1, s2]));
     expect(await screen.findByTestId('latest-p-basil-sen-a')).toBeTruthy();
     expect(screen.getByTestId('latest-p-basil-sen-b')).toBeTruthy();
-    expect(screen.getByText(t('dashboard.latest.sensor', { sensor: 'sen-a' }))).toBeTruthy();
-    expect(screen.getByText(t('dashboard.latest.sensor', { sensor: 'sen-b' }))).toBeTruthy();
+    expect(screen.getByText(t('dashboard.latest.sensor', { number: 1 }))).toBeTruthy();
+    expect(screen.getByText(t('dashboard.latest.sensor', { number: 2 }))).toBeTruthy();
+    expect(screen.queryByText(/sen-a|sen-b/)).toBeNull();
     expect(screen.getByText(t('dashboard.latest.soil', { value: '38.2 %' }))).toBeTruthy();
     expect(screen.getByText(t('dashboard.latest.soil', { value: '12.0 %' }))).toBeTruthy();
     expect(screen.getByText(t('dashboard.latest.rh', { value: 'no data' }))).toBeTruthy();
   });
 
-  test('without a cloud sensor id, the row is keyed and labelled by the device', async () => {
+  test('without a cloud sensor id, the row is keyed by the device and labelled "Sensor 1", never by the raw device id', async () => {
     await mount(true, plantsMock(async () => [basil]));
     expect(await screen.findByTestId('latest-p-basil-d-1')).toBeTruthy();
-    expect(screen.getByText(t('dashboard.latest.sensor', { sensor: 'NW-d1' }))).toBeTruthy();
+    expect(screen.getByText(t('dashboard.latest.sensor', { number: 1 }))).toBeTruthy();
+    expect(screen.queryByText(/d-1|NW-d1/)).toBeNull();
   });
 
   test('the row maps sensor_id from plant_status when sent, and stays absent (not 0, not a crash) when not', () => {
