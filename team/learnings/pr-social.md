@@ -206,3 +206,12 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 58. **Report bench progress by step, dated, and never as a whole-device claim while a step fails.** Example: "steps 1 and 2 pass; step 3 open (as of 25 Nov)."
     *Why:* the S4 bench passed sign-in and add-sensor, but the first reading never reached the screen.
     *Source:* S4 reports 23 and 27 Nov (bench status).
+59. **Cite the full repo path in every claim-check row.** A short path such as `cloud/DUPLICATE-4.B2.md` does not resolve from the repo root when the file sits under a project folder; write `projects/plant-monitor/cloud/DUPLICATE-4.B2.md`. Check each path with `ls` or `git ls-files` before the row is ticked.
+    *Why:* a reader who follows a short path finds nothing and cannot check the claim.
+    *Source:* claim-check rows 18 and 35, `diary_data.py` and `company/calendar.md` row 14 fixed 5 Dec 2026 (path check).
+60. **Before any post, grep for "PR open", "pull request open" and "PR offen" in the text and the status badges, and re-check each hit against the current PR state.** Every hit gets an "as of" date or is changed to the current state.
+    *Why:* the Agent Diary carried "PR open" as of 8 Nov in several places; a PR that merged later would have gone out as open.
+    *Source:* grep of `showcase/content/diary/posts.md` and `diary_data.py`, 5 Dec 2026; rule 14.
+61. **Read public facts from `origin/main` with `git show origin/main:<path>` when the local branch is ahead of or differs from it.** The local copy can carry edits that are not merged, and a claim checked against it may not be true on main.
+    *Why:* the claim would describe a state readers cannot see yet.
+    *Source:* `git show origin/main:projects/plant-monitor/cloud/DUPLICATE-4.B2.md` check, 5 Dec 2026; rule 11.

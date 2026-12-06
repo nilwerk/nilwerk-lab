@@ -79,6 +79,9 @@ mutant "SQL-14 new owner inherits the old owner's plant link" "$SQL" "plant_id =
 # N2: devices_update_own must check that the new plant_id belongs to the caller (RLS stage)
 mutant "RLS-1 devices_update_own without plant ownership check" "$SQL9" "    and (plant_id is null or exists (select 1 from public.plants p where p.id = plant_id and p.owner_id = auth.uid())));" "    );" rls "$DBS"
 mutant "RLS-2 policy forbids clearing the plant link (plant_id is null branch removed)" "$SQL9" "(plant_id is null or exists (select 1 from public.plants p where p.id = plant_id and p.owner_id = auth.uid()))" "(exists (select 1 from public.plants p where p.id = plant_id and p.owner_id = auth.uid()))" rls "$DBS"
+# ADR-019a (A-196) + 7.7: each device_mismatch check in ingest_batch (migration 13) is its own guard (NFR-06)
+mutant "SQL-15 device_id mismatch check removed (foreign device_id accepted)" "$SQL13" "if (p_report ? 'device_id') and p_report->>'device_id' is distinct from d.hw_id then" "if false then"
+mutant "SQL-16 sensor_id mismatch check removed (foreign sensor_id accepted)" "$SQL13" "if (p_report ? 'sensor_id') and p_report->>'sensor_id' is distinct from d.hw_id then" "if false then"
 # 4.B2b DELETE /account (FR-A01, FR-A08, NFR-07, NFR-06)
 mutant "DA-1 no token check (any caller is treated as the user)"   "$HAN" 'if (!uid) return err(401, "unauthorized", "missing or invalid user JWT");
   const r = await readJson(req);

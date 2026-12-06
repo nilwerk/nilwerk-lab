@@ -34,3 +34,8 @@ Rule 5. **Use the platform numbers (44 pt, 48 dp), not the 24 px legal floor, fo
 Rule 6. **Test any swipe step with a single-tap path.** *Why:* WCAG 2.2 SC 2.5.7. *Source:* WCAG summary above.
 Rule 7. **Keep onboarding short and optional, and make progress real.** *Why:* Apple HIG onboarding and progress guidance. *Source:* Apple HIG links above.
 5. **Open a PR for every finished change, without asking each time.** *Why:* TEAM.md §7 standing rule (owner instruction, 25 Nov 2026). *Source:* TEAM.md §7.
+
+## Added 5 Dec 2026 (UI/UX run)
+8. **Collapse an empty state into one line, not one line per field.** Say once what is missing and what will fill it, not a row per empty field. *Why:* one row per empty field turns a blank screen into a wall of dashes that hides the next step. *Source:* lead brief, 5 Dec 2026; check the current empty state in `projects/plant-monitor/app/src/ui/LatestReadings.tsx` once the fullstack change lands.
+9. **Never show a raw device or sensor ID as a label.** Show the name the owner gave; if there is none, a plain fallback label, with the hardware ID only in a details view. *Why:* a raw hardware ID means nothing to the owner and reads as an error. *Source:* lead brief, 5 Dec 2026; the app keys devices by `hw_id` (`projects/plant-monitor/app/README.md`, item 5).
+10. **A UI threshold or badge rule ships only with owner sign-off, not as proposed copy.** Mark the number and its wording "proposed, pending owner" in the design note until the owner approves both. *Why:* a threshold shown in the UI is a product decision, and a badge makes it look settled. *Source:* lead brief, 5 Dec 2026; the BH1750 window change was accepted by the owner on 28 Nov (A-161), as in `projects/plant-monitor/enclosure/v1_demo_fit5/README.md`.

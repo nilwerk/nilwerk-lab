@@ -28,3 +28,12 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 ### C. Scouting
 6. **Every finding carries a link, a date and a one-line recommendation.** Drop anything without a source.
    *Why:* the team only acts on evidence. *Source:* TEAM.md §5 (never invent results).
+
+### D. Roster and time
+7. **Check all four roster files in one PR whenever a role changes:** `team/TEAM.md` §2, `team/overview.html`,
+   `team/PERSONAS.md` and `team/roles/`. Rule 2 names three; PERSONAS.md is the fourth. *Why:* on 5 Dec 2026 the
+   roster drifted: Oskar was missing from TEAM §2, Max's role file was missing, and Lena was in two files but not
+   in TEAM §2. *Source:* `team/reports/roster-proposal-2026-12-05.md`.
+8. **Name the date and timezone in every Time block.** Write start and end as `date '+%Y-%m-%d %H:%M:%S %Z'`
+   with `TZ=Europe/Berlin`, e.g. `2026-12-06 00:22:28 CET`, never a bare `HH:MM`. *Why:* a run that crosses
+   midnight Berlin time (5 to 6 Dec 2026) gets the wrong date from a bare time. *Source:* TEAM.md §10.

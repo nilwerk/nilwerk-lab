@@ -43,7 +43,8 @@ function ForecastBadgeChip({ badge }: { badge: ForecastBadge }) {
   );
 }
 
-function LatestPlant({ p }: { p: PlantSummary }) {
+/** Friendly sensor label: "Sensor 1", "Sensor 2" by position within the plant. Never the raw sensor or device id. */
+function LatestPlant({ p, n }: { p: PlantSummary; n: number }) {
   const badge = forecastBadge(p.forecastH);
   if (!p.deviceId) {
     return (
@@ -57,15 +58,21 @@ function LatestPlant({ p }: { p: PlantSummary }) {
   return (
     <ListItem testID={`latest-${p.id}-${sensorKey(p)}`}>
       <SectionTitle>{p.name}</SectionTitle>
-      <Caption>{t('dashboard.latest.sensor', { sensor: p.sensorId ?? p.deviceName ?? p.deviceId })}</Caption>
+      <Caption>{t('dashboard.latest.sensor', { number: n })}</Caption>
       <ForecastBadgeChip badge={badge} />
       <Body>{t('dashboard.latest.forecast', { text: forecastText(p.forecastH) })}</Body>
-      {l ? <Caption>{t('dashboard.latest.at', { time: fmtHour(l.ts) })}</Caption> : <Caption>{t('dashboard.latest.none')}</Caption>}
-      <Body>{t('dashboard.latest.soil', { value: l && l.moisturePct !== null ? `${fmtPct(l.moisturePct)} %` : t('dashboard.latest.noData') })}</Body>
-      <Body>{t('dashboard.latest.temp', { value: l ? orNoData(l.tempC, (n) => `${n.toFixed(1)} °C`) : t('dashboard.latest.noData') })}</Body>
-      <Body>{t('dashboard.latest.rh', { value: l ? orNoData(l.rhPct, (n) => `${Math.round(n)} %`) : t('dashboard.latest.noData') })}</Body>
-      <Body>{t('dashboard.latest.lux', { value: l ? orNoData(l.lux, (n) => `${Math.round(n)} lx`) : t('dashboard.latest.noData') })}</Body>
-      <Body>{t('dashboard.latest.battery', { value: l ? orNoData(l.vbatMv, (n) => `${fmtVolt(n)} V`) : t('dashboard.latest.noData') })}</Body>
+      {l ? (
+        <>
+          <Caption>{t('dashboard.latest.at', { time: fmtHour(l.ts) })}</Caption>
+          <Body>{t('dashboard.latest.soil', { value: l.moisturePct !== null ? `${fmtPct(l.moisturePct)} %` : t('dashboard.latest.noData') })}</Body>
+          <Body>{t('dashboard.latest.temp', { value: orNoData(l.tempC, (v) => `${v.toFixed(1)} °C`) })}</Body>
+          <Body>{t('dashboard.latest.rh', { value: orNoData(l.rhPct, (v) => `${Math.round(v)} %`) })}</Body>
+          <Body>{t('dashboard.latest.lux', { value: orNoData(l.lux, (v) => `${Math.round(v)} lx`) })}</Body>
+          <Body>{t('dashboard.latest.battery', { value: orNoData(l.vbatMv, (v) => `${fmtVolt(v)} V`) })}</Body>
+        </>
+      ) : (
+        <Caption>{t('dashboard.latest.none')}</Caption>
+      )}
     </ListItem>
   );
 }
@@ -98,7 +105,9 @@ export function LatestReadingsSection() {
         </Stack>
       ) : null}
       {state.status === 'ready' && state.plants.length === 0 ? <Body muted>{t('dashboard.latest.noPlants')}</Body> : null}
-      {state.status === 'ready' ? state.plants.map((p) => <LatestPlant key={`${p.id}-${sensorKey(p)}`} p={p} />) : null}
+      {state.status === 'ready' ? state.plants.map((p, i) => (
+        <LatestPlant key={`${p.id}-${sensorKey(p)}`} p={p} n={state.plants.slice(0, i).filter((q) => q.id === p.id).length + 1} />
+      )) : null}
     </Card>
   );
 }
