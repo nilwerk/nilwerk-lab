@@ -4,7 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, otherSensorId } from "../ingest-smoke.mjs";
 
@@ -14,14 +16,16 @@ const TOKEN = "stub-token-for-offline-test";   // fake, only ever sent to 127.0.
 const OWN = "nw-0123456789ab";
 
 // Stub ingest. mode "good" behaves like the accepted contract; each other mode breaks one rule (negative control).
+// mode "drop" closes the socket before any reply, so the script's request fails (refused/reset connection).
 function stub(mode) {
   const seen = [];
   const server = createServer((req, res) => {
+    if (mode === "drop") return req.socket.destroy();
     let raw = "";
     req.on("data", (c) => (raw += c));
     req.on("end", () => {
       const body = JSON.parse(raw || "{}");
-      seen.push({ auth: req.headers.authorization ?? null, body });
+      seen.push({ auth: req.headers.authorization ?? null, body, raw });
       const reply = (status, obj) => {
         res.writeHead(status, { "content-type": "application/json" });
         res.end(JSON.stringify(obj));
@@ -125,6 +129,32 @@ for (const [mode, line, why] of MUTANTS) {
     });
   });
 }
+
+test("negative control drop: a failed request is named, exit 1, token not printed", async () => {
+  await withStub("drop", async (url) => {
+    const r = await runScript({ NW_INGEST_URL: url, NW_INGEST_TOKEN: TOKEN, NW_INGEST_SENSOR_ID: OWN });
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /\[2\] own sensor_id: request failed \(\w+\)/);
+    assert.match(r.stdout, /\[2\] own sensor_id\s+status none .* FAIL/);
+    assert.match(r.stdout, /result: FAIL \(3 of 3 differ\)/);
+    assert.ok(!r.stdout.includes(TOKEN) && !r.stderr.includes(TOKEN), "token value is never printed");
+  });
+});
+
+test("replay file: request 2 body is saved byte-for-byte, so resending it is a true duplicate", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ingest-smoke-test-"));
+  const file = join(dir, "step2.json");
+  try {
+    await withStub("good", async (url, seen) => {
+      const r = await runScript({ NW_INGEST_URL: url, NW_INGEST_TOKEN: TOKEN, NW_INGEST_SENSOR_ID: OWN, NW_INGEST_REPLAY_FILE: file });
+      assert.equal(r.code, 0, r.stdout + r.stderr);
+      assert.equal(readFileSync(file, "utf8"), seen[1].raw, "saved body is the exact request-2 body");
+      assert.equal(seen[1].body.sensor_id, OWN);
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("config error: exit 2 and no request is sent", async () => {
   await withStub("good", async (url, seen) => {

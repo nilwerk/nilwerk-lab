@@ -37,12 +37,17 @@ The migration has no data change, so rollback is a function redeploy plus, if ne
 ## 5. Smoke test after deploy (OWNER ONLY)
 Use a throwaway device made with the README "Live smoke test" steps 1 to 3 (`hw_id` `nw-` + 12 lower-case hex). Never a real hub or real token.
 1. Step 1 check: `401`.
-2. Smoke script (offline-tested, `cloud/test/ingest-smoke.test.mjs`; the live run is not done). Set the three env vars in your shell only, never in a file or in chat, then run from the repo root:
+2. Smoke script (offline-tested, `cloud/test/ingest-smoke.test.mjs`; the live run is not done). Set the env vars in your shell only, never in a file or in chat, then run from the repo root:
    ```
-   export NW_INGEST_URL="$URL/functions/v1/ingest" NW_INGEST_TOKEN=<device token> NW_INGEST_SENSOR_ID=<test hw_id>
+   export NW_INGEST_URL="$URL/functions/v1/ingest" NW_INGEST_SENSOR_ID=<test hw_id> NW_INGEST_REPLAY_FILE="$HOME/nw-ingest-step2.json"
+   read -rs NW_INGEST_TOKEN && export NW_INGEST_TOKEN   # silent prompt: a token typed on the command line stays in shell history
    node projects/plant-monitor/cloud/ingest-smoke.mjs
    ```
-   It sends three requests: no token -> `401`; token + own `sensor_id` -> `2xx` (writes one reading, `ts` = now); token + another `sensor_id` -> `403` `device_mismatch` (nothing written). Exit `0` = all three match; `1` = a mismatch (stop, do not continue, ask the Lead); `2` = config error, nothing sent.
-3. Still by hand: send the same body from step 2 again: expect `duplicates:1`, no new row. Check that no row exists for the `ts` of step 3 (`now` + 900).
+   It sends three requests: no token -> `401`; token + own `sensor_id` -> `2xx` (writes one reading, `ts` = now, and saves that exact body to `NW_INGEST_REPLAY_FILE`); token + another `sensor_id` -> `403` `device_mismatch` (nothing written). Exit `0` = all three match; `1` = a mismatch or a failed request (stop, do not continue, ask the Lead); `2` = config error, nothing sent.
+3. Still by hand: resend the saved step-2 body. It has the same `sensor_id` and `ts`, so it is a true duplicate:
+   ```
+   curl -s -X POST "$URL/functions/v1/ingest" -H 'Content-Type: application/json' -H "Authorization: Bearer $NW_INGEST_TOKEN" --data-binary @"$NW_INGEST_REPLAY_FILE"
+   ```
+   Expect `duplicates:1`, no new row. Check that no row exists for the `ts` of step 3 (`now` + 900).
 4. Check `readings` holds one row for the test device with `moisture_pct` 40 and a NULL for any missing value.
 5. Delete the throwaway user (README step 5). Record pass or fail per step, no secrets.

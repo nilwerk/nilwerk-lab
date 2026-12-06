@@ -8,8 +8,10 @@
 //   NW_INGEST_URL        full ingest URL. https only (http only for localhost, for the offline test).
 //   NW_INGEST_TOKEN      per-sensor device token (ADR-004). Sent as a bearer token only.
 //   NW_INGEST_SENSOR_ID  the token's device hw_id: nw- plus 12 lower-case hex.
+//   NW_INGEST_REPLAY_FILE optional path. The exact request-2 body is saved there, so step 3 of the runbook can resend it.
 // Exit: 0 all three match; 1 a status or error code differs, or a request failed; 2 config missing or invalid (nothing sent).
 // Request 2 writes one reading (ts = now) on the database behind NW_INGEST_URL. Use a throwaway device only.
+import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const SENSOR_RE = /^nw-[0-9a-f]{12}$/;
@@ -36,7 +38,12 @@ export function loadConfig(env) {
   if (!SENSOR_RE.test(env.NW_INGEST_SENSOR_ID)) {
     return { error: "NW_INGEST_SENSOR_ID must be nw- plus 12 lower-case hex" };
   }
-  return { url: url.href, token: env.NW_INGEST_TOKEN, sensorId: env.NW_INGEST_SENSOR_ID };
+  return {
+    url: url.href,
+    token: env.NW_INGEST_TOKEN,
+    sensorId: env.NW_INGEST_SENSOR_ID,
+    replayFile: env.NW_INGEST_REPLAY_FILE || null,
+  };
 }
 
 // Device report v1 (device-report.schema.json). ts is offset from now so that each request has its own sample time.
@@ -54,7 +61,7 @@ export function reportBody(sensorId, offsetS) {
 
 const CHECKS = [
   { name: "no token", auth: false, sensor: "own", offset: 1800, want: "401", pass: (s) => s === 401 },
-  { name: "own sensor_id", auth: true, sensor: "own", offset: 0, want: "2xx", pass: (s) => s >= 200 && s < 300 },
+  { name: "own sensor_id", auth: true, sensor: "own", offset: 0, replay: true, want: "2xx", pass: (s) => s >= 200 && s < 300 },
   {
     name: "other sensor_id",
     auth: true,
@@ -69,6 +76,8 @@ export async function run(cfg, { log = console.log, fetchFn = fetch } = {}) {
   let failed = 0;
   for (const [i, c] of CHECKS.entries()) {
     const sensorId = c.sensor === "own" ? cfg.sensorId : otherSensorId(cfg.sensorId);
+    const body = reportBody(sensorId, c.offset);
+    if (c.replay && cfg.replayFile) writeFileSync(cfg.replayFile, body);   // the resend must be this exact body
     const headers = { "Content-Type": "application/json" };
     if (c.auth) headers.Authorization = `Bearer ${cfg.token}`;
     let status = "none";
@@ -78,7 +87,7 @@ export async function run(cfg, { log = console.log, fetchFn = fetch } = {}) {
       const res = await fetchFn(cfg.url, {
         method: "POST",
         headers,
-        body: reportBody(sensorId, c.offset),
+        body,
         redirect: "error",
         signal: AbortSignal.timeout(15000),
       });
