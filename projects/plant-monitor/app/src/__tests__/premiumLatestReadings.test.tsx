@@ -170,6 +170,16 @@ describe('premium latest readings: one reading per sensor (A-196, ADR-019a pendi
     expect(screen.queryByText(/d-1|NW-d1/)).toBeNull();
   });
 
+  test('a v2 sensor (sensor_id sent) and a v1 device (none) in one list keep their own rows; the v1 row keeps its device key', async () => {
+    const v2 = plant({ id: 'p-basil', name: 'Basil', deviceId: 'd-1', sensorId: 'sen-a' });
+    const v1 = plant({ id: 'p-fern', name: 'Fern', deviceId: 'd-9', sensorId: null, forecastH: 72 });
+    await mount(true, plantsMock(async () => [v2, v1]));
+    expect(await screen.findByTestId('latest-p-basil-sen-a')).toBeTruthy();
+    expect(screen.getByTestId('latest-p-fern-d-9')).toBeTruthy();
+    expect(screen.getAllByText(t('dashboard.latest.sensor', { number: 1 }))).toHaveLength(2); // numbered within each plant
+    expect(screen.queryByText(/sen-a|d-9|NW-d9/)).toBeNull();
+  });
+
   test('the row maps sensor_id from plant_status when sent, and stays absent (not 0, not a crash) when not', () => {
     const base = { plant_id: 'p1', name: 'Basil', location_type: 'house', area: null, soil_type: 'potting', device_id: 'd1', device_name: null, last_seen_at: null, open_alerts: [], dry_threshold_pct: 25, wet_threshold_pct: 85, forecast_h: 6, reading_ts: null };
     expect(toSummary({ ...base, [SENSOR_ID_FIELD]: 'sen-a' }).sensorId).toBe('sen-a');
