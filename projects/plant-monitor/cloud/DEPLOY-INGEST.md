@@ -37,10 +37,12 @@ The migration has no data change, so rollback is a function redeploy plus, if ne
 ## 5. Smoke test after deploy (OWNER ONLY)
 Use a throwaway device made with the README "Live smoke test" steps 1 to 3 (`hw_id` `nw-` + 12 lower-case hex). Never a real hub or real token.
 1. Step 1 check: `401`.
-2. v1 device report, valid token: `POST $URL/functions/v1/ingest` with `Authorization: Bearer <device token>`, body
-   `{"v":1,"sent_at":<unix now>,"trigger":"scheduled","fw":"0.3.1","sensor_id":"<test hw_id>","samples":[{"ts":<unix now>,"moisture_pct":40,"temp_c":21,"rh_pct":50,"lux":100,"vbat_mv":3800}]}`.
-   Expect `200` with `accepted:1`. Send it again: expect `duplicates:1`, no new row.
-3. Same token, `sensor_id` of another device (a second throwaway `nw-` id, not the token's): body as in 2 with a new `ts` (`<unix now> + 900`): expect `403` `device_mismatch`, no row written for that `ts`.
-4. No token or a wrong token: expect `401`.
-5. Check `readings` holds one row for the test device with `moisture_pct` 40 and a NULL for any missing value.
-6. Delete the throwaway user (README step 5). Record pass or fail per step, no secrets.
+2. Smoke script (offline-tested, `cloud/test/ingest-smoke.test.mjs`; the live run is not done). Set the three env vars in your shell only, never in a file or in chat, then run from the repo root:
+   ```
+   export NW_INGEST_URL="$URL/functions/v1/ingest" NW_INGEST_TOKEN=<device token> NW_INGEST_SENSOR_ID=<test hw_id>
+   node projects/plant-monitor/cloud/ingest-smoke.mjs
+   ```
+   It sends three requests: no token -> `401`; token + own `sensor_id` -> `2xx` (writes one reading, `ts` = now); token + another `sensor_id` -> `403` `device_mismatch` (nothing written). Exit `0` = all three match; `1` = a mismatch (stop, do not continue, ask the Lead); `2` = config error, nothing sent.
+3. Still by hand: send the same body from step 2 again: expect `duplicates:1`, no new row. Check that no row exists for the `ts` of step 3 (`now` + 900).
+4. Check `readings` holds one row for the test device with `moisture_pct` 40 and a NULL for any missing value.
+5. Delete the throwaway user (README step 5). Record pass or fail per step, no secrets.

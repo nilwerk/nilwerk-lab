@@ -172,5 +172,9 @@ else export NW_TEST_DB_URL="postgresql://postgres@/nw_test_hub?host=$TMP&port=$P
 node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-reporter=spec test/functions/hub_ingest.test.ts
 unset NW_TEST_DB_URL
 
+# --- 8. ingest smoke script 7.7 (cloud/ingest-smoke.mjs): offline only, a local stub on 127.0.0.1, no live project, no token
+echo "== ingest smoke script (test/ingest-smoke.test.mjs, local stub)"
+node --test --test-reporter=spec test/ingest-smoke.test.mjs
+
 for d in nw_test_rls nw_test_ret nw_test_rollup nw_test_contract nw_test_api nw_test_export nw_test_mcp nw_test_hub nw_test_analytics nw_test_apikeys nw_test_ct_src nw_test_ct_mig; do psqlx postgres -c "drop database if exists $d" >/dev/null; done
 echo "ALL CLOUD TESTS PASSED"
