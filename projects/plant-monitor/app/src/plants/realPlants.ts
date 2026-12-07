@@ -27,7 +27,7 @@ export interface RealPlantsDeps {
 }
 
 /**
- * Name of the per-sensor id column in plant_status (A-196, ADR-019a amendment: not merged yet, the API does not send it).
+ * Name of the per-sensor id column in plant_status (A-196, ADR-019a amendment: Accepted, the API does not send it yet).
  * The one place that names it. toSummary reads it when present. It is NOT in detailCols yet, because
  * PostgREST rejects a select of a column the view does not have. The switch to the real field: add ",<SENSOR_ID_FIELD>" to detailCols.
  */
