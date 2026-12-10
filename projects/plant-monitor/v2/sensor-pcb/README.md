@@ -4,6 +4,8 @@
 - **This is the Variant H reference design**, approved as the base (A-194) with the PCBA route (A-197, no dev board).
 - **Status: the design is not yet fixed.** Only the three fixes below were made on top of the released files.
 - **Fix 1, NTC TH1:** NCP15XH103F03RC (LCSC C77131) is "Not For New Designs" at DigiKey and "End of Life" at Mouser. Replaced by Murata NCU15XH103F6SRC (10k, B3380, +/-1%), LCSC C333993. Divider unchanged.
+- **A-213 (10 Dec):** FD2 moved from (14, 4.5) to (25.5, 77.5), out of the antenna keep-out. Not KiCad-verified: DRC pending.
+- **A-212 (10 Dec):** C1 changed from CL10A226MQ8NRNC (discontinued at DigiKey) to TDK C1608X5R0J226M080AC, LCSC C2167532. Files: bom.csv, bom_jlcpcb.csv, netlist_intent.json, schematic and PCB fields. CPL unchanged (same position and 0603 footprint).
 - **Fix 2, fiducials:** footprint `FD-001` (`plant_buddy.pretty/FD-001.kicad_mod`, 1.0 mm copper, 2.0 mm mask opening). Three instances FD1, FD2, FD3 on the PCB, excluded from BOM and CPL. **Panel: not built yet** (see PR 7.2).
 - **Fix 3, SW1:** exact orderable code `HX 3x4x2-2P-1.6N` (LCSC C49234124, printed on the datasheet cover). LCSC stock 159,280 on 2026-12-05.
 - **Not imported (by choice):** Gerber zip and layers, freerouting logs and `.ses`, `plant_buddy.net.xml`, `build_pcb.py`, `drc_run.py`, `sync_fields.py`, STEP, PDFs, PNG renders.
