@@ -115,7 +115,7 @@ paths:
         7.7 (hub V2): a body with `schema_version` is also accepted, one reading per request:
         `{schema_version: 1, device_id: "nw-<12 hex>", seq, uptime_s, ts, fw?, readings: {moisture_pct?, moisture_raw?, temp_c?, rh_pct?, lux?, vbat_mv?}}`.
         A null reading is stored as NULL, never 0. `device_id` must be the device of the token (else 403). Plain HTTP gets 426; so does a request whose x-forwarded-proto is absent or is not exactly https (fail closed). The v1 schema below is the sensor's body.
-        ADR-019a (A-196): the v1 body may carry a top-level optional `sensor_id: "nw-<12 hex>"`. When present it must equal the device of the token (else 403 device_mismatch, nothing is written). It is not stored. A `sensor_id` inside a sample is an unknown field (400).
+        ADR-019a (A-196): the v1 body may carry a top-level optional `sensor_id: "nw-<12 hex>"`. When present it must equal the device of the token (else 403 device_mismatch, nothing is written). It is stored on each reading (readings.sensor_id, A-214, migration 20261210000014) and shown as plant_status.sensor_id. A `sensor_id` inside a sample is an unknown field (400).
       security: [{ deviceToken: [] }]
       requestBody:
         required: true

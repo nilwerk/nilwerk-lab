@@ -205,6 +205,9 @@ test("ADR-019a DB: a v1 report with the token's sensor_id is stored; a foreign s
   assert.equal(cl.status, 200);
   const { device_token: tok, device_id: devId } = await cl.json() as any;
   const send = (body: unknown) => handleIngest(new Request("https://x/ingest", { method: "POST", headers: { authorization: `Bearer ${tok}`, "x-forwarded-proto": "https" }, body: JSON.stringify(body) }), dbDeps);
+  // A-214: plant_status shows the sensor of the latest reading, so the device needs a plant (owned by the same user; set up as superuser, RLS not involved).
+  const plantId = q(`insert into public.plants(owner_id,name,location_type,soil_type) values (:'u','P','house','potting') returning id`, { u: A }).split("\n")[0];
+  q(`update public.devices set plant_id = :'p' where id = :'d'`, { p: plantId, d: devId });
 
   // sent_at = server clock, so no skew shift is applied to the sample time (ingest_batch shifts ts by the skew when |skew| > 120 s).
   const now = Math.floor(Date.now() / 1000);
@@ -212,9 +215,11 @@ test("ADR-019a DB: a v1 report with the token's sensor_id is stored; a foreign s
   assert.equal(ok.status, 200);
   assert.equal(q(`select count(*) from public.readings where device_id = :'d' and ts = to_timestamp(:'t')`, { d: devId, t: String(now) }), "1", "the sample is stored for the token's device");
   assert.equal(q(`select sensor_id from public.readings where device_id = :'d' and ts = to_timestamp(:'t')`, { d: devId, t: String(now) }), hw, "A-214: the checked sensor_id is stored on the reading");
+  assert.equal(q(`select sensor_id from public.plant_status where plant_id = :'p'`, { p: plantId }), hw, "A-214: plant_status.sensor_id is the sensor of the latest reading");
   const noSensor = await send({ v: 1, sent_at: now, trigger: "scheduled", fw: "2.0.0", samples: [{ ts: now + 300, moisture_pct: 40 }] });
   assert.equal(noSensor.status, 200);
   assert.equal(q(`select sensor_id is null from public.readings where device_id = :'d' and ts = to_timestamp(:'t')`, { d: devId, t: String(now + 300) }), "t", "A-214: a v1 report without sensor_id stores null");
+  assert.equal(q(`select sensor_id is null from public.plant_status where plant_id = :'p'`, { p: plantId }), "t", "A-214: plant_status follows the latest reading (null when that reading has no sensor_id)");
 
   const foreign = await send({ v: 1, sent_at: now, trigger: "scheduled", fw: "2.0.0", sensor_id: "nw-bbbbbbbbbbbb", samples: [{ ts: now + 900, moisture_pct: 39 }] });
   assert.equal(foreign.status, 403);

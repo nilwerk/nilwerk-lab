@@ -10,16 +10,25 @@
 -- The per-sensor grain of the premium view (one row per sensor) needs more than this migration: devices.plant_id is unique,
 -- so a plant has at most one device today. This migration stores the value; the row grain is a separate decision.
 -- Not applied to any database. Owner applies it after review (A-214).
+-- ROLLBACK (owner only; one-way for the column):
+--   1. Drop the view and recreate it from 20261107000001_core_schema.sql (plant_status, without r.sensor_id), then re-grant:
+--      drop view if exists public.plant_status; <that create view statement>; then the grant from test/grants.sql (plant_status to authenticated).
+--   2. Optional: recreate ingest_batch from 20261205000013_ingest_sensor_id.sql (it then stops storing sensor_id; the device_mismatch check stays).
+--   3. The readings.sensor_id column and its CHECK are NOT dropped by this rollback: dropping the column deletes the stored values.
+--      Drop them only in a separate, reviewed step: alter table public.readings drop column sensor_id;  (loses data).
 
 alter table public.readings add column if not exists sensor_id text;
 
+-- NOT VALID first (metadata only, no table scan under an ACCESS EXCLUSIVE lock held for the scan), then VALIDATE in its own
+-- statement (SHARE UPDATE EXCLUSIVE, reads and writes continue). A new column is all null, so VALIDATE is a quick scan.
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'readings_sensor_id_format' and conrelid = 'public.readings'::regclass) then
     alter table public.readings add constraint readings_sensor_id_format
-      check (sensor_id is null or sensor_id ~ '^nw-[0-9a-f]{12}$');
+      check (sensor_id is null or sensor_id ~ '^nw-[0-9a-f]{12}$') not valid;
   end if;
 end $$;
+alter table public.readings validate constraint readings_sensor_id_format;   -- no-op if already valid
 
 -- ingest_batch: the body of 20261205000013 plus one stored value (v_sensor) in the readings insert. Nothing else changes.
 create or replace function public.ingest_batch(p_token_hash text, p_report jsonb, p_received_at timestamptz default now()) returns jsonb
