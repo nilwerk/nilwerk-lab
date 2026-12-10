@@ -57,8 +57,8 @@
   "value": "CR2032"
  },
  "C1": {
-  "lcsc": "C59461",
-  "mpn": "CL10A226MQ8NRNC",
+  "lcsc": "NOT CHECKED",
+  "mpn": "C1608X5R0J226M080AC",
   "pins": {
    "1": "VBAT",
    "2": "GND"
