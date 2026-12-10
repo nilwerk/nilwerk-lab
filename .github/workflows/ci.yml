@@ -30,6 +30,7 @@ jobs:
       cloudmut: ${{ steps.d.outputs.cloudmut }}
       ml: ${{ steps.d.outputs.ml }}
       pcb: ${{ steps.d.outputs.pcb }}
+      hubidf: ${{ steps.d.outputs.hubidf }}
       sim: ${{ steps.d.outputs.sim }}
       mechanical: ${{ steps.d.outputs.mechanical }}
       interfaces: ${{ steps.d.outputs.interfaces }}
@@ -113,6 +114,8 @@ jobs:
           else echo "v2pcb=false" >> "$GITHUB_OUTPUT"; echo "::notice::v2pcb skipped: no KiCad project under $P/v2/ yet"; fi
           # v2 = V2 host tests (job v2-host). v2/ changes and docs/interfaces or docs/adr changes (CT) turn it on. Skips cleanly while v2/ is absent (V2 branches not merged yet).
           gate v2 "test -d $P/v2" "$P/v2/" $CT
+          # hubidf = ESP-IDF build of the V2 hub scaffold (job hub-idf). Runs on v2/hub-idf/ changes and on the hub sources it compiles.
+          gate hubidf "test -f $P/v2/hub-idf/CMakeLists.txt" "$P/v2/hub-idf/" "$P/v2/hub/src/" "$P/v2/hub/include/"
           cat "$GITHUB_OUTPUT"
 
   firmware:
@@ -726,9 +729,26 @@ jobs:
           if [ ! -d "$P/v2/sensor" ]; then echo "sensor not in this tree: skipped"; exit 0; fi
           make -C "$P/v2/sensor" test
 
+  hub-idf:
+    name: V2 hub ESP-IDF build (esp32s3, scaffold only)
+    # A-211. Builds projects/plant-monitor/v2/hub-idf (boot and log, plus the host-tested hub logic in v2/hub/src). No BLE, Wi-Fi or OLED yet.
+    needs: detect
+    if: needs.detect.outputs.hubidf == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: ESP-IDF build (esp32s3, v2 hub scaffold)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.4
+          target: esp32s3
+          path: projects/plant-monitor/v2/hub-idf
+          command: idf.py build && idf.py size
+
   summary:
     name: Final status
-    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests, v2-pcb, v2-host]
+    needs: [detect, firmware, firmware-sim, app, cloud, cloud-db, cloud-mutation, ml, pcb, sim, mechanical, interfaces, powerbudget, costs, bench-tests, v2-pcb, v2-host, hub-idf]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -755,10 +775,11 @@ jobs:
             echo "| bench-tests | ${{ needs.bench-tests.result }} |"
             echo "| v2-pcb | ${{ needs.v2-pcb.result }} |"
             echo "| v2-host | ${{ needs.v2-host.result }} |"
+            echo "| hub-idf | ${{ needs.hub-idf.result }} |"
           } >> "$GITHUB_STEP_SUMMARY"
           # Detect must succeed: if it fails, every job is skipped and that must not look green.
           [ "${{ needs.detect.result }}" = "success" ] || { echo "Pipeline RED: Detect ${{ needs.detect.result }}"; exit 1; }
-          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}" "${{ needs.v2-pcb.result }}" "${{ needs.v2-host.result }}"; do
+          for r in "${{ needs.firmware.result }}" "${{ needs.firmware-sim.result }}" "${{ needs.app.result }}" "${{ needs.cloud.result }}" "${{ needs.cloud-db.result }}" "${{ needs.cloud-mutation.result }}" "${{ needs.ml.result }}" "${{ needs.pcb.result }}" "${{ needs.sim.result }}" "${{ needs.mechanical.result }}" "${{ needs.interfaces.result }}" "${{ needs.powerbudget.result }}" "${{ needs.costs.result }}" "${{ needs.bench-tests.result }}" "${{ needs.v2-pcb.result }}" "${{ needs.v2-host.result }}" "${{ needs.hub-idf.result }}"; do
             if [ "$r" = "failure" ] || [ "$r" = "cancelled" ]; then echo "Pipeline RED"; exit 1; fi
           done
           echo "Pipeline GREEN (skipped = workstream not started yet)"

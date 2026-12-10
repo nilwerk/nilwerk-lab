@@ -1,0 +1,4 @@
+# V2 hub scaffold (A-211). Target is set here so a fresh sdkconfig builds for ESP32-S3.
+# Flash size and partition table are left at IDF defaults until the BLE/Wi-Fi slices need them.
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
