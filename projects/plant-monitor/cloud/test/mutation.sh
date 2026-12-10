@@ -51,9 +51,9 @@ mutant "TS-3 device token = hash of different input (claim stores hash of claim 
 mutant "SQL-1 claim stores plaintext-decoded token not the digest" "$SQL" "insert into public.device_credentials(device_id, token_hash) values (d.id, decode(p_token_hash, 'hex'))" "insert into public.device_credentials(device_id, token_hash) values (d.id, convert_to(p_token_hash, 'UTF8'))"
 mutant "TLS-1 plain HTTP accepted when x-forwarded-proto is absent" "$HAN" 'if (proto === null || proto.trim().toLowerCase() !== "https")' 'if (proto !== null && proto.trim().toLowerCase() !== "https")'
 # token auth / isolation
-mutant "SQL-2 ingest accepts any token (auth bypass, writes to first credential's device)" "$SQL13" "select * into c from public.device_credentials where token_hash = decode(p_token_hash, 'hex');" "select * into c from public.device_credentials order by created_at limit 1;"
-mutant "SQL-3 revoked credential still accepted"        "$SQL13" "if c.revoked_at is not null or d.owner_id is null then" "if d.owner_id is null then"
-mutant "SQL-4 readings stamped with a fixed other owner (isolation)" "$SQL13" "select d.id, ts, d.owner_id, d.plant_id, m, mr" "select d.id, ts, '00000000-0000-0000-0000-00000000000b'::uuid, d.plant_id, m, mr"
+mutant "SQL-2 ingest accepts any token (auth bypass, writes to first credential's device)" "$SQL14" "select * into c from public.device_credentials where token_hash = decode(p_token_hash, 'hex');" "select * into c from public.device_credentials order by created_at limit 1;"
+mutant "SQL-3 revoked credential still accepted"        "$SQL14" "if c.revoked_at is not null or d.owner_id is null then" "if d.owner_id is null then"
+mutant "SQL-4 readings stamped with a fixed other owner (isolation)" "$SQL14" "select d.id, ts, d.owner_id, d.plant_id, m, mr" "select d.id, ts, '00000000-0000-0000-0000-00000000000b'::uuid, d.plant_id, m, mr"
 # claim
 mutant "SQL-5 claim token reusable"                      "$SQL" "if not found or ct.used_at is not null or ct.expires_at <= now() then" "if not found or ct.expires_at <= now() then"
 mutant "SQL-6 claim token never expires"                 "$SQL" "if not found or ct.used_at is not null or ct.expires_at <= now() then" "if not found or ct.used_at is not null then"
@@ -61,18 +61,18 @@ mutant "SQL-7 device owned by another user is taken over" "$SQL" "if found and d
 mutant "SQL-8 re-claim does not rotate the credential"   "$SQL" "on conflict (device_id) do update set token_hash = excluded.token_hash, created_at = now(), revoked_at = null;" "on conflict (device_id) do nothing;"
 mutant "SQL-9 open claim token cap removed"              "$SQL" "and expires_at > now()) >= 10 then" "and expires_at > now()) >= 10000 then"
 # idempotency (FR-D04)
-mutant "SQL-10 readings: duplicate ts overwrites and is counted as accepted" "$SQL13" "    on conflict (device_id, ts) do nothing
+mutant "SQL-10 readings: duplicate ts overwrites and is counted as accepted" "$SQL14" "    on conflict (device_id, ts) do nothing
     returning plausible" "    on conflict (device_id, ts) do update set moisture_pct = excluded.moisture_pct
     returning plausible"
-mutant "SQL-11 readings duplicate ts updates the stored row" "$SQL13" "on conflict (device_id, ts) do nothing" "on conflict (device_id, ts) do update set received_at = excluded.received_at"
-mutant "SQL-12 event replay overwrites the stored row (critical flag)" "$SQL13" "  on conflict (device_id, ts, type) do nothing;" "  on conflict (device_id, ts, type) do update set critical = false;"
-mutant "SQL-13 duplicates reported as 0"                 "$SQL13" "'duplicates', v_total - v_acc" "'duplicates', 0"
+mutant "SQL-11 readings duplicate ts updates the stored row" "$SQL14" "on conflict (device_id, ts) do nothing" "on conflict (device_id, ts) do update set received_at = excluded.received_at"
+mutant "SQL-12 event replay overwrites the stored row (critical flag)" "$SQL14" "  on conflict (device_id, ts, type) do nothing;" "  on conflict (device_id, ts, type) do update set critical = false;"
+mutant "SQL-13 duplicates reported as 0"                 "$SQL14" "'duplicates', v_total - v_acc" "'duplicates', 0"
 mutant "TS-4 batch cap 192 raised to 100000"             "$LIB" "export const MAX_SAMPLES = 192;" "export const MAX_SAMPLES = 100000;"
 # boundary values named in the QA review of PR #45 (Ines, mutants I-5..I-12) + plant link on re-claim
 mutant "QA-1 claim token lifetime 15 min -> 150 min"     "$SQL" "now() + interval '15 minutes'" "now() + interval '150 minutes'"
 mutant "QA-2 claim token lifetime 15 min -> 14 min"      "$SQL" "now() + interval '15 minutes'" "now() + interval '14 minutes'"
-mutant "QA-3 clock-skew tolerance 120 s -> 121 s"        "$SQL13" "if abs(v_skew) <= 120 then" "if abs(v_skew) <= 121 then"
-mutant "QA-4 clock-skew tolerance 120 s -> 119 s"        "$SQL13" "if abs(v_skew) <= 120 then" "if abs(v_skew) <= 119 then"
+mutant "QA-3 clock-skew tolerance 120 s -> 121 s"        "$SQL14" "if abs(v_skew) <= 120 then" "if abs(v_skew) <= 121 then"
+mutant "QA-4 clock-skew tolerance 120 s -> 119 s"        "$SQL14" "if abs(v_skew) <= 120 then" "if abs(v_skew) <= 119 then"
 mutant "QA-5 events cap 32 -> 33"                        "$LIB" "r.events.length > 32" "r.events.length > 33"
 mutant "QA-6 events cap 32 -> 31"                        "$LIB" "r.events.length > 32" "r.events.length > 31"
 mutant "QA-7 MIN_TS 1700000000 -> 1700000001"            "$LIB" "const MIN_TS = 1700000000;" "const MIN_TS = 1700000001;"
