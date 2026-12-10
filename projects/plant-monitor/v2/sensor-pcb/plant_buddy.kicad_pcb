@@ -14468,7 +14468,7 @@
 	(footprint "plant_buddy:FD-001"
 		(layer "F.Cu")
 		(uuid "c7a9af8c-92d9-444f-ac24-e9c7be402157")
-		(at 14 4.5)
+		(at 2.5 10)
 		(descr "Global fiducial for JLCPCB PCBA: 1.0 mm copper dot, 2.0 mm solder-mask opening, excluded from BOM and position file")
 		(property "Reference" "FD2"
 			(at 0 -1.8 0)
