@@ -34,7 +34,7 @@ export interface PlantSummary {
   latest: LatestReading | null;
   /** devices.forecast_h via plant_status (task 7.8): hours until the dry threshold. null = no forecast (shown as no data). Absent = not read. */
   forecastH?: number | null;
-  /** Per-sensor id from the cloud (A-196, ADR-019a amendment, pending merge). null or absent = the API does not send it yet; the view then keys the reading by deviceId. */
+  /** Per-sensor id from the cloud (A-196, ADR-019a amendment, Accepted). null or absent = the API does not send it yet; the view then keys the reading by deviceId. */
   sensorId?: string | null;
 }
 

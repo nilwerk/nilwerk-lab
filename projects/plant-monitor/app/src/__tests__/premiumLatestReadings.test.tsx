@@ -1,4 +1,4 @@
-// Premium view: latest hub-fed readings and forecast badge per plant (task 7.8). Requirements: FR-E01 (forecast badge dry soon / OK from forecast_h),
+// Premium view: latest hub-fed readings and forecast badge per plant (task 7.8). Forecast: ADR-019 decision 3, rule-based (FR-E01 is deferred) for the badge dry soon / OK from forecast_h,
 // FR-P04 (premium only: free accounts never call listPlants and see the standard screen unchanged), NFR-06 (own rows only, RLS).
 // Mocked backend: a PlantsService whose listPlants is a jest mock, and a fake analytics service. No Supabase call, no network, no phone.
 import React from 'react';
@@ -44,7 +44,7 @@ const mount = async (isPremium: boolean, plants: PlantsService) => {
   </PlantsProvider></AuthProvider></SafeAreaProvider>);
 };
 
-describe('forecast badge model (FR-E01)', () => {
+describe('forecast badge model (ADR-019 decision 3)', () => {
   test('dry soon at or under the proposed 24 h, OK above, no data for null or a non-number', () => {
     expect(DRY_SOON_HOURS).toBe(24);
     expect(forecastBadge(0)).toBe('dry_soon');
@@ -58,7 +58,7 @@ describe('forecast badge model (FR-E01)', () => {
   });
 });
 
-describe('plant_status row -> summary keeps forecast_h (FR-E01, NFR-06)', () => {
+describe('plant_status row -> summary keeps forecast_h (ADR-019 decision 3, NFR-06)', () => {
   const row = (forecast: unknown): Record<string, unknown> => ({ plant_id: 'p1', name: 'Basil', location_type: 'house', area: 'Kitchen', soil_type: 'potting', device_id: 'd1', device_name: 'NW-d1', last_seen_at: null, open_alerts: [], dry_threshold_pct: 25, wet_threshold_pct: 85, forecast_h: forecast, reading_ts: null });
   test('a forecast number is read as a number', () => expect(toSummary(row(6.5)).forecastH).toBe(6.5));
   test('a null forecast stays null (no data, never 0)', () => expect(toSummary(row(null)).forecastH).toBeNull());
@@ -84,7 +84,7 @@ describe('premium latest readings: plan gate (FR-P04)', () => {
   });
 });
 
-describe('premium latest readings: content (FR-E01, FR-P01)', () => {
+describe('premium latest readings: content (ADR-019 decision 3, FR-P01)', () => {
   test('latest values and the forecast badge per plant, from the response', async () => {
     await mount(true, plantsMock(async () => [basil, cactus]));
     expect(await screen.findByTestId('latest-p-basil-d-1')).toBeTruthy();
@@ -148,7 +148,7 @@ describe('premium latest readings: content (FR-E01, FR-P01)', () => {
   });
 });
 
-describe('premium latest readings: one reading per sensor (A-196, ADR-019a pending)', () => {
+describe('premium latest readings: one reading per sensor (A-196, ADR-019a Accepted)', () => {
   test('each sensor row shows its own reading; the sensor id from the cloud labels it', async () => {
     const s1 = plant({ id: 'p-basil', name: 'Basil', deviceId: 'd-1', sensorId: 'sen-a', forecastH: 30, latest: { ts: '2026-12-05T10:00:00Z', moisturePct: 38.2, tempC: 21.4, rhPct: 48, lux: 1240, vbatMv: 3820 } });
     const s2 = plant({ id: 'p-basil', name: 'Basil', deviceId: 'd-2', sensorId: 'sen-b', forecastH: 6, latest: { ts: '2026-12-05T10:00:00Z', moisturePct: 12, tempC: 19, rhPct: null, lux: null, vbatMv: 3500 } });
@@ -168,6 +168,16 @@ describe('premium latest readings: one reading per sensor (A-196, ADR-019a pendi
     expect(await screen.findByTestId('latest-p-basil-d-1')).toBeTruthy();
     expect(screen.getByText(t('dashboard.latest.sensor', { number: 1 }))).toBeTruthy();
     expect(screen.queryByText(/d-1|NW-d1/)).toBeNull();
+  });
+
+  test('a v2 sensor (sensor_id sent) and a v1 device (none) in one list keep their own rows; the v1 row keeps its device key', async () => {
+    const v2 = plant({ id: 'p-basil', name: 'Basil', deviceId: 'd-1', sensorId: 'sen-a' });
+    const v1 = plant({ id: 'p-fern', name: 'Fern', deviceId: 'd-9', sensorId: null, forecastH: 72 });
+    await mount(true, plantsMock(async () => [v2, v1]));
+    expect(await screen.findByTestId('latest-p-basil-sen-a')).toBeTruthy();
+    expect(screen.getByTestId('latest-p-fern-d-9')).toBeTruthy();
+    expect(screen.getAllByText(t('dashboard.latest.sensor', { number: 1 }))).toHaveLength(2); // numbered within each plant
+    expect(screen.queryByText(/sen-a|d-9|NW-d9/)).toBeNull();
   });
 
   test('the row maps sensor_id from plant_status when sent, and stays absent (not 0, not a crash) when not', () => {
