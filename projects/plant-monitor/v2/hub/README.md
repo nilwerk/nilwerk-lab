@@ -3,8 +3,12 @@
 ESP32-S3 hub with OLED touch display, V2 demo scope (see `projects/plant-monitor/V2.md`).
 This folder holds the pure-C logic and its host tests. No ESP-IDF, no board needed.
 
-**Not in this round:** the ESP-IDF app (BLE pairing, Wi-Fi, OLED driver), the ESP-IDF TLS
-transport behind `ingest_transport_t`, and any flashing. Those need the dev board (Peter, work order).
+## ESP32-S3 ESP-IDF app (A-211)
+`CMakeLists.txt` and `main/` build the hub logic for `esp32s3` (`idf.py set-target esp32s3 && idf.py build`, CI job `hub-esp32s3`).
+Stubbed in `main/main.c`: BLE pairing, Wi-Fi and the TLS ingest transport, OLED and touch, SNTP, the serial pair handler.
+Not verified on hardware: no bench run.
+
+**Not in this round:** the drivers listed above, the ESP-IDF TLS transport behind `ingest_transport_t`, and any flashing. Those need the dev board (Peter, work order).
 
 ## Modules (`src/`, headers in `include/`)
 - `hub_pairing`: paired sensor ids (max 8), bonded flag. A-191 is decided (ADR-019, Accepted 5 Dec 2026): sensor-to-hub BLE is NUS with bonded, encrypted pairing; the 6-digit passkey step is proposed within it.

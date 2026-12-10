@@ -340,6 +340,12 @@ static void test_serial_pair_command(void)
     CHECK(p.state == PAIR_MODE);
 }
 
+/* A-215 item 5: the serial pair command runs at 115200 baud (hub asserts the same). */
+static void test_pair_serial_baud_is_115200(void)
+{
+    CHECK(PAIR_SERIAL_BAUD == 115200u);
+}
+
 static void test_pair_mode_window_is_60s(void)
 {
     pairing_t p;
@@ -630,6 +636,7 @@ int main(void)
     RUN(test_hold_fires_once_per_press);
     RUN(test_hold_across_uint32_wrap);
     RUN(test_serial_pair_command);
+    RUN(test_pair_serial_baud_is_115200);
     RUN(test_pair_mode_window_is_60s);
     RUN(test_timeout_with_stored_bond_returns_to_bonded);
     RUN(test_hub_pairing_flow_to_bonded);

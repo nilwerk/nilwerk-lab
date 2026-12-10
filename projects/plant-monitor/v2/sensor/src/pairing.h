@@ -15,6 +15,7 @@
 
 #define PAIR_HOLD_MS 3000u    /* button hold that enters pair mode */
 #define PAIR_WINDOW_MS 60000u /* pair mode lasts this long without a hub */
+#define PAIR_SERIAL_BAUD 115200u /* serial "PAIR" command baud (A-215 item 5, 10 Dec 2026); hub: HUB_PAIR_SERIAL_BAUD */
 
 typedef enum {
     PAIR_IDLE = 0,   /* no hub bond stored */

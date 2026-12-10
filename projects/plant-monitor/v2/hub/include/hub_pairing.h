@@ -11,6 +11,10 @@
 /* [proposed] one home, a few plants. Lead to confirm for the demo. */
 #define HUB_MAX_SENSORS 8u
 
+/* Serial "pair" command baud rate (A-215 item 5, owner decision 10 Dec 2026). Same value in the sensor
+ * (sensor/src/pairing.h, PAIR_SERIAL_BAUD). The hub app sets its UART console to this rate in sdkconfig.defaults. */
+#define HUB_PAIR_SERIAL_BAUD 115200u
+
 typedef struct {
     bool     used;
     bool     bonded;    /* set after BLE bonding completes (A-191) */
