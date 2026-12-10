@@ -49,7 +49,7 @@ newdb() { # name, seed(yes/no)
 }
 
 # --- 0b. contract == cumulative 2.4 state: db-schema.sql must produce the same public schema as migration 1 + the 4.A4c migration.
-# Only those two migrations are compared (migrations 2-8 add functions and tables that the contract file does not list).
+# Migrations 1 and 9 (+ 14, 15 for the A-214 sensor_id columns) are compared (migrations 2-8 add functions and tables that the contract file does not list).
 # The check compares pg_dump --schema-only output of both databases; the \restrict/\unrestrict lines are random per dump and are dropped.
 if [ -n "${DATABASE_URL:-}" ]; then
   dumpx() { local db="$1"; shift; pg_dump --schema-only --no-owner -n public "$BASE/$db" | grep -v '^\\\(un\)\?restrict'; }
@@ -60,6 +60,10 @@ CONTRACT_MIG="$MIG/20261122000009_setup_save_plant_rpc.sql"
 psqlx postgres -c "drop database if exists nw_test_ct_src" -c "create database nw_test_ct_src" -c "drop database if exists nw_test_ct_mig" -c "create database nw_test_ct_mig"
 psqlx nw_test_ct_src -f test/stub_auth.sql -f "$SRC"
 psqlx nw_test_ct_mig -f test/stub_auth.sql -f "$MIG/20261107000001_core_schema.sql" -f "$CONTRACT_MIG"
+# A-214: the contract now also has readings.sensor_id and plant_status.sensor_id (migrations 14 + 15). Migration 14 also
+# replaces ingest_batch, which the contract file never listed, so that one function is dropped from the comparison copy only.
+psqlx nw_test_ct_mig -f "$MIG/20261210000014_readings_sensor_id.sql" -f "$MIG/20261210000015_readings_sensor_id_validate.sql" \
+  -c "drop function public.ingest_batch(text, jsonb, timestamptz)"
 CT_SRC="$(dumpx nw_test_ct_src)"; CT_MIG="$(dumpx nw_test_ct_mig)"
 [ -n "$CT_SRC" ] && [ -n "$CT_MIG" ] || { echo "FAIL: pg_dump produced an empty schema"; exit 1; }
 if [ "$CT_SRC" != "$CT_MIG" ]; then

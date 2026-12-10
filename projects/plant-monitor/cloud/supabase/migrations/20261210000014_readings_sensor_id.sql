@@ -2,6 +2,12 @@
 -- 1. readings.sensor_id: nullable text, the sensor a reading came from (nw- plus 12 lower-case hex). NULL for a v1 report
 --    without sensor_id, so v1 devices store as before. The CHECK guards the stored format in the database, not only in code.
 --    Nullable column without a default: a metadata-only change, no table rewrite, no backfill (old rows stay NULL).
+-- LOCKS (per statement; PostgreSQL holds each lock until the transaction that runs this file ends):
+--    alter table ... add column          ACCESS EXCLUSIVE, metadata only, no scan, no rewrite (brief).
+--    add constraint ... NOT VALID        ACCESS EXCLUSIVE, metadata only: the CHECK is enforced on every new or updated row
+--                                        at once, but existing rows are not scanned.
+--    The CHECK is validated (scan of readings) in 20261210000015_readings_sensor_id_validate.sql, a separate file, so the scan
+--    does not run under the ACCESS EXCLUSIVE lock above. VALIDATE takes SHARE UPDATE EXCLUSIVE: reads and writes continue.
 -- 2. ingest_batch changes from 20261205000013_ingest_sensor_id.sql in one way only: each reading stores the validated
 --    sensor_id. The device_mismatch check, the clock skew, the events, the alerts and the reply are unchanged.
 -- 3. plant_status exposes sensor_id as its last column. The existing columns and security_invoker stay as they are.
@@ -10,7 +16,7 @@
 
 alter table public.readings add column sensor_id text;
 alter table public.readings add constraint readings_sensor_id_format
-  check (sensor_id is null or sensor_id ~ '^nw-[0-9a-f]{12}$');
+  check (sensor_id is null or sensor_id ~ '^nw-[0-9a-f]{12}$') not valid;
 
 create or replace function public.ingest_batch(p_token_hash text, p_report jsonb, p_received_at timestamptz default now()) returns jsonb
 language plpgsql security definer set search_path = public as $$

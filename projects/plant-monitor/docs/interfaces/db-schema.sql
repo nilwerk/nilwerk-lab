@@ -198,10 +198,12 @@ create table public.readings (
   vbat_mv       integer,
   plausible     boolean not null default true,  -- false if any value outside the G1 ranges
   received_at   timestamptz not null default now(),
+  sensor_id     text,                        -- A-214, ADR-019a: nw-<12 hex> of the sensor; NULL for a v1 report. = devices.hw_id on v2 rows
   primary key (device_id, ts),               -- idempotency key (retry-safe, FR-D04)
   -- G1 plausible ranges: see reading_is_plausible(). NULL = sensor failed. The ingest function sets
   -- plausible=false instead of rejecting, so one bad value never loses the rest of the batch.
-  constraint readings_vbat_type check (vbat_mv is null or vbat_mv >= 0)
+  constraint readings_vbat_type check (vbat_mv is null or vbat_mv >= 0),
+  constraint readings_sensor_id_format check (sensor_id is null or sensor_id ~ '^nw-[0-9a-f]{12}$')
 );
 create index readings_plant_ts_idx on public.readings(plant_id, ts desc);
 create index readings_owner_ts_idx on public.readings(owner_id, ts desc);
@@ -362,7 +364,8 @@ select p.id as plant_id, p.owner_id, p.name, p.location_type, p.area, p.soil_typ
        d.id as device_id, d.name as device_name, d.last_seen_at, d.forecast_h, d.forecast_at,
        r.ts as reading_ts, r.moisture_pct, r.temp_c, r.rh_pct, r.lux, r.vbat_mv,
        coalesce((select array_agg(a.kind order by a.opened_at) from public.alerts a
-                  where a.device_id = d.id and a.resolved_at is null), '{}') as open_alerts
+                  where a.device_id = d.id and a.resolved_at is null), '{}') as open_alerts,
+       r.sensor_id
 from public.plants p
 left join public.devices d on d.plant_id = p.id
 left join lateral (select * from public.readings x where x.device_id = d.id and x.plausible
