@@ -16,12 +16,14 @@ SQL9=supabase/migrations/20261122000009_setup_save_plant_rpc.sql
 # A-196 (20261205000013) redefines ingest_batch with create or replace (on top of 7.7's 20261205000012), so the ingest-body
 # mutants target the live definition in migration 13: a mutant on an older copy (migration 4 or 12) is overwritten and survives.
 SQL13=supabase/migrations/20261205000013_ingest_sensor_id.sql
+# A-214 (20261210000014) redefines ingest_batch again (create or replace), so the live ingest mutants target migration 14.
+SQL14=supabase/migrations/20261210000014_sensor_id_store.sql
 DBS=../docs/interfaces/db-schema.sql
 EXP=supabase/functions/_shared/export.ts
 LIB=supabase/functions/_shared/lib.ts
 HAN=supabase/functions/_shared/handlers.ts
-BK="$(mktemp -d)"; cp "$SQL" "$BK/sql"; cp "$SQL5" "$BK/sql5"; cp "$SQL6" "$BK/sql6"; cp "$SQL8" "$BK/sql8"; cp "$SQL9" "$BK/sql9"; cp "$SQL13" "$BK/sql13"; cp "$DBS" "$BK/dbs"; cp "$EXP" "$BK/exp"; cp "$LIB" "$BK/lib"; cp "$HAN" "$BK/han"
-restore() { cp "$BK/sql" "$SQL"; cp "$BK/sql5" "$SQL5"; cp "$BK/sql6" "$SQL6"; cp "$BK/sql8" "$SQL8"; cp "$BK/sql9" "$SQL9"; cp "$BK/sql13" "$SQL13"; cp "$BK/dbs" "$DBS"; cp "$BK/exp" "$EXP"; cp "$BK/lib" "$LIB"; cp "$BK/han" "$HAN"; }
+BK="$(mktemp -d)"; cp "$SQL" "$BK/sql"; cp "$SQL5" "$BK/sql5"; cp "$SQL6" "$BK/sql6"; cp "$SQL8" "$BK/sql8"; cp "$SQL9" "$BK/sql9"; cp "$SQL13" "$BK/sql13"; cp "$SQL14" "$BK/sql14"; cp "$DBS" "$BK/dbs"; cp "$EXP" "$BK/exp"; cp "$LIB" "$BK/lib"; cp "$HAN" "$BK/han"
+restore() { cp "$BK/sql" "$SQL"; cp "$BK/sql5" "$SQL5"; cp "$BK/sql6" "$SQL6"; cp "$BK/sql8" "$SQL8"; cp "$BK/sql9" "$SQL9"; cp "$BK/sql13" "$SQL13"; cp "$BK/sql14" "$SQL14"; cp "$BK/dbs" "$DBS"; cp "$BK/exp" "$EXP"; cp "$BK/lib" "$LIB"; cp "$BK/han" "$HAN"; }
 trap 'restore; rm -rf "$BK"' EXIT
 survived=0; total=0
 mutant() { # name file old new [stage] [also_file: same substitution applied to this file too]
@@ -80,8 +82,9 @@ mutant "SQL-14 new owner inherits the old owner's plant link" "$SQL" "plant_id =
 mutant "RLS-1 devices_update_own without plant ownership check" "$SQL9" "    and (plant_id is null or exists (select 1 from public.plants p where p.id = plant_id and p.owner_id = auth.uid())));" "    );" rls "$DBS"
 mutant "RLS-2 policy forbids clearing the plant link (plant_id is null branch removed)" "$SQL9" "(plant_id is null or exists (select 1 from public.plants p where p.id = plant_id and p.owner_id = auth.uid()))" "(exists (select 1 from public.plants p where p.id = plant_id and p.owner_id = auth.uid()))" rls "$DBS"
 # ADR-019a (A-196) + 7.7: each device_mismatch check in ingest_batch (migration 13) is its own guard (NFR-06)
-mutant "SQL-15 device_id mismatch check removed (foreign device_id accepted)" "$SQL13" "if (p_report ? 'device_id') and p_report->>'device_id' is distinct from d.hw_id then" "if false then"
-mutant "SQL-16 sensor_id mismatch check removed (foreign sensor_id accepted)" "$SQL13" "if (p_report ? 'sensor_id') and p_report->>'sensor_id' is distinct from d.hw_id then" "if false then"
+mutant "SQL-15 device_id mismatch check removed (foreign device_id accepted)" "$SQL14" "if (p_report ? 'device_id') and p_report->>'device_id' is distinct from d.hw_id then" "if false then"
+mutant "SQL-16 sensor_id mismatch check removed (foreign sensor_id accepted)" "$SQL14" "if (p_report ? 'sensor_id') and p_report->>'sensor_id' is distinct from d.hw_id then" "if false then"
+mutant "SQL-17 sensor_id not stored (A-214: reading written with null sensor_id)" "$SQL14" "v_sensor := p_report->>'sensor_id';" "v_sensor := null;" api
 # 4.B2b DELETE /account (FR-A01, FR-A08, NFR-07, NFR-06)
 mutant "DA-1 no token check (any caller is treated as the user)"   "$HAN" 'if (!uid) return err(401, "unauthorized", "missing or invalid user JWT");
   const r = await readJson(req);

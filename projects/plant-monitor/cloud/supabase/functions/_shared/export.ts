@@ -11,7 +11,7 @@ export const CSV_COLUMNS: Record<string, string[]> = {
   plants: ["id", "owner_id", "name", "location_type", "area", "soil_type", "species", "city", "dry_threshold_pct", "wet_threshold_pct", "created_at", "updated_at"],
   devices: ["id", "hw_id", "owner_id", "plant_id", "name", "claimed_at", "last_seen_at", "fw_version", "model_version", "fw_target", "model_target", "low_battery_mv",
     "forecast_h", "forecast_at", "cal_dry_raw", "cal_wet_raw", "cal_at", "created_at"],
-  readings: ["device_id", "ts", "owner_id", "plant_id", "moisture_pct", "moisture_raw", "temp_c", "rh_pct", "lux", "vbat_mv", "plausible", "received_at"],
+  readings: ["device_id", "ts", "owner_id", "plant_id", "moisture_pct", "moisture_raw", "temp_c", "rh_pct", "lux", "vbat_mv", "plausible", "received_at", "sensor_id"],
   readings_hourly: ["device_id", "hour", "owner_id", "plant_id", "n", "moisture_avg", "moisture_min", "moisture_max", "temp_avg", "rh_avg", "lux_avg", "vbat_min_mv"],
   events: ["id", "device_id", "owner_id", "plant_id", "ts", "type", "critical", "received_at"],
   alerts: ["id", "owner_id", "device_id", "plant_id", "kind", "opened_at", "resolved_at", "notified_at", "detail"],

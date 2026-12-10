@@ -14,12 +14,12 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST "$URL/functions/v1/ingest" \
 - `426` means the header is absent, is `http`, or has several values. **Stop. Do not deploy.** Ask the Lead.
 - Any `500` or other code: stop and read the function logs.
 
-## 2. Apply migrations `20261205000012_ingest_hub_v2.sql`, then `20261205000013_ingest_sensor_id.sql` (OWNER ONLY)
-Both change only `public.ingest_batch` (`create or replace`, grants kept), in this order. No table changes. 13 needs 12 underneath it.
+## 2. Apply migrations `20261205000012_ingest_hub_v2.sql`, then `20261205000013_ingest_sensor_id.sql`, then `20261210000014_sensor_id_store.sql` (OWNER ONLY)
+12 and 13 change only `public.ingest_batch` (`create or replace`, grants kept). 14 (A-214, not yet applied) adds `readings.sensor_id` (nullable, format CHECK), redefines `ingest_batch` to store it, and appends `sensor_id` to `plant_status`. 13 needs 12 underneath it; 14 needs 13.
 Live note: both are already applied to `nilwerk-cloud` under other version IDs (12 as `20261205225606`, 13 as `20261205225614`). The version IDs in the migration table therefore do not match the file-name prefixes, so `supabase db push` will not see the files as applied and would run them again (harmless: `create or replace`). Check the function (2.3), not the version table.
 1. Take a backup first: Dashboard > Database > Backups, or `pg_dump` with your own connection string. Write the backup id in the Agent Log.
 2. Apply from a checkout of `main` at or after the #303 merge, 12 then 13: `supabase db push --project-ref <ref>` (or paste each file into the SQL editor, in that order).
-3. Check: `select prosrc like '%device_mismatch%' and prosrc like '%sensor_id%' from pg_proc where proname = 'ingest_batch';` expect `true`.
+3. Check: `select prosrc like '%device_mismatch%' and prosrc like '%sensor_id%' from pg_proc where proname = 'ingest_batch';` expect `true`. After 14: `select count(*) from information_schema.columns where table_name = 'readings' and column_name = 'sensor_id';` expect `1`.
 
 ## 3. Deploy the `ingest` function from main (OWNER ONLY)
 Run after step 2, from a checkout of `main`. Route: Supabase CLI. Approved by: Arsany.

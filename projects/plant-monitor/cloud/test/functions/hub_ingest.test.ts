@@ -211,6 +211,10 @@ test("ADR-019a DB: a v1 report with the token's sensor_id is stored; a foreign s
   const ok = await send({ v: 1, sent_at: now, trigger: "scheduled", fw: "2.0.0", sensor_id: hw, samples: [{ ts: now, moisture_pct: 40.5, temp_c: 21 }] });
   assert.equal(ok.status, 200);
   assert.equal(q(`select count(*) from public.readings where device_id = :'d' and ts = to_timestamp(:'t')`, { d: devId, t: String(now) }), "1", "the sample is stored for the token's device");
+  assert.equal(q(`select sensor_id from public.readings where device_id = :'d' and ts = to_timestamp(:'t')`, { d: devId, t: String(now) }), hw, "A-214: the checked sensor_id is stored on the reading");
+  const noSensor = await send({ v: 1, sent_at: now, trigger: "scheduled", fw: "2.0.0", samples: [{ ts: now + 300, moisture_pct: 40 }] });
+  assert.equal(noSensor.status, 200);
+  assert.equal(q(`select sensor_id is null from public.readings where device_id = :'d' and ts = to_timestamp(:'t')`, { d: devId, t: String(now + 300) }), "t", "A-214: a v1 report without sensor_id stores null");
 
   const foreign = await send({ v: 1, sent_at: now, trigger: "scheduled", fw: "2.0.0", sensor_id: "nw-bbbbbbbbbbbb", samples: [{ ts: now + 900, moisture_pct: 39 }] });
   assert.equal(foreign.status, 403);
