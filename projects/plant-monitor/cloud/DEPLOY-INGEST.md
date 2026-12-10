@@ -32,7 +32,11 @@ supabase functions deploy ingest --project-ref <ref>
 The migration has no data change, so rollback is a function redeploy plus, if needed, the old function body.
 1. Function: check out `79097cf` (main before #303), then `supabase functions deploy ingest --project-ref <ref>`. That version has no proto check and no hub V2 path.
 2. Database (only if step 2 was applied and must be reverted): in the SQL editor, run `create or replace function public.ingest_batch` from `supabase/migrations/20261108000004_device_api.sql` (its body starts at line 61 and ends at `$$;` on line 107). This removes the `device_mismatch` checks (device_id and sensor_id, so it also undoes 13) and restores the clearing of `fw_version`.
-   For migration 14 (A-214): drop and recreate `public.plant_status` from `20261107000001_core_schema.sql` (the view without `r.sensor_id`), then re-grant it to `authenticated` as in `test/grants.sql`. The `readings.sensor_id` column stays: dropping it deletes the stored values, so it is a separate reviewed step. Rolling 14 back is one-way for the column.
+   For migration 14 (A-214), the rollback is one-way for the column. In this order:
+   1. Drop the view and recreate it from 20261107000001_core_schema.sql (plant_status, without r.sensor_id), then re-grant plant_status to authenticated as in test/grants.sql.
+   2. Optional: recreate ingest_batch from 20261205000013_ingest_sensor_id.sql (it then stops storing sensor_id; the device_mismatch check stays).
+   3. The readings.sensor_id column and its CHECK are NOT dropped by this rollback: dropping the column deletes the stored values. Drop them only in a separate, reviewed step: alter table public.readings drop column sensor_id; (loses data).
+
 3. Record the rollback in the Agent Log. After a rollback, step 1 is not a valid check (the old code has no proto check).
 
 ## 5. Smoke test after deploy (OWNER ONLY)

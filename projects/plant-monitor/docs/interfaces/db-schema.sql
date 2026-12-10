@@ -10,6 +10,10 @@
 -- the ingest/claim edge functions use the service role (bypasses RLS) and are the only writers
 -- of readings, events, alerts, tips, device_credentials, claim_tokens.
 -- "users" in the Plan = Supabase auth.users (identity) + public.profiles (our data).
+-- PINNED: test.sh section 0b compares this file with migration 1 + 20261122000009 only. Migrations 2-8 are not compared.
+-- Later migrations are NOT in this file: 20261210000014_sensor_id_store.sql (A-214, ADR-019a addendum) adds readings.sensor_id
+-- (nullable, CHECK nw- + 12 hex) and appends plant_status.sensor_id. The live schema is cloud/supabase/migrations/ (applied in name
+-- order); this file is the contract for migrations 1 and 9 only.
 
 -- ---------------------------------------------------------------- helpers
 create extension if not exists pgcrypto;

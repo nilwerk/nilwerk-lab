@@ -31,3 +31,10 @@ PR #303 accepts a V2 body (`schema_version`, `readings`, top-level `device_id`).
 - PR #302 keeps its forecast badge only if the hub sends `forecast_h`.
 - The traceability rows for FR-D01, FR-D04 and NFR-06 point to this ADR for the V2 body.
 - ADR-019 scope text (custom sensor PCB as V2.1; dev boards and perfboard) is stale after A-197 (PCBA direct). Not changed here; Arsany decides whether ADR-019 is edited.
+
+## Addendum (A-214, 10 Dec 2026): store sensor_id per sensor
+Arsany's answer to A-214: option (a), store the per-sensor id. Decision 6 left the schema and `ingest_batch` change to the 7.7 PR; this addendum records the store step.
+- `readings.sensor_id text` (nullable, CHECK `nw-` plus 12 lower-case hex), written by `ingest_batch` from the value it already checks against the token's `hw_id` (decision 1). A v1 report without `sensor_id` stores null.
+- `plant_status` shows `sensor_id` of the latest plausible reading, so the app can label a sensor (it does not yet group one row per sensor; `devices.plant_id` is unique).
+- Migration: `projects/plant-monitor/cloud/supabase/migrations/20261210000014_sensor_id_store.sql` (not applied; owner applies after review). Rollback is one-way for the column (see the migration header and `projects/plant-monitor/cloud/DEPLOY-INGEST.md`).
+- Decision 1 and the check in `ingest_batch` are unchanged. The check still runs before any insert.

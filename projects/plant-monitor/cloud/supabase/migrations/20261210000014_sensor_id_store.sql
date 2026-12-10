@@ -6,21 +6,24 @@
 --      The check itself, its order and its error ('device_mismatch') are unchanged from 20261205000013_ingest_sensor_id.sql.
 --   3. public.plant_status (create or replace view, security_invoker kept) adds sensor_id as its LAST column: the sensor of the
 --      plant's latest plausible reading. Appending a column keeps every existing reader working.
+-- CSV/JSON export (export.ts, FR-A01): the readings export gains the column "sensor_id" (readings.csv, and readings in export.json).
 -- RLS: no policy changes. readings keeps its owner/7-day policy; plant_status stays security_invoker, so the caller's RLS applies.
 -- The per-sensor grain of the premium view (one row per sensor) needs more than this migration: devices.plant_id is unique,
 -- so a plant has at most one device today. This migration stores the value; the row grain is a separate decision.
 -- Not applied to any database. Owner applies it after review (A-214).
 -- ROLLBACK (owner only; one-way for the column):
---   1. Drop the view and recreate it from 20261107000001_core_schema.sql (plant_status, without r.sensor_id), then re-grant:
---      drop view if exists public.plant_status; <that create view statement>; then the grant from test/grants.sql (plant_status to authenticated).
+--   1. Drop the view and recreate it from 20261107000001_core_schema.sql (plant_status, without r.sensor_id), then re-grant
+--      plant_status to authenticated as in test/grants.sql.
 --   2. Optional: recreate ingest_batch from 20261205000013_ingest_sensor_id.sql (it then stops storing sensor_id; the device_mismatch check stays).
 --   3. The readings.sensor_id column and its CHECK are NOT dropped by this rollback: dropping the column deletes the stored values.
 --      Drop them only in a separate, reviewed step: alter table public.readings drop column sensor_id;  (loses data).
 
 alter table public.readings add column if not exists sensor_id text;
 
--- NOT VALID first (metadata only, no table scan under an ACCESS EXCLUSIVE lock held for the scan), then VALIDATE in its own
--- statement (SHARE UPDATE EXCLUSIVE, reads and writes continue). A new column is all null, so VALIDATE is a quick scan.
+-- NOT VALID first: ADD CONSTRAINT ... NOT VALID checks no existing rows. VALIDATE CONSTRAINT then scans the table in its own
+-- statement. Lock note: ALTER TABLE ... ADD COLUMN and ADD CONSTRAINT take ACCESS EXCLUSIVE, which is held until the
+-- transaction COMMITS. If this file runs in one transaction (supabase db push, or the SQL editor), that lock is still held
+-- when VALIDATE scans, so the split does not shorten the lock there. Only separate transactions release it before the scan.
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'readings_sensor_id_format' and conrelid = 'public.readings'::regclass) then
