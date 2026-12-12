@@ -24,6 +24,11 @@ static int g_fail = 0;
 
 /* ---- pairing ---------------------------------------------------------- */
 
+/* A-215 item 5: the serial pair command runs at 115200 baud, in the hub and in the sensor (sensor test asserts the same). */
+static void test_pair_serial_baud_is_115200(void) {
+    CHECK(HUB_PAIR_SERIAL_BAUD == 115200u);
+}
+
 static void test_pairing_add_and_remove(void) {
     hub_pairing_t p;
     pairing_init(&p);
@@ -390,6 +395,7 @@ static void test_report_post_refuses_plain_http(void) {
 }
 
 int main(void) {
+    test_pair_serial_baud_is_115200();
     test_pairing_add_and_remove();
     test_pairing_rejects_zero_and_full();
     test_pairing_bonded_flag();
