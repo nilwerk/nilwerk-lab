@@ -16,6 +16,16 @@ static bool put(char *buf, size_t cap, size_t *len, const char *fmt, ...) {
     return true;
 }
 
+bool report_sensor_id_ok(const char *id) {
+    if (!id || strlen(id) != 15u) return false; /* "nw-" + 12 hex */
+    if (id[0] != 'n' || id[1] != 'w' || id[2] != '-') return false;
+    for (size_t i = 3; i < 15; i++) {
+        char c = id[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+    }
+    return true;
+}
+
 static bool trigger_ok(const char *t) {
     return t && (strcmp(t, "scheduled") == 0 || strcmp(t, "critical") == 0 ||
                  strcmp(t, "reconnect") == 0);
@@ -65,6 +75,7 @@ int report_json_encode(char *buf, size_t cap, const hub_report_t *rep) {
     if (!buf || cap == 0 || !rep || !rep->samples) return -1;
     if (rep->n_samples == 0 || rep->n_samples > HUB_REPORT_MAX_SAMPLES) return -1;
     if (!trigger_ok(rep->trigger) || !fw_ok(rep->fw)) return -1;
+    if (!report_sensor_id_ok(rep->sensor_id)) return -1; /* A-203: hub posts always name the sensor */
     if (rep->sent_at < HUB_UNIX_TS_MIN) return -1; /* no SNTP sync yet: keep buffering */
     for (size_t i = 0; i < rep->n_samples; i++) {
         if (rep->samples[i].ts < HUB_UNIX_TS_MIN) return -1;
@@ -72,8 +83,8 @@ int report_json_encode(char *buf, size_t cap, const hub_report_t *rep) {
     if (rep->forecast_present && (rep->forecast_h < 0 || rep->forecast_h > 72)) return -1;
     buf[0] = '\0';
     bool ok = put(buf, cap, &len, "{\"v\":%d,\"sent_at\":%" PRIu32 ",\"trigger\":\"%s\","
-                                  "\"fw\":\"%s\"",
-                  HUB_REPORT_SCHEMA_VERSION, rep->sent_at, rep->trigger, rep->fw);
+                                  "\"fw\":\"%s\",\"sensor_id\":\"%s\"",
+                  HUB_REPORT_SCHEMA_VERSION, rep->sent_at, rep->trigger, rep->fw, rep->sensor_id);
     ok = ok && put_int_field(buf, cap, &len, "forecast_h", rep->forecast_present, rep->forecast_h);
     ok = ok && put(buf, cap, &len, ",\"samples\":[");
     for (size_t i = 0; ok && i < rep->n_samples; i++) {
