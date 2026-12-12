@@ -113,15 +113,49 @@ static void test_poll_wraparound(void) {
 /* ---- report JSON (device-report schema) ------------------------------ */
 
 #define T0 1765000000u /* 2025-12-06, past the schema minimum */
+#define T_SID "nw-0a1b2c3d4e5f" /* per-sensor id, nw- plus 12 lower-case hex (A-196, A-203) */
+
+/* A-203 / ADR-019a decision 2: every hub post carries a top-level sensor_id in that form. */
+static void test_json_sensor_id_on_every_hub_post(void) {
+    char buf[512];
+    hub_sample_t s = {0};
+    s.ts = T0;
+    s.r.moisture_present = true;
+    s.r.moisture_pct = 41;
+    hub_report_t rep = {T0, "scheduled", "0.3.1", &s, 1, false, 0, T_SID};
+    CHECK(report_json_encode(buf, sizeof buf, &rep) > 0);
+    CHECK(strstr(buf, "\"fw\":\"0.3.1\",\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"forecast_h\":null,\"samples\":[") != NULL);
+    CHECK(strstr(strstr(buf, "\"sensor_id\"") + 1, "\"sensor_id\"") == NULL); /* once, top level only */
+    CHECK(strstr(buf, "{\"ts\":1765000000,\"moisture_pct\":41") != NULL);   /* sample has no sensor_id */
+
+    /* the id form: nw- plus exactly 12 lower-case hex, no escaping needed */
+    CHECK(report_sensor_id_ok("nw-0a1b2c3d4e5f"));
+    CHECK(report_sensor_id_ok("nw-000000000000"));
+    CHECK(!report_sensor_id_ok(NULL));
+    CHECK(!report_sensor_id_ok(""));
+    CHECK(!report_sensor_id_ok("nw-0A1B2C3D4E5F")); /* upper case */
+    CHECK(!report_sensor_id_ok("nw-0a1b2c3d4e5"));  /* 11 hex */
+    CHECK(!report_sensor_id_ok("nw-0a1b2c3d4e5fa")); /* 13 hex */
+    CHECK(!report_sensor_id_ok("0a1b2c3d4e5f"));    /* no prefix */
+    CHECK(!report_sensor_id_ok("nw-0a1b2c3d4e5g")); /* not hex */
+    CHECK(!report_sensor_id_ok("nw-0a1b2c3d4e5\"")); /* quote would break the JSON */
+
+    /* a missing or malformed id: the encoder refuses, so no body goes out without sensor_id */
+    const char *bad[] = {NULL, "", "nw-0A1B2C3D4E5F", "nw-0a1b2c3d4e5", "sensor-1", "nw-0a1b2c3d4e5\""};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        rep.sensor_id = bad[i];
+        CHECK(report_json_encode(buf, sizeof buf, &rep) == -1);
+    }
+}
 
 static void test_json_null_not_zero(void) {
     char buf[512];
     hub_sample_t s = {0};
     s.ts = T0;                       /* all readings missing */
-    hub_report_t rep = {T0, "scheduled", "0.3.1", &s, 1, false, 0};
+    hub_report_t rep = {T0, "scheduled", "0.3.1", &s, 1, false, 0, T_SID};
     int n = report_json_encode(buf, sizeof buf, &rep);
     CHECK(n > 0);
-    CHECK(strcmp(buf, "{\"v\":1,\"sent_at\":1765000000,\"trigger\":\"scheduled\",\"fw\":\"0.3.1\","
+    CHECK(strcmp(buf, "{\"v\":1,\"sent_at\":1765000000,\"trigger\":\"scheduled\",\"fw\":\"0.3.1\",\"sensor_id\":\"nw-0a1b2c3d4e5f\","
                       "\"forecast_h\":null,\"samples\":[{\"ts\":1765000000,\"moisture_pct\":null,"
                       "\"temp_c\":null,\"rh_pct\":null,\"lux\":null,\"vbat_mv\":null}]}") == 0);
     CHECK(strstr(buf, "\"moisture_pct\":0") == NULL);
@@ -137,7 +171,7 @@ static void test_json_rh_and_forecast(void) {
     s[0].ts = T0;
     s[0].r.rh_present = true; s[0].r.rh_pct = 0;     /* a real 0 %RH */
     s[1].ts = T0 + 900u;
-    hub_report_t rep = {T0 + 900u, "scheduled", "0.3.1", s, 2, false, 0};
+    hub_report_t rep = {T0 + 900u, "scheduled", "0.3.1", s, 2, false, 0, T_SID};
     rep.forecast_present = true; rep.forecast_h = 72; /* 72 h or more */
     CHECK(report_json_encode(buf, sizeof buf, &rep) > 0);
     CHECK(strstr(buf, "\"forecast_h\":72,\"samples\"") != NULL);
@@ -163,9 +197,9 @@ static void test_json_full_and_partial(void) {
     s[0].r.vbat_present = true;     s[0].r.vbat_mv = 3920;
     s[1].ts = T0 + 900u;
     s[1].r.temp_present = true;     s[1].r.temp_centi_c = -5; /* -0.05 C */
-    hub_report_t rep = {T0 + 900u, "critical", "0.3.1", s, 2, false, 0};
+    hub_report_t rep = {T0 + 900u, "critical", "0.3.1", s, 2, false, 0, T_SID};
     CHECK(report_json_encode(buf, sizeof buf, &rep) > 0);
-    CHECK(strcmp(buf, "{\"v\":1,\"sent_at\":1765000900,\"trigger\":\"critical\",\"fw\":\"0.3.1\","
+    CHECK(strcmp(buf, "{\"v\":1,\"sent_at\":1765000900,\"trigger\":\"critical\",\"fw\":\"0.3.1\",\"sensor_id\":\"nw-0a1b2c3d4e5f\","
                       "\"forecast_h\":null,\"samples\":["
                       "{\"ts\":1765000000,\"moisture_pct\":41,\"temp_c\":21.40,\"rh_pct\":58,"
                       "\"lux\":320,\"vbat_mv\":3920},"
@@ -177,7 +211,7 @@ static void test_json_only_schema_keys(void) {
     char buf[512];
     hub_sample_t s = {0};
     s.ts = T0;
-    hub_report_t rep = {T0, "reconnect", "1.0", &s, 1, false, 0};
+    hub_report_t rep = {T0, "reconnect", "1.0", &s, 1, false, 0, T_SID};
     CHECK(report_json_encode(buf, sizeof buf, &rep) > 0);
     CHECK(strstr(buf, "\"device_id\"") == NULL);  /* not in device-report.schema.json */
     CHECK(strstr(buf, "\"seq\"") == NULL);
@@ -190,7 +224,7 @@ static void test_json_rejects_bad_input(void) {
     char buf[512];
     hub_sample_t s = {0};
     s.ts = T0;
-    hub_report_t ok = {T0, "scheduled", "0.3.1", &s, 1, false, 0};
+    hub_report_t ok = {T0, "scheduled", "0.3.1", &s, 1, false, 0, T_SID};
     CHECK(report_json_encode(buf, sizeof buf, &ok) > 0);
     CHECK(report_json_encode(NULL, 0, &ok) == -1);
     CHECK(report_json_encode(buf, sizeof buf, NULL) == -1);
@@ -217,7 +251,7 @@ static void test_json_refuses_before_sntp_sync(void) {
     char buf[512];
     hub_sample_t s = {0};
     s.ts = T0;
-    hub_report_t r = {0, "scheduled", "0.3.1", &s, 1, false, 0}; /* sent_at 0: no SNTP yet */
+    hub_report_t r = {0, "scheduled", "0.3.1", &s, 1, false, 0, T_SID}; /* sent_at 0: no SNTP yet */
     CHECK(report_json_encode(buf, sizeof buf, &r) == -1);
     r.sent_at = T0;
     s.ts = 1000u;                                               /* sample from a boot clock */
@@ -230,7 +264,7 @@ static void test_json_sample_count_bounds(void) {
     static hub_sample_t many[HUB_REPORT_MAX_SAMPLES];
     static char buf[20000];
     for (size_t i = 0; i < HUB_REPORT_MAX_SAMPLES; i++) many[i].ts = T0 + (uint32_t)i * 900u;
-    hub_report_t r = {T0 + 900u * 191u, "reconnect", "0.3.1", many, HUB_REPORT_MAX_SAMPLES, false, 0};
+    hub_report_t r = {T0 + 900u * 191u, "reconnect", "0.3.1", many, HUB_REPORT_MAX_SAMPLES, false, 0, T_SID};
     CHECK(report_json_encode(buf, sizeof buf, &r) > 0);
     CHECK(strstr(buf, "\"ts\":1765171900,") != NULL);          /* last sample, oldest first */
 }
@@ -379,7 +413,7 @@ static void test_report_post_refuses_plain_http(void) {
     hub_sample_t s = {0};
     s.ts = 1765000000u;
     s.r.moisture_present = true; s.r.moisture_pct = 41;
-    hub_report_t rep = {1765000000u, "scheduled", "0.3.1", &s, 1, false, 0};
+    hub_report_t rep = {1765000000u, "scheduled", "0.3.1", &s, 1, false, 0, T_SID};
     int n = report_json_encode(body, sizeof body, &rep);
     CHECK(n > 0);
 
@@ -409,6 +443,7 @@ int main(void) {
     test_json_rejects_bad_input();
     test_json_refuses_before_sntp_sync();
     test_json_sample_count_bounds();
+    test_json_sensor_id_on_every_hub_post();
     test_forecast_thresholds();
     test_forecast_missing_is_unknown();
     test_touch_transitions();

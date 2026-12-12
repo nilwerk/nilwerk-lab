@@ -13,7 +13,7 @@ Not verified on hardware: no bench run.
 ## Modules (`src/`, headers in `include/`)
 - `hub_pairing`: paired sensor ids (max 8), bonded flag. A-191 is decided (ADR-019, Accepted 5 Dec 2026): sensor-to-hub BLE is NUS with bonded, encrypted pairing; the 6-digit passkey step is proposed within it.
 - `hub_poll`: poll scheduler, one slot per paired sensor, 60 s interval (`[proposed]`).
-- `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
+- `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `sensor_id`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
 - `hub_forecast`: rule-based dry-soon when moisture < 30 % (`[proposed]`, not calibrated).
 - `hub_ui_fsm`: touch screen states home, sensor list, pair mode.
 - `hub_ingest`: POST client; refuses non-`https://` URLs and missing or placeholder tokens.
@@ -33,6 +33,5 @@ ctest --test-dir build-hub-host --output-on-failure
 ## Open questions for the Lead
 - Poll interval (60 s) and dry threshold (30 %) are `[proposed]`; neither is in V2.md.
 - Decided: the POST body follows `device-report.schema.json` (`v`, `samples`), one token per sensor.
-- Open: the approved per-sensor id has no field in the schema (`samples` and the top level are
-  `additionalProperties: false`). This round the id is not in the body; the token identifies the sensor.
-  Adding an id needs a schema change (ADR). Also, PR #303 (cloud) accepts the older `schema_version`/`readings` body and must match this shape.
+- Decided (A-203, ADR-019a decision 2): every hub post carries a top-level `sensor_id`, `nw-` plus 12 lower-case hex. The schema has it as an optional property (A-196); the encoder refuses a report without a valid one. The server requires it to equal the token's device `hw_id` (otherwise `403 device_mismatch`).
+- Open: `hub_pairing` stores only a numeric local id (`uint32_t`, ADR-019 "local sensor_id"), not the `nw-` string. The port layer must pass the sensor's `nw-` id (the sensor advertises it, `v2/sensor/src/ble_adv.c`) into `hub_report_t.sensor_id`. Whether pairing stores that string is a Lead decision. PR #303 (cloud) accepts the older `schema_version`/`readings` body and must match this shape.
