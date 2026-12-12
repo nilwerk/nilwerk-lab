@@ -136,6 +136,7 @@ test("NFR-07, FR-A01, FR-A06: JSON export has the top-level plants array, ALL of
   assert.deepEqual(Object.fromEntries(TABLES.map((t) => [t, doc[t].length])), { plants: 1, devices: 1, readings: 4, readings_hourly: 2, events: 1, alerts: 1, tips: 1 });
   assert.equal(doc.plants[0].name, NASTY, "JSON carries values verbatim (no CSV guard applied)");
   assert.equal(doc.readings.at(-1).temp_c, -3.5);
+  assert.ok(doc.readings.every((x: any) => x.sensor_id === "nw-0000000000e1"), "A-223: readings.sensor_id is devices.hw_id by join (no stored column)");
   assert.ok(doc.readings.every((x: any) => x.owner_id === E) && doc.plants.every((x: any) => x.owner_id === E));
   assert.equal(doc.tips[0].content.items[0].id, "t1", "expired and free-user tips are still exported (premium RLS does not apply to the owner's own data)");
   // isolation (NFR-06): no id, name or path of user F anywhere, a query parameter cannot name another user
@@ -309,6 +310,7 @@ test("NFR-07: CSV export is application/zip with one CSV per table, UTF-8, heade
   assert.equal(plant.name, `'${NASTY}`, "formula guard applied, commas/quotes/newline round-trip through a real CSV parser");
   assert.equal(plant.city, "Köln", "UTF-8");
   const rd = z.files["readings.csv"]; const t = rd[0].indexOf("temp_c"); assert.ok(rd.slice(1).every((row) => row[t] === "-3.5"), "negative numbers are not mangled");
+  const sid = rd[0].indexOf("sensor_id"); assert.ok(rd.slice(1).every((row) => row[sid] === "nw-0000000000e1"), "A-223: CSV sensor_id column is devices.hw_id");
   const ph = z.files["photos.csv"]; assert.ok(ph.slice(1).every((row) => /^https:\/\/storage\.test\//.test(row[ph[0].indexOf("url")]) && row[ph[0].indexOf("expires_at")] !== ""), "photo links are in the CSV export too");
   assert.ok(!z.files["tips.csv"].flat().join("").includes(F));
 });

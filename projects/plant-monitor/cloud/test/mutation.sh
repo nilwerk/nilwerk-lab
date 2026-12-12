@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 SQL=supabase/migrations/20261108000004_device_api.sql
 SQL5=supabase/migrations/20261108000005_devices_plant_check.sql
 SQL6=supabase/migrations/20261110000006_delete_account.sql
-SQL8=supabase/migrations/20261117000008_export_account.sql
+SQL8=supabase/migrations/20261212000015_export_sensor_id.sql
 # devices_update_own is defined by SQL9 too (4.A4c). test.sh applies every migration in name order, so SQL9 runs AFTER SQL5 and
 # replaces SQL5's policy: a mutant on SQL5 is overwritten and survives. The RLS mutants therefore target SQL9 and DBS (the contract
 # file, which test.sh section 0b requires to equal migration 1 + SQL9) in step, so the contract drift check does not kill them first.
@@ -125,10 +125,10 @@ mutant "EX-10 CSV formula-injection guard removed"                  "$EXP" '/^[=
 mutant "EX-11 CSV guard also mangles numbers (-3.5 -> '-3.5)"       "$EXP" 'if (typeof v === "string" && /^' 'if (/^'
 mutant "EX-12 CSV cells never quoted"                               "$EXP" '/[",\r\n]/.test(s) ? ' 'false ? '
 mutant "EX-13 zip CRC not written"                                  "$EXP" 'lv.setUint32(14, crc, true);' ''
-mutant "EX-S1 readings of ALL users exported (cross-user)"          "$SQL8" 'from public.readings x where x.owner_id = p_user' 'from public.readings x'
+mutant "EX-S1 readings of ALL users exported (cross-user)"          "$SQL8" 'from public.readings x join public.devices dv on dv.id = x.device_id where x.owner_id = p_user' 'from public.readings x join public.devices dv on dv.id = x.device_id'
 mutant "EX-S2 plants of ALL users exported (cross-user)"            "$SQL8" 'from public.plants x where x.owner_id = p_user' 'from public.plants x'
 mutant "EX-S3 photo rows of ALL users exported (cross-user)"        "$SQL8" 'from public.plant_images x where x.owner_id = p_user' 'from public.plant_images x'
-mutant "EX-S4 export limited to the 7-day free window"              "$SQL8" 'from public.readings x where x.owner_id = p_user' "from public.readings x where x.owner_id = p_user and x.ts > now() - interval '7 days'"
+mutant "EX-S4 export limited to the 7-day free window"              "$SQL8" 'from public.readings x join public.devices dv on dv.id = x.device_id where x.owner_id = p_user' "from public.readings x join public.devices dv on dv.id = x.device_id where x.owner_id = p_user and x.ts > now() - interval '7 days'"
 mutant "EX-S5 tips only for premium (RLS policy leaks into export)" "$SQL8" 'from public.tips x where x.owner_id = p_user' 'from public.tips x where x.owner_id = p_user and public.is_premium()'
 mutant "EX-S6 hourly roll-up missing owner filter (cross-user)"     "$SQL8" 'from public.readings_hourly x where x.owner_id = p_user' 'from public.readings_hourly x'
 mutant "EX-S7 API roles may execute export_account"                 "$SQL8" 'grant execute on function public.export_account(uuid) to service_role;' 'grant execute on function public.export_account(uuid) to service_role, authenticated, anon;'

@@ -31,3 +31,10 @@ PR #303 accepts a V2 body (`schema_version`, `readings`, top-level `device_id`).
 - PR #302 keeps its forecast badge only if the hub sends `forecast_h`.
 - The traceability rows for FR-D01, FR-D04 and NFR-06 point to this ADR for the V2 body.
 - ADR-019 scope text (custom sensor PCB as V2.1; dev boards and perfboard) is stale after A-197 (PCBA direct). Not changed here; Arsany decides whether ADR-019 is edited.
+
+## Addendum (A-223, 12 Dec 2026): sensor_id is read by join, not stored per row
+Arsany's answer to A-223: option (b). This supersedes the A-214 addendum (10 Dec 2026, option (a): a nullable `readings.sensor_id` column written by `ingest_batch`). That column is not in this branch and must not be applied.
+- `sensor_id` is NOT stored per row. It is read by join to `devices.hw_id`: `plant_status.sensor_id` (migration `20261212000014_plant_status_sensor_id.sql`) and the export's `readings.sensor_id` (migration `20261212000015_export_sensor_id.sql`).
+- Decision 2 (the field is sent and must equal the token's `hw_id`) and decision 4 (one token and one `devices` row per sensor) are unchanged, so the join gives the same value the report carried.
+- v1 rows (no `sensor_id` in the report) also show `hw_id` through the join. This is the accepted trade-off of A-223.
+- `ingest_batch` is not changed by this addendum; its `device_mismatch` check is unchanged.

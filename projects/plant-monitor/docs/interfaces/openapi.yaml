@@ -115,7 +115,7 @@ paths:
         7.7 (hub V2): a body with `schema_version` is also accepted, one reading per request:
         `{schema_version: 1, device_id: "nw-<12 hex>", seq, uptime_s, ts, fw?, readings: {moisture_pct?, moisture_raw?, temp_c?, rh_pct?, lux?, vbat_mv?}}`.
         A null reading is stored as NULL, never 0. `device_id` must be the device of the token (else 403). Plain HTTP gets 426; so does a request whose x-forwarded-proto is absent or is not exactly https (fail closed). The v1 schema below is the sensor's body.
-        ADR-019a (A-196): the v1 body may carry a top-level optional `sensor_id: "nw-<12 hex>"`. When present it must equal the device of the token (else 403 device_mismatch, nothing is written). It is not stored. A `sensor_id` inside a sample is an unknown field (400).
+        ADR-019a (A-196): the v1 body may carry a top-level optional `sensor_id: "nw-<12 hex>"`. When present it must equal the device of the token (else 403 device_mismatch, nothing is written). It is not stored per row (A-223, option b): it is read back by join, so plant_status.sensor_id and the export's readings.sensor_id are devices.hw_id (for v1 rows too). A `sensor_id` inside a sample is an unknown field (400).
       security: [{ deviceToken: [] }]
       requestBody:
         required: true
@@ -261,9 +261,10 @@ paths:
       description: |
         Implemented in task 4.B2c by the edge function `export` (cloud/supabase/functions/export, `verify_jwt = false`; the function verifies
         the user JWT itself with auth.getUser, NFR-06). The user is ONLY the one the token identifies; no parameter can name another user,
-        and every table is read with an explicit owner filter (service-role SQL function export_account, migration ..0008).
+        and every table is read with an explicit owner filter (service-role SQL function export_account, migration ..0008, readings join in ..0015).
         Available to free and premium users alike, covers all retained data (raw readings 3 months, hourly roll-up 12 months), and is not
         subject to the 7-day free-user read window of the readings policy. No device tokens, API-key hashes, push tokens or claim tokens.
+        readings rows carry `sensor_id` = devices.hw_id, read by join (A-223; additive: JSON key, last column of readings.csv).
         format=json: one JSON document {exported_at, profile, plants, devices, readings, readings_hourly, events, alerts, tips,
         photos:[{id, plant_id, taken_at, url, expires_at, file}]}. `plants` is always a top-level array (the app client rejects anything
         else); an account without data answers 200 with empty arrays, never an empty body.
