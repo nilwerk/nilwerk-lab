@@ -2,6 +2,8 @@
 -- Only change against migration 20261117000008_export_account.sql: the readings row is to_jsonb(x) joined to devices, plus
 -- 'sensor_id' = devices.hw_id. Additive: JSON gains one key, CSV (cloud/supabase/functions/_shared/export.ts) gains one last column.
 -- Still service_role only, owner filter unchanged. Every other key is copied unchanged from migration 8.
+-- Requirements: NFR-07 (export returns all user data, the step before deletion), FR-A01 (account flow: export, then delete), NFR-06 (owner filter, service_role only).
+-- ADR-019a item 2 (sensor_id equals the token's device hw_id) and item 4 (one devices row per sensor) make the join the same value.
 -- Rollback (forward-only): recreate export_account from migration 20261117000008 (drops the key again).
 create or replace function public.export_account(p_user uuid) returns jsonb
 language plpgsql stable security definer set search_path = public set timezone = 'UTC' as $$
