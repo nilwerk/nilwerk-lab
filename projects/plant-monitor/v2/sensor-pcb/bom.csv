@@ -1,6 +1,6 @@
 "Refs","Value","Footprint","Qty","MPN","Manufacturer","LCSC","FP_STATUS"
 "BT1","CR2032","plant_buddy:BAT_MY-2032-16_CR2032","1","MY-2032-16","MYOUNG","C2902340","drawn-verified"
-"C1","22uF","Capacitor_SMD:C_0603_1608Metric","1","CL10A226MQ8NRNC","Samsung Electro-Mechanics","C59461",""
+"C1","22uF","Capacitor_SMD:C_0603_1608Metric","1","C1608X5R0J226M080AC","TDK","C2167532",""
 "C2,C4","2.2uF","Capacitor_SMD:C_0402_1005Metric","2","CL05A225MQ5NSNC","Samsung Electro-Mechanics","C12530",""
 "C3,C5,C9","100nF","Capacitor_SMD:C_0402_1005Metric","3","CL05B104KO5NNNC","Samsung Electro-Mechanics","C1525",""
 "C6,C8","1uF","Capacitor_SMD:C_0402_1005Metric","2","CL05A105KA5NQNC","Samsung Electro-Mechanics","C52923",""

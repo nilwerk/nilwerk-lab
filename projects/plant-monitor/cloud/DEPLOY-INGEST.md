@@ -51,3 +51,12 @@ Use a throwaway device made with the README "Live smoke test" steps 1 to 3 (`hw_
    Expect `duplicates:1`, no new row. Check that no row exists for the `ts` of step 3 (`now` + 900).
 4. Check `readings` holds one row for the test device with `moisture_pct` 40 and a NULL for any missing value.
 5. Delete the throwaway user (README step 5). Record pass or fail per step, no secrets.
+
+## Agent Log
+| When (Berlin) | Agent | Step | Result |
+|---|---|---|---|
+| 2026-12-10 23:04 CET | Kai (Pipeline / DevOps), A-205 | 1 gateway check on `nilwerk-cloud` (`lrlyzbzrvkehjvjcxgpc`), read-only | `401` (proto check passed; function already live at v5) |
+| 2026-12-10 23:05 CET | Kai | 2 migrations | Not run (task rule: no new migration today; 12 and 13 already live per the note above) |
+| 2026-12-10 23:05 CET | Kai | 3 deploy `ingest` from `main` (`7b783b3`) | BLOCKED: no scoped CLI deploy access in this environment (`supabase` CLI not installed, no `SUPABASE_ACCESS_TOKEN`). Not deployed. Needs Arsany to provide access or run step 3. |
+| 2026-12-10 23:05 CET | Kai | 5 smoke test | BLOCKED: throwaway device token (A-219) not in the secret store. Not run. |
+| 2026-12-10 23:05 CET | Kai | Backup id (step 2.1) | Not taken (no migration applied) |

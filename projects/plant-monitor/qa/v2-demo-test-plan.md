@@ -1,7 +1,7 @@
 # V2 demo test plan and bench steps (task 7.9)
 
 Author: Ines (QA & Test Engineer). Sprint V2-1, 7 to 11 Dec 2026. Gate: 7.11 on Fri 11 Dec.
-Status: plan only. Nothing has been run. No V2 code or hardware exists on `main` yet (5 Dec 2026).
+Status: plan only. Nothing has been run on hardware. Sensor and hub host logic is on `main` (checked at 7b783b3, 6 Dec 2026); the hub app, the sensor radio and the boards are not.
 Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-009 (in progress on `agent/architect/7.1`); where the two differ, the ADR wins once merged.
 
 Words used here:
@@ -18,11 +18,11 @@ Words used here:
 Test types: **host** = runs on a computer, no hardware. **bench** = a person with the real boards. **cloud** = checks the cloud database or API.
 
 **AC-01 Sensor pairs by a 3 s button hold** (bench)
-- Pass: holding SW1 for 3 s puts the sensor in pair mode (serial log line "pair mode"), and the hub lists it within 30 s. A 1 s press does not start pairing.
+- Pass: holding SW1 for 3 s puts the sensor in pair mode (serial log line "pair mode") [7.9: mismatch M1], and the hub lists it within 30 s. A 1 s press does not start pairing.
 - Fail: no pair-mode line, or no listing within 30 s, or a 1 s press starts pairing.
 
 **AC-02 Sensor pairs by a serial command** (bench)
-- Pass: the command `pair` [proposed, see open question 1] typed in the sensor serial console gives "pair mode", and the hub lists the sensor within 30 s.
+- Pass: the command `pair` (any case in code, `v2/sensor/src/pairing.h:45`) typed in the sensor serial console gives "pair mode" [7.9: mismatch M1], and the hub lists the sensor within 30 s.
 - Fail: no reply within 5 s, or no listing within 30 s.
 
 **AC-03 Paired sensor stays paired after a hub restart** (bench)
@@ -33,16 +33,14 @@ Test types: **host** = runs on a computer, no hardware. **bench** = a person wit
 - Pass: the OLED shows soil moisture (%), light and temperature (°C), each with "updated x s ago". The values match the sensor's serial log for the same sequence number (`seq`). Temperature may differ by at most 1 °C [proposed].
 - Fail: a value is blank, or shows 0 where the sensor sent a reading, or differs from the serial log beyond the tolerance.
 
-**AC-05 OLED touch changes the view** (bench)
-- Pass: at least 4 of 5 taps change the screen.
-- Fail: 2 or more taps do nothing. May be waived (section 4).
+**AC-05 OLED touch changes the view**: removed from the 11 Dec run (A-215 (3)). The "tap anywhere" test is removed from the plan; the hub reacts only to named buttons (`v2/hub/include/hub_ui_fsm.h:17-19`), so a named-button test is not defined here.
 
 **AC-06 Every reading reaches the cloud over TLS** (cloud, plus bench log check)
 - Pass: each reading the hub shows is one cloud row with the same `device_id` and `seq` within 2 min. The hub log shows a TLS connection with certificate check on.
 - Fail: a row missing after 2 min, or any plain (unencrypted) connection attempt.
 
 **AC-07 No duplicate or lost readings in a 1 h run** (cloud)
-- Pass: each (`device_id`, `seq`) pair appears once, and at least 90 % of expected samples arrive in 1 h [proposed; 60 expected at one sample per minute].
+- Pass: each (`device_id`, `seq`) pair appears once, and at least 90 % of expected samples arrive in 1 h [proposed]. Expected: 60, one per minute (hub poll interval, `v2/hub/include/hub_poll.h:13`).
 - Fail: any duplicate, or below 90 %.
 
 **AC-08 The cloud refuses a post with no or a wrong device token** (cloud)
@@ -83,18 +81,18 @@ Run on the PR head commit. Each PR states the command, the test count from the j
 ## 3. Bench sequence (for Arsany)
 
 Arsany runs these steps himself. Peter is not on V2.
-You need: hub and sensor boards (dev boards, or the first JLCPCB board if the owner has said go), one CR2032, a USB-C cable, a laptop with a serial console (115200 baud [proposed]), a phone with a premium and a free test account (log-ins from your password manager, not from the repo), and the cloud view link from the Lead. Write the time and PASS or FAIL for each step. On any FAIL, take a photo of the OLED and save the serial log, then stop and follow the fail action.
+You need: hub and sensor boards (dev boards, or the first JLCPCB board if the owner has said go), one CR2032, a USB-C cable, a laptop with a serial console (115200 baud, fixed in firmware per A-215 (5)), a phone with a premium and a free test account (log-ins from your password manager, not from the repo), and the cloud view link from the Lead. Write the time and PASS or FAIL for each step. On any FAIL, take a photo of the OLED and save the serial log, then stop and follow the fail action.
 
-1. **Power the hub.** Plug in USB-C and wait 60 s. Expect: the OLED home screen shows Wi-Fi connected and cloud connected. The serial log has a "TLS" line with no error. If not: check the Wi-Fi settings in local config, reboot once. Still failing: stop, raise it to the Lead.
-2. **Pair by button.** With the sensor already running (do not hold the button while the battery goes in, SW1 is also a boot button), hold SW1 for 3 s. Expect: "pair mode" in the sensor serial log, and the sensor is listed on the hub within 30 s. If not: repeat once. Still failing: go to step 3 and note it as a FAIL.
-3. **Pair by serial command.** On the hub, choose "forget sensor". In the sensor serial console, type `pair` and press Enter. Expect: "pair mode" in the log, and the sensor is listed within 30 s. If not: stop and record the FAIL. Pairing by serial is required for the demo.
-4. **Readings on the OLED.** Wait up to 60 s for the first reading. Expect: moisture (%), light and temperature are shown, each "updated" under 60 s ago. Note the `seq` number and compare with the serial log: the same `seq` shows the same values (temperature within 1 °C). If not: a blank or 0 where the sensor sent a number is a FAIL. Stop.
-5. **Touch.** Tap the OLED screen 5 times, one tap every 2 s. Expect: the view changes at least 4 times. If not: record the count, carry on (may be waived).
-6. **Data arrives in the cloud.** Open the cloud view. Expect: within 2 min a row with the same `device_id` (the ID on the sensor label) and the same `seq` as the OLED. Over 10 min, the `seq` values have no duplicates. If not: check the hub log for "publish failed" or TLS errors, then stop.
+1. **Power the hub.** Plug in USB-C and wait 60 s. Expect: the OLED home screen shows Wi-Fi connected and cloud connected. The serial log has a "TLS" line with no error. [7.9: mismatch M4] If not: check the Wi-Fi settings in local config, reboot once. Still failing: stop, raise it to the Lead.
+2. **Pair by button.** With the sensor already running (do not hold the button while the battery goes in), hold SW1 for 3 s. SW1 is not a boot button: the netlist wires it between BTN and GND (`v2/sensor-pcb/netlist_intent.json:309-313`), and BTN connects to CH571F pin 17 (`:431`) and test point TP8 (`:405`) (A-215 (1)). Expect: "pair mode" in the sensor serial log [7.9: mismatch M1], and the sensor is listed on the hub within 30 s. If not: repeat once. Still failing: go to step 3 and note it as a FAIL.
+3. **Pair by serial command.** Use a sensor that is not yet paired: "forget sensor" is not in the 11 Dec demo (V2.1, A-215 (2)). In the sensor serial console, type `pair` and press Enter. Expect: "pair mode" in the log [7.9: mismatch M1], and the sensor is listed within 30 s. If not: stop and record the FAIL. Pairing by serial is required for the demo.
+4. **Readings on the OLED.** Wait up to 60 s for the first reading. Expect: moisture (%), light and temperature are shown, each "updated" under 60 s ago [7.9: mismatch M5]. Note the `seq` number and compare with the serial log: the same `seq` shows the same values (temperature within 1 °C). If not: a blank or 0 where the sensor sent a number is a FAIL. Stop.
+5. **Touch.** Not in the 11 Dec run: the plan has no touch test (AC-05 removed, A-215 (3)). Skip to step 6.
+6. **Data arrives in the cloud.** Open the cloud view. Expect: within 2 min a row with the same `device_id` (the ID on the sensor label) and the same `seq` as the OLED. Over 10 min, the `seq` values have no duplicates. If not: check the hub log for "publish failed" [7.9: mismatch M7] or TLS errors, then stop.
 7. **Premium view, premium account.** Log in on the phone with the premium account, open the plant, open the premium view. Expect: a chart whose latest value matches the OLED. If not: stop and record the FAIL.
 8. **Premium view, free account.** Log in with the free account, open the same plant. Expect: no premium data (locked or hidden). If premium data shows: stop at once, tell Arsany and the Lead. This is a security FAIL.
-9. **Sensor loses power.** Take the CR2032 out and wait 5 min. Expect: the hub shows the sensor as offline, with no new live values. If old values show as live, or a 0 appears: FAIL, stop.
-10. **Sensor recovers.** Put the CR2032 back in, do not press SW1. Expect: within 2 min the hub shows the sensor online with new values, and no pairing is needed. The serial log shows a restart. If not back within 10 min: pair again with step 2, and record the FAIL.
+9. **Sensor loses power.** Take the CR2032 out and wait 5 min. Expect: the hub shows the sensor as offline [7.9: mismatch M8], with no new live values. If old values show as live, or a 0 appears: FAIL, stop.
+10. **Sensor recovers.** Put the CR2032 back in, do not press SW1. Expect: within 2 min the hub shows the sensor online with new values, and no pairing is needed. The serial log shows a restart [7.9: mismatch M8]. If not back within 10 min: pair again with step 2, and record the FAIL.
 11. **Null shows as "no data".** In the cloud view, look at the gap from step 9. Expect: missing rows or NULL values, and "no data" on the OLED and on the phone for the same time. Any 0 in the gap: critical FAIL, stop the demo run.
 12. **Hub restart and 1 h soak.** Unplug the hub for 10 s, plug back in. Expect: online within 2 min and the sensor still listed, with no pairing. Then leave it running 1 h. Expect at least 54 of 60 readings in the cloud [90 %, proposed]. If below: record the count and tell the Lead.
 
@@ -107,7 +105,7 @@ You need: hub and sensor boards (dev boards, or the first JLCPCB board if the ow
 
 **Must pass, no waiver:** AC-01, AC-02, AC-04, AC-06, AC-07, AC-08, AC-09, AC-11, AC-13.
 
-**May be waived by the owner** (each waiver is a Needs Arsany item with its reason): AC-03 (demo can re-pair by hand after a hub restart), AC-05 (touch; use the buttons or the serial menu), AC-10 timing (5 min offline may become 15 min), AC-12 (fewer forecast rules, if 7.4 lists them), AC-07 at 80 % instead of 90 %.
+**May be waived by the owner** (each waiver is a Needs Arsany item with its reason): AC-03 (demo can re-pair by hand after a hub restart), AC-10 timing (5 min offline may become 15 min), AC-12 (fewer forecast rules, if 7.4 lists them), AC-07 at 80 % instead of 90 %.
 
 **Never waivable:** AC-06 TLS, AC-09 (no 0 for a missing reading), AC-11 (free account sees no premium data), AC-13 (no secrets).
 
@@ -115,9 +113,9 @@ A criterion not run (no hardware, no account, no cloud access) is "not run", nev
 
 ## 5. Open questions for the owner
 
-1. Serial command name `pair` and baud rate 115200 are [proposed]. Mira to confirm in the 7.3 README.
-2. Does the sensor board have an LED? If yes, step 2 can use it as the pair-mode check.
-3. Sample interval: 60 s assumed (AC-07, step 12). Confirm.
+1. Serial command `pair`: the parser exists (`pairing_serial_line`, `v2/sensor/src/pairing.c:58`), but no non-test code calls it, so typing `pair` on the device does nothing on `main` yet [7.9: mismatch M1]. Baud 115200 is fixed in firmware (A-215 (5)). No firmware line is on `main` yet; Mira adds the cite in the 7.3 README.
+2. Owner answer A-197: status LED present. The netlist has two LEDs: D2 (LED_L, `v2/sensor-pcb/netlist_intent.json:179-188`, CH571F pin 6 at `:448`) and D3 (LED_R, `:189-198`, pin 25 at `:440`). Choice: D2, the first listed; to verify on the board (A-215 (4)). No firmware on `main` drives either LED [7.9: mismatch M9]. No bench step uses an LED yet.
+3. Owner answer A-197: 60 s. In code this is the hub poll interval (`v2/hub/include/hub_poll.h:13`). The sensor's own sample interval is not in code, so it is confirmed for the hub poll only.
 4. V2.md says bench steps are work orders for Peter. You said Arsany runs them. Shall I change V2.md to match?
 5. Are the demo sensors the dev boards or the first JLCPCB board? The JLCPCB lead time decides the bench date.
 6. Pairing security (A-191) is still open. Does the demo accept an unencrypted pairing step?
