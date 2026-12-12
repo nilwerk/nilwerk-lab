@@ -49,7 +49,8 @@ newdb() { # name, seed(yes/no)
 }
 
 # --- 0b. contract == cumulative 2.4 state: db-schema.sql must produce the same public schema as migration 1 + the 4.A4c migration.
-# Only those two migrations are compared (migrations 2-8 add functions and tables that the contract file does not list).
+# Only those two migrations are compared (migrations 2-8 add functions and tables that the contract file does not list),
+# plus 20261212000014 (A-223: plant_status.sensor_id, a view change the contract shows). export_account (20261212000015) is a function, not compared.
 # The check compares pg_dump --schema-only output of both databases; the \restrict/\unrestrict lines are random per dump and are dropped.
 if [ -n "${DATABASE_URL:-}" ]; then
   dumpx() { local db="$1"; shift; pg_dump --schema-only --no-owner -n public "$BASE/$db" | grep -v '^\\\(un\)\?restrict'; }
@@ -59,14 +60,14 @@ fi
 CONTRACT_MIG="$MIG/20261122000009_setup_save_plant_rpc.sql"
 psqlx postgres -c "drop database if exists nw_test_ct_src" -c "create database nw_test_ct_src" -c "drop database if exists nw_test_ct_mig" -c "create database nw_test_ct_mig"
 psqlx nw_test_ct_src -f test/stub_auth.sql -f "$SRC"
-psqlx nw_test_ct_mig -f test/stub_auth.sql -f "$MIG/20261107000001_core_schema.sql" -f "$CONTRACT_MIG"
+psqlx nw_test_ct_mig -f test/stub_auth.sql -f "$MIG/20261107000001_core_schema.sql" -f "$CONTRACT_MIG" -f "$MIG/20261212000014_plant_status_sensor_id.sql"
 CT_SRC="$(dumpx nw_test_ct_src)"; CT_MIG="$(dumpx nw_test_ct_mig)"
 [ -n "$CT_SRC" ] && [ -n "$CT_MIG" ] || { echo "FAIL: pg_dump produced an empty schema"; exit 1; }
 if [ "$CT_SRC" != "$CT_MIG" ]; then
-  echo "FAIL: docs/interfaces/db-schema.sql differs from migration 1 + $(basename "$CONTRACT_MIG")"
+  echo "FAIL: docs/interfaces/db-schema.sql differs from migration 1 + $(basename "$CONTRACT_MIG") + 20261212000014"
   diff <(echo "$CT_SRC") <(echo "$CT_MIG") | head -40; exit 1
 fi
-echo "ok  db-schema.sql == migration 1 + $(basename "$CONTRACT_MIG") (pg_dump --schema-only, public)"
+echo "ok  db-schema.sql == migration 1 + $(basename "$CONTRACT_MIG") + 20261212000014 (pg_dump --schema-only, public)"
 
 if [ "${NW_ONLY:-}" != api ]; then
 # --- 1b. migration 2 must FAIL (not skip) when pg_cron is missing and the opt-out flag is not set
@@ -87,6 +88,11 @@ if [ "${NW_ONLY:-}" = rls ]; then psqlx postgres -c "drop database if exists nw_
 echo "== retention / roll-up (test/retention.sql)"
 newdb nw_test_ret no
 psqlx nw_test_ret -f test/retention.sql 2>&1 | sed 's/^psql:[^ ]* //'
+
+# --- 3a. sensor_id by join (A-223): plant_status.sensor_id and export readings.sensor_id = devices.hw_id; nothing stored per row
+echo "== sensor_id join (test/sensor_id_join.sql)"
+newdb nw_test_sensor no
+psqlx nw_test_sensor -f test/sensor_id_join.sql 2>&1 | sed 's/^psql:[^ ]* //'
 
 # --- 3b. roll-up cap (F-09, A-170, A-181; NFR-13): rollup_readings from migration 20261129000011 caps n at 4, rolls up the whole batch, never deletes raw rows
 echo "== roll-up cap (test/rollup_cap.sql)"
@@ -176,5 +182,5 @@ unset NW_TEST_DB_URL
 echo "== ingest smoke script (test/ingest-smoke.test.mjs, local stub)"
 node --test --test-reporter=spec test/ingest-smoke.test.mjs
 
-for d in nw_test_rls nw_test_ret nw_test_rollup nw_test_contract nw_test_api nw_test_export nw_test_mcp nw_test_hub nw_test_analytics nw_test_apikeys nw_test_ct_src nw_test_ct_mig; do psqlx postgres -c "drop database if exists $d" >/dev/null; done
+for d in nw_test_rls nw_test_ret nw_test_rollup nw_test_contract nw_test_api nw_test_export nw_test_mcp nw_test_hub nw_test_analytics nw_test_apikeys nw_test_ct_src nw_test_ct_mig nw_test_sensor; do psqlx postgres -c "drop database if exists $d" >/dev/null; done
 echo "ALL CLOUD TESTS PASSED"

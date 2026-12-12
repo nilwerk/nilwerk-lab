@@ -362,7 +362,8 @@ select p.id as plant_id, p.owner_id, p.name, p.location_type, p.area, p.soil_typ
        d.id as device_id, d.name as device_name, d.last_seen_at, d.forecast_h, d.forecast_at,
        r.ts as reading_ts, r.moisture_pct, r.temp_c, r.rh_pct, r.lux, r.vbat_mv,
        coalesce((select array_agg(a.kind order by a.opened_at) from public.alerts a
-                  where a.device_id = d.id and a.resolved_at is null), '{}') as open_alerts
+                  where a.device_id = d.id and a.resolved_at is null), '{}') as open_alerts,
+       d.hw_id as sensor_id
 from public.plants p
 left join public.devices d on d.plant_id = p.id
 left join lateral (select * from public.readings x where x.device_id = d.id and x.plausible

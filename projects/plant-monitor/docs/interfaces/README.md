@@ -32,7 +32,7 @@ The `cloud/` scaffold is empty (`.gitkeep`), so no migration is placed there; Le
 |---|---|
 | Offline = 3 missed hourly reports (replaces 2.5 h in D-6/ADR-012) | `scan_offline()`: last report older than 3 h + 10 min jitter grace [10 min grace decided, A-018]; hub: same rule |
 | Retention: raw ~3 months, hourly/daily roll-up 12 months (NFR-13, A-028) | `rollup_readings()` hourly + `apply_retention()` nightly (pg_cron), table `readings_hourly`, view `readings_daily` |
-| Export JSON + CSV | `GET /export?format=json\|csv` |
+| Export JSON + CSV | `GET /export?format=json\|csv`; readings gain `sensor_id` (= devices.hw_id by join, A-223; JSON key and last CSV column, additive) |
 | FR-D02 = 24 +/- 1 reports per day | `/ingest` limit 6 requests/device/hour leaves room for critical + reconnect; cadence in `config.report_interval_s = 3600` |
 | OTA = SHA-256 over TLS, signing is a follow-up, FR-D05(c) dropped | `Artifact.sha256`, `firmware_releases.sha256`, `ota.status = hash_mismatch` in the report |
 | Alert thresholds dry < 25 %, wet > 85 %, low battery 3.4 V (**the 3.4 V value is Arsany's answer to A-008**) | `plants.dry/wet_threshold_pct` (defaults), `devices.low_battery_mv = 3400`, pushed in `config`; resolve with hysteresis 5 points / 100 mV (decided, A-018) |
