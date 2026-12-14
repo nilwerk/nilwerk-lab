@@ -2,7 +2,7 @@
 
 Author: Ines (QA & Test Engineer). Sprint V2-2, from 14 Dec 2026. Gate: 7.11, date set after the PCBA order (A-218).
 Status: plan only. Nothing has been run on hardware. Sensor and hub host logic is on `main` (checked at 7b783b3, 6 Dec 2026); the hub app, the sensor radio and the boards are not.
-Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-009 (in progress on `agent/architect/7.1`); where the two differ, the ADR wins once merged.
+Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-019 (Accepted 5 Dec 2026, amended for A-226 and A-232); where the two differ, the ADR wins.
 
 Words used here:
 - **Hub**: the ESP32-S3 board with a small touch screen (OLED). It sits at home, reads the sensors and sends data to the cloud.
