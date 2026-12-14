@@ -34,7 +34,7 @@ typedef struct {
 } pairing_t;
 
 /* has_bond: read from storage at boot. */
-void pairing_init(pairing_t *p, bool has_bond);
+void sensor_pairing_init(pairing_t *p, bool has_bond);
 
 void pairing_button_down(pairing_t *p, uint32_t now_ms);
 /* A release after PAIR_HOLD_MS counts as a hold even if no tick ran in between.

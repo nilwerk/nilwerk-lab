@@ -256,16 +256,16 @@ static void test_out_of_range_reading_packed_as_value(void)
 static void test_init_states(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     CHECK(p.state == PAIR_IDLE);
-    pairing_init(&p, true);
+    sensor_pairing_init(&p, true);
     CHECK(p.state == PAIR_BONDED);
 }
 
 static void test_hold_3s_enters_pair_mode(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     pairing_button_down(&p, 0u);
     pairing_tick(&p, 2999u);
     CHECK(p.state == PAIR_IDLE);
@@ -276,7 +276,7 @@ static void test_hold_3s_enters_pair_mode(void)
 static void test_hold_released_at_3s_without_tick_enters_pair_mode(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     pairing_button_down(&p, 1000u);
     pairing_button_up(&p, 4000u);
     CHECK(p.state == PAIR_MODE);
@@ -285,7 +285,7 @@ static void test_hold_released_at_3s_without_tick_enters_pair_mode(void)
 static void test_short_press_does_not_enter_pair_mode(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     pairing_button_down(&p, 0u);
     pairing_tick(&p, 500u);
     pairing_button_up(&p, 1000u);
@@ -297,7 +297,7 @@ static void test_short_press_does_not_enter_pair_mode(void)
 static void test_hold_fires_once_per_press(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     pairing_button_down(&p, 0u);
     pairing_tick(&p, 3000u);
     CHECK(p.state == PAIR_MODE);
@@ -314,7 +314,7 @@ static void test_hold_fires_once_per_press(void)
 static void test_hold_across_uint32_wrap(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     pairing_button_down(&p, 0xFFFFFFF0u);
     pairing_tick(&p, 2983u); /* 2983 + 16 ms elapsed = 2999 ms */
     CHECK(p.state == PAIR_IDLE);
@@ -325,7 +325,7 @@ static void test_hold_across_uint32_wrap(void)
 static void test_serial_pair_command(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     CHECK(!pairing_serial_line(&p, "STATUS", 0u));
     CHECK(p.state == PAIR_IDLE);
     CHECK(!pairing_serial_line(&p, "PAIRX", 0u));
@@ -337,7 +337,7 @@ static void test_serial_pair_command(void)
     CHECK(pairing_serial_line(&p, "PAIR\r\n", 100u));
     CHECK(p.state == PAIR_MODE);
 
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     CHECK(pairing_serial_line(&p, "pair", 0u));
     CHECK(p.state == PAIR_MODE);
 }
@@ -351,7 +351,7 @@ static void test_pair_serial_baud_is_115200(void)
 static void test_pair_mode_window_is_60s(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     pairing_serial_line(&p, "PAIR", 1000u);
     pairing_tick(&p, 60999u); /* 59999 ms elapsed */
     CHECK(p.state == PAIR_MODE);
@@ -362,7 +362,7 @@ static void test_pair_mode_window_is_60s(void)
 static void test_timeout_with_stored_bond_returns_to_bonded(void)
 {
     pairing_t p;
-    pairing_init(&p, true);
+    sensor_pairing_init(&p, true);
     pairing_serial_line(&p, "PAIR", 0u);
     pairing_tick(&p, 60000u);
     CHECK(p.state == PAIR_BONDED);
@@ -371,7 +371,7 @@ static void test_timeout_with_stored_bond_returns_to_bonded(void)
 static void test_hub_pairing_flow_to_bonded(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     CHECK(!pairing_hub_paired(&p)); /* outside pair mode: refused */
     CHECK(!pairing_bond_stored(&p));
     pairing_serial_line(&p, "PAIR", 0u);
@@ -386,7 +386,7 @@ static void test_hub_pairing_flow_to_bonded(void)
 static void test_hub_pairing_not_undone_by_timeout(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     pairing_serial_line(&p, "PAIR", 0u);
     CHECK(pairing_hub_paired(&p));
     pairing_tick(&p, 120000u);
@@ -396,7 +396,7 @@ static void test_hub_pairing_not_undone_by_timeout(void)
 static void test_hold_repairs_when_bonded(void)
 {
     pairing_t p;
-    pairing_init(&p, true);
+    sensor_pairing_init(&p, true);
     pairing_button_down(&p, 0u);
     pairing_tick(&p, 3000u);
     CHECK(p.state == PAIR_MODE);
@@ -610,7 +610,7 @@ static void test_adv_pairing_untouched_by_adv_layer(void)
 
     memset(&f, 0, sizeof f);
     t = fake_transport(&f);
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     pairing_button_down(&p, 0u);
     pairing_tick(&p, PAIR_HOLD_MS);
     CHECK(p.state == PAIR_MODE);
@@ -673,7 +673,7 @@ static void test_uart_init_sets_115200(void)
 static void test_uart_pair_command_enters_pair_mode(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     fake_uart_t u = {0};
     uart_port_t port = fake_uart_port(&u);
     uart_pair_t up;
@@ -683,7 +683,7 @@ static void test_uart_pair_command_enters_pair_mode(void)
     CHECK(uart_pair_poll(&up, &port, &p, 1000u) == true);
     CHECK(p.state == PAIR_MODE);
 
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     u.in = "pair\n";                                   /* any case */
     u.pos = 0u;
     CHECK(uart_pair_poll(&up, &port, &p, 1000u) == true);
@@ -693,7 +693,7 @@ static void test_uart_pair_command_enters_pair_mode(void)
 static void test_uart_other_lines_do_nothing(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     fake_uart_t u = {0};
     uart_port_t port = fake_uart_port(&u);
     uart_pair_t up;
@@ -712,7 +712,7 @@ static void test_uart_other_lines_do_nothing(void)
 static void test_uart_split_and_overflow_lines(void)
 {
     pairing_t p;
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     fake_uart_t u = {0};
     uart_port_t port = fake_uart_port(&u);
     uart_pair_t up;
@@ -725,7 +725,7 @@ static void test_uart_split_and_overflow_lines(void)
     CHECK(uart_pair_poll(&up, &port, &p, 1000u) == true);
     CHECK(p.state == PAIR_MODE);
 
-    pairing_init(&p, false);
+    sensor_pairing_init(&p, false);
     /* 40 characters that start with PAIR: over the 32-byte line, so never a command. */
     u.in = "PAIR                                    \n";
     u.pos = 0u;
