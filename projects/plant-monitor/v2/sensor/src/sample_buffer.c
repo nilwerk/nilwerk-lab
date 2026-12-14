@@ -38,16 +38,20 @@ int sample_buffer_oldest(const sample_buffer_t *b, sample_t *out)
 
 size_t sample_buffer_ack(sample_buffer_t *b, uint32_t ack_ts)
 {
-    size_t dropped = 0u;
-
     if (b == NULL) {
         return 0u;
     }
-    /* Samples are stored oldest first, so the ones to drop are at the head. */
-    while (b->count > 0u && b->slots[b->head].ts <= ack_ts) {
-        b->head = (b->head + 1u) % SAMPLE_BUF_CAP;
+    for (size_t i = 0u; i < b->count; i++) {
+        size_t idx = (b->head + i) % SAMPLE_BUF_CAP;
+        if (b->slots[idx].ts != ack_ts) {
+            continue;
+        }
+        /* Close the gap: shift the newer samples one slot towards the head, keeping their order. */
+        for (size_t j = i; j + 1u < b->count; j++) {
+            b->slots[(b->head + j) % SAMPLE_BUF_CAP] = b->slots[(b->head + j + 1u) % SAMPLE_BUF_CAP];
+        }
         b->count--;
-        dropped++;
+        return 1u;
     }
-    return dropped;
+    return 0u;
 }

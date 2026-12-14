@@ -31,7 +31,7 @@ void sample_buffer_init(sample_buffer_t *b);
 int sample_buffer_push(sample_buffer_t *b, const sample_t *s);
 /* Copies the oldest unacknowledged sample. Returns 1, or 0 when the buffer is empty. */
 int sample_buffer_oldest(const sample_buffer_t *b, sample_t *out);
-/* Drops every sample with ts <= ack_ts (the hub has ingested them). Returns how many were dropped. */
+/* Drops only the sample with ts == ack_ts (ADR-019 step 1: the hub acks one sample). Returns 1 if dropped, else 0. */
 size_t sample_buffer_ack(sample_buffer_t *b, uint32_t ack_ts);
 
 #endif /* NWR_SAMPLE_BUFFER_H */
