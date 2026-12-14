@@ -22,7 +22,7 @@ PR #303 accepts a V2 body (`schema_version`, `readings`, top-level `device_id`).
    - `moisture_pct`, `moisture_raw`, `temp_c`, `rh_pct`, `lux`, `vbat_mv`: the names in the schema. A reading the sensor did not send is `null`, never 0; an omitted key is stored as null.
    - The sensor-to-hub NUS line (A-199) uses the same six names. The hub passes them through without renaming.
 4. **Identity and tokens (A-199).** One device token per sensor (ADR-004). The hub stores the sensor tokens in its NVS; the sensor never holds a cloud token. Each sensor is one `devices` row, and a token writes only its own device (existing rule).
-   - **Open (O-1, needs Arsany):** how a sensor gets its token. ADR-002 covers one claim per hub only. Hub posts (7.7 and 7.4) cannot run end to end until this is decided.
+   - **O-1 closed (A-226 follow-up, Nora, 14 Dec):** the sensor's token is issued at pairing. The cloud call for it is not yet specified (ADR-002 covers one claim per hub only); the 7.7 PR specifies it.
 5. **Transport and errors.** HTTPS only, TLS 1.2+, pinned CA (ADR-004 addendum). Plain HTTP gets `426`. Errors: `401` token_invalid or token_revoked; `403` device_mismatch; `400` bad_request; `413` payload_too_large. A retry is safe: the idempotency key is (device, ts).
 6. **Not in this ADR.** The schema change (`sensor_id` as one optional property) and the `ingest_batch` change come in the 7.7 PR, after this ADR is accepted. They replace `validateHubV2` and the V2 text in `openapi.yaml` from PR #303.
 

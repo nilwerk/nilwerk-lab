@@ -16,7 +16,7 @@ Not changed here: ADR-011 (v1 phone setup: BLE off after setup, no link bonding)
 
 ## Decision
 1. **Topology.** Sensor (CH571F, BLE peripheral, NUS server) <-> hub (ESP32-S3, Wi-Fi, OLED touch). The hub is the only cloud client. The sensor never connects to the cloud and never holds a cloud token.
-2. **Hub to cloud.** The hub posts batches to the existing `/ingest` as one device, with its own device token (ADR-004), over TLS with the pinned CA. Ingest, claim and the app are unchanged (A-193).
+2. **Hub to cloud.** The hub posts batches to the existing `/ingest`, one batch per sensor, each with that sensor's own device token (one token per sensor, ADR-004, A-199; token issued at pairing, ADR-019a decision 4). Over TLS with the pinned CA. Ingest, claim and the app are unchanged (A-193).
 3. **Forecast.** The hub computes a rule-based forecast (thresholds and slopes). No ML model runs in the demo (A-195). FR-E01 to FR-E04 are not built for V2.
 4. **Premium views.** The app adds only premium screens for V2, gated by the existing premium flag (ADR-008).
 
@@ -26,7 +26,7 @@ Pairing is started on the sensor (button or serial) and completed on the hub.
 2. **Hub starts pairing on the OLED touch screen** ("Add sensor"). The hub scans, connects to the sensor's NUS service and starts LE Secure Connections pairing with bonding.
 3. **Passkey confirmation (proposed, inside A-191).** The hub shows a 6-digit passkey on the OLED; the user confirms it by touch on the hub. "Just Works" pairing is not allowed, because it gives no protection against a man in the middle on the link.
 4. **Bond.** Both sides store the bond keys. Pairing stores the sensor's `nw-` id (the `hw_id` it advertises: `nw-` plus 12 lower-case hex) with the bond in the hub's NVS. The hub posts that string as `sensor_id` (ADR-019a decision 2). A local uint32 index may stay in the hub as an internal slot index, but it is never sent. Re-pairing replaces the bond. Unpair on the hub deletes the bond and the stored id; the sensor clears its copy on unpair or factory reset.
-5. **Token to the hub.** The hub's cloud device token comes from the existing claim flow (ADR-002: app issues a one-time claim token, hub presents it on first `/ingest`, receives its token per ADR-004). Sensor pairing makes no cloud call and issues no sensor token.
+5. **Token to the hub.** The hub's cloud device token comes from the existing claim flow (ADR-002: app issues a one-time claim token, hub presents it on first `/ingest`, receives its token per ADR-004). Pairing also issues the sensor's own cloud token (ADR-019a decision 4); the hub stores it in NVS and the sensor never holds it. The cloud call that issues it is specified in the 7.7 PR.
 6. **End.** Pairing ends on success, on the 60 s window expiring, or on touch cancel on the hub. Only one sensor pairs at a time.
 
 ## Data flow
@@ -37,7 +37,7 @@ Pairing is started on the sensor (button or serial) and completed on the hub.
 
 ## Security
 - Transport: TLS everywhere (NFR-06). The hub trusts only the pinned CA (ADR-004 addendum, 2 Dec). No plaintext MQTT, no LAN broker in V2.
-- Credentials: one device token per hub, stored hashed in the DB and in NVS on the hub (ADR-004). The sensor holds no cloud credential. BLE bond keys live only on the hub and the sensor, never in the repo or in cloud rows.
+- Credentials: one device token per sensor (plus the hub's own), stored hashed in the DB and in NVS on the hub (ADR-004, ADR-019a decision 4). The sensor holds no cloud credential. BLE bond keys live only on the hub and the sensor, never in the repo or in cloud rows.
 - Release (FR-A08): releasing the hub in the app revokes its device token (`/device-release`). The hub then clears its bonds on next boot or on its own unpair. Known gap: the released hub's bonds are not revoked by the cloud call (R-3).
 - Flash: no flash encryption for the demo (owner decision A-155 accepted this risk for the v1 demo; V2 hub needs its own decision before any customer unit, R-5).
 
