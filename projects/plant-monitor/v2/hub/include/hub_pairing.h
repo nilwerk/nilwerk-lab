@@ -1,6 +1,8 @@
 /* Hub pairing store (V2 plan 7.4). Pure C, no ESP-IDF.
  * The sensor is paired by a 3 s button press or serial command (V2.md "Pairing").
- * The bonded flag is set once BLE bonding completes; BLE pairing security is open (A-191). */
+ * The bonded flag is set once BLE bonding completes; BLE pairing security is open (A-191).
+ * The store key is the sensor's advertised id, "nw-" + 12 lower-case hex, stored as-is and posted
+ * as sensor_id (A-226 option a, ADR-019a decision 2). */
 #ifndef HUB_PAIRING_H
 #define HUB_PAIRING_H
 
@@ -11,14 +13,18 @@
 /* [proposed] one home, a few plants. Lead to confirm for the demo. */
 #define HUB_MAX_SENSORS 8u
 
+/* "nw-" + 12 hex + NUL. */
+#define HUB_SENSOR_ID_BUF 16u
+
 /* Serial "pair" command baud rate (A-215 item 5, owner decision 10 Dec 2026). Same value in the sensor
- * (sensor/src/pairing.h, PAIR_SERIAL_BAUD). The hub app sets its UART console to this rate in sdkconfig.defaults. */
+ * (sensor/src/pairing.h, PAIR_SERIAL_BAUD). The hub console is USB-Serial/JTAG (sdkconfig.defaults),
+ * where this baud does not apply. */
 #define HUB_PAIR_SERIAL_BAUD 115200u
 
 typedef struct {
-    bool     used;
-    bool     bonded;    /* set after BLE bonding completes (A-191) */
-    uint32_t sensor_id; /* 0 is reserved and never stored */
+    bool bonded;                       /* set after BLE bonding completes (A-191) */
+    bool used;
+    char sensor_id[HUB_SENSOR_ID_BUF]; /* "nw-" + 12 lower-case hex, copied at pairing */
 } hub_sensor_t;
 
 typedef struct {
@@ -34,14 +40,15 @@ typedef enum {
 } pair_result_t;
 
 void pairing_init(hub_pairing_t *p);
-pair_result_t pairing_add(hub_pairing_t *p, uint32_t sensor_id);
-pair_result_t pairing_remove(hub_pairing_t *p, uint32_t sensor_id);
-pair_result_t pairing_set_bonded(hub_pairing_t *p, uint32_t sensor_id, bool bonded);
-bool pairing_is_paired(const hub_pairing_t *p, uint32_t sensor_id);
-bool pairing_is_bonded(const hub_pairing_t *p, uint32_t sensor_id);
+/* Refuses an id that is not "nw-" + 12 lower-case hex (PAIR_ERR_INVALID). */
+pair_result_t pairing_add(hub_pairing_t *p, const char *sensor_id);
+pair_result_t pairing_remove(hub_pairing_t *p, const char *sensor_id);
+pair_result_t pairing_set_bonded(hub_pairing_t *p, const char *sensor_id, bool bonded);
+bool pairing_is_paired(const hub_pairing_t *p, const char *sensor_id);
+bool pairing_is_bonded(const hub_pairing_t *p, const char *sensor_id);
 size_t pairing_count(const hub_pairing_t *p);
 /* Slot index of a paired sensor, or -1. The poll scheduler uses the same slot index. */
-int pairing_slot_of(const hub_pairing_t *p, uint32_t sensor_id);
+int pairing_slot_of(const hub_pairing_t *p, const char *sensor_id);
 /* Entry at a slot, or NULL when the slot is free or out of range. */
 const hub_sensor_t *pairing_get(const hub_pairing_t *p, int slot);
 

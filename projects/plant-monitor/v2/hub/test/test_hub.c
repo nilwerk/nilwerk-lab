@@ -29,45 +29,90 @@ static void test_pair_serial_baud_is_115200(void) {
     CHECK(HUB_PAIR_SERIAL_BAUD == 115200u);
 }
 
+#define P_ID_A "nw-0a1b2c3d4e5f"
+#define P_ID_B "nw-0a1b2c3d4e60"
+
 static void test_pairing_add_and_remove(void) {
     hub_pairing_t p;
     pairing_init(&p);
     CHECK(pairing_count(&p) == 0);
-    CHECK(pairing_add(&p, 0x1001) == PAIR_OK);
-    CHECK(pairing_is_paired(&p, 0x1001));
+    CHECK(pairing_add(&p, P_ID_A) == PAIR_OK);
+    CHECK(pairing_is_paired(&p, P_ID_A));
     CHECK(pairing_count(&p) == 1);
-    CHECK(pairing_add(&p, 0x1001) == PAIR_ERR_DUPLICATE);
-    CHECK(pairing_remove(&p, 0x1001) == PAIR_OK);
-    CHECK(!pairing_is_paired(&p, 0x1001));
+    CHECK(pairing_add(&p, P_ID_A) == PAIR_ERR_DUPLICATE);
+    CHECK(pairing_remove(&p, P_ID_A) == PAIR_OK);
+    CHECK(!pairing_is_paired(&p, P_ID_A));
     CHECK(pairing_count(&p) == 0);
-    CHECK(pairing_remove(&p, 0x1001) == PAIR_ERR_NOT_FOUND);
+    CHECK(pairing_remove(&p, P_ID_A) == PAIR_ERR_NOT_FOUND);
 }
 
-static void test_pairing_rejects_zero_and_full(void) {
+/* The id is stored at pairing: the caller's buffer may change afterwards, the stored id does not. */
+static void test_pairing_stores_nw_id_and_posts_it(void) {
+    char buf[512];
     hub_pairing_t p;
     pairing_init(&p);
-    CHECK(pairing_add(&p, 0) == PAIR_ERR_INVALID);
-    CHECK(pairing_add(NULL, 5) == PAIR_ERR_INVALID);
-    for (uint32_t i = 1; i <= HUB_MAX_SENSORS; i++) CHECK(pairing_add(&p, i) == PAIR_OK);
+    char mine[16];
+    memcpy(mine, P_ID_B, sizeof mine);
+    CHECK(pairing_add(&p, mine) == PAIR_OK);
+    mine[4] = 'X';                                   /* the caller reuses its buffer */
+    int slot = pairing_slot_of(&p, P_ID_B);
+    CHECK(slot >= 0);
+    const hub_sensor_t *e = pairing_get(&p, slot);
+    CHECK(e != NULL && strcmp(e->sensor_id, P_ID_B) == 0);
+    /* the hub post takes the stored id as sensor_id */
+    hub_sample_t s = {0};
+    s.ts = 1765000000u;
+    s.r.moisture_present = true;
+    s.r.moisture_pct = 41;
+    hub_report_t rep = {1765000000u, "scheduled", "0.3.1", &s, 1, false, 0, e->sensor_id};
+    CHECK(report_json_encode(buf, sizeof buf, &rep) > 0);
+    CHECK(strstr(buf, "\"sensor_id\":\"nw-0a1b2c3d4e60\"") != NULL);
+    CHECK(strstr(buf, "\"sensor_id\":\"nw-0X1b2c3d4e60\"") == NULL);
+}
+
+/* A-226 option a: an advertised id that is not "nw-" + 12 lower-case hex is refused at pairing. */
+static void test_pairing_refuses_bad_format(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    const char *bad[] = {NULL, "", "0a1b2c3d4e5f", "NW-0a1b2c3d4e5f", "nw-0A1B2C3D4E5F",
+                         "nw-0a1b2c3d4e5", "nw-0a1b2c3d4e5fa", "nw-0a1b2c3d4e5g",
+                         "nw-0a1b2c3d4e5f ", "nw-0a1b2c3d4e5\"", "sensor-1"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        CHECK(pairing_add(&p, bad[i]) == PAIR_ERR_INVALID);
+        CHECK(pairing_is_paired(&p, bad[i]) == false);
+    }
+    CHECK(pairing_count(&p) == 0);                   /* nothing stored */
+    CHECK(pairing_add(&p, P_ID_A) == PAIR_OK);      /* a good id still pairs */
+}
+
+static void test_pairing_rejects_full(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    char id[16];
+    for (unsigned i = 1; i <= HUB_MAX_SENSORS; i++) {
+        snprintf(id, sizeof id, "nw-%012x", i);
+        CHECK(pairing_add(&p, id) == PAIR_OK);
+    }
     CHECK(pairing_count(&p) == HUB_MAX_SENSORS);
-    CHECK(pairing_add(&p, 999) == PAIR_ERR_FULL);
-    CHECK(pairing_remove(&p, 3) == PAIR_OK);
-    CHECK(pairing_add(&p, 999) == PAIR_OK); /* freed slot is reused */
-    CHECK(pairing_slot_of(&p, 999) == 2);
+    CHECK(pairing_add(&p, "nw-000000000999") == PAIR_ERR_FULL);
+    snprintf(id, sizeof id, "nw-%012x", 3u);
+    CHECK(pairing_remove(&p, id) == PAIR_OK);
+    CHECK(pairing_add(&p, "nw-000000000999") == PAIR_OK); /* freed slot is reused */
+    CHECK(pairing_slot_of(&p, "nw-000000000999") == 2);
 }
 
 static void test_pairing_bonded_flag(void) {
     hub_pairing_t p;
     pairing_init(&p);
-    CHECK(pairing_add(&p, 7) == PAIR_OK);
-    CHECK(!pairing_is_bonded(&p, 7));
-    CHECK(pairing_set_bonded(&p, 7, true) == PAIR_OK);
-    CHECK(pairing_is_bonded(&p, 7));
-    CHECK(pairing_remove(&p, 7) == PAIR_OK);
-    CHECK(pairing_add(&p, 7) == PAIR_OK);
-    CHECK(!pairing_is_bonded(&p, 7)); /* re-pairing starts unbonded */
-    CHECK(pairing_set_bonded(&p, 8, true) == PAIR_ERR_NOT_FOUND);
-    CHECK(pairing_get(&p, pairing_slot_of(&p, 7)) != NULL);
+    CHECK(pairing_add(&p, P_ID_A) == PAIR_OK);
+    CHECK(!pairing_is_bonded(&p, P_ID_A));
+    CHECK(pairing_set_bonded(&p, P_ID_A, true) == PAIR_OK);
+    CHECK(pairing_is_bonded(&p, P_ID_A));
+    CHECK(pairing_remove(&p, P_ID_A) == PAIR_OK);
+    CHECK(pairing_add(&p, P_ID_A) == PAIR_OK);
+    CHECK(!pairing_is_bonded(&p, P_ID_A)); /* re-pairing starts unbonded */
+    CHECK(pairing_set_bonded(&p, P_ID_B, true) == PAIR_ERR_NOT_FOUND);
+    CHECK(pairing_get(&p, pairing_slot_of(&p, P_ID_A)) != NULL);
     CHECK(pairing_get(&p, 5) == NULL);
     CHECK(pairing_get(&p, -1) == NULL);
 }
@@ -431,7 +476,9 @@ static void test_report_post_refuses_plain_http(void) {
 int main(void) {
     test_pair_serial_baud_is_115200();
     test_pairing_add_and_remove();
-    test_pairing_rejects_zero_and_full();
+    test_pairing_stores_nw_id_and_posts_it();
+    test_pairing_refuses_bad_format();
+    test_pairing_rejects_full();
     test_pairing_bonded_flag();
     test_poll_interval();
     test_poll_order_and_disable();
