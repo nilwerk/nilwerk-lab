@@ -112,7 +112,7 @@ static int g_refused_reads;
 static int sim_ble_read(void *ctx, const char *sensor_id, char *buf, size_t cap, char *peer_id) {
     (void)ctx;
     peer_id[0] = '\0';
-    int n = sensor_readings_read(&g_link, &g_buf, buf, cap);
+    int n = sensor_readings_read(&g_link, &g_store, &g_buf, buf, cap);
     if (n < 0) { g_refused_reads++; return -1; }        /* unbonded or unencrypted: refused */
     strcpy(peer_id, SENSOR_ID);                         /* the bond identifies the connected sensor */
     (void)sensor_id;
@@ -129,7 +129,7 @@ static int sim_ble_write_base(void *ctx, const char *sensor_id, uint32_t base) {
 
 static int sim_ble_ack(void *ctx, const char *sensor_id, uint32_t ts) {
     (void)ctx; (void)sensor_id;
-    int r = sensor_readings_ack(&g_link, &g_buf, ts);
+    int r = sensor_readings_ack(&g_link, &g_store, &g_buf, ts);
     if (r < 0) return -1;                               /* refused on an unbonded link: nothing dropped */
     if (r == 1) {
         if (g_last_cloud_status != 200) g_ack_status_bad++;   /* ack-after-ingest rule */
@@ -496,14 +496,38 @@ static void scenario_base_refused_by_sensor(void) {
 }
 
 static uint32_t sample_buf_last_ts(void) {
-    sample_t x;
-    /* the newest stored sample is at index (head + count - 1) */
+    /* ts of the newest stored sample: computed from its seq at read time (base + seq * 900) */
     size_t idx = (g_buf.head + g_buf.count - 1u) % SAMPLE_BUF_CAP;
-    x = g_buf.slots[idx];
-    return x.ts;
+    return sensor_ts_of_seq(&g_store, g_buf.slots[idx].seq);
 }
 
 /* S11: a reboot keeps the base and seq, so the next ts continues and no ts is reused. */
+/* S12: samples taken before the first hub connection are kept, and each one's ts is computed at read time
+ * from the base the hub writes at that connection: ts = base + seq * 900 (PR #365 amendment). */
+static void scenario_pre_connection_sample_gets_ts_at_read(void) {
+    static const token_row_t tokens[] = { { "tok-0a1b2c3d4e5f", SENSOR_ID }, { NULL, NULL } };
+    reset_world(tokens);
+    hub_pairing_t hp;
+    pairing_init(&hp);
+    CHECK(pairing_add(&hp, SENSOR_ID) == PAIR_OK);
+    CHECK(sensor_cycle_once() == 0);                       /* taken before any connection: seq 0 */
+    CHECK(sensor_cycle_once() == 0);                       /* seq 1 */
+    CHECK(g_buf.count == 2u);                              /* kept, not dropped */
+    hub_port_t port;
+    make_port(&port);
+    ingest_client_t c;
+    client_init(&c, "tok-0a1b2c3d4e5f");
+    char scratch[512];
+    int slot = pairing_slot_of(&hp, SENSOR_ID);
+    g_unix = T0 + 50u;                                     /* the hub's clock at first connection: the base */
+    CHECK(hub_sync_poll_sensor(&port, &c, &hp, slot, FW, scratch, sizeof scratch) == SYNC_OK);
+    CHECK(sensor_sample_ts(&g_store) == T0 + 50u + 2u * 900u); /* next sample: seq 2 */
+    CHECK(strstr(g_cloud.last_body, "\"ts\":1765000050,") != NULL);   /* seq 0 -> base + 0 */
+    CHECK(hub_sync_poll_sensor(&port, &c, &hp, slot, FW, scratch, sizeof scratch) == SYNC_OK);
+    CHECK(strstr(g_cloud.last_body, "\"ts\":1765000950,") != NULL);   /* seq 1 -> base + 900 */
+    CHECK(g_acks == 2 && g_buf.count == 0u);
+}
+
 static void scenario_reboot_keeps_clock(void) {
     static const token_row_t tokens[] = { { "tok-0a1b2c3d4e5f", SENSOR_ID }, { NULL, NULL } };
     reset_world(tokens);
@@ -546,6 +570,7 @@ int main(void) {
     run("S9 unbonded ack refused at the gate: sample kept, re-sent and acked later", scenario_unbonded_ack_refused);
     run("S10 sensor already holds a base: hub write refused, not retried", scenario_base_refused_by_sensor);
     run("S11 reboot keeps base and seq: no ts reused", scenario_reboot_keeps_clock);
+    run("S12 sample taken before first connection: ts computed at read, after the base", scenario_pre_connection_sample_gets_ts_at_read);
     printf("sim: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

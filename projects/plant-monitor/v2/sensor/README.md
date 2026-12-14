@@ -26,7 +26,7 @@ Needs only a C11 compiler and make.
   pair mode once per press. The serial command `PAIR` (any case) enters pair mode.
 - `src/readings_pack.{h,c}`: an older JSON line (`schema_version`, `device_id`, `seq`). It is not the readings
   characteristic format. Kept, not deleted (TEAM §5); retiring it is Arsany's call.
-- `test/test_sensor.c`: 47 tests, 337 checks. Covers the object's golden line and nulls, the 96-sample buffer and
+- `test/test_sensor.c`: 47 tests, 350 checks. Covers the object's golden line and nulls, the 96-sample buffer and
   the ack rule, the 3 s hold, the serial `PAIR` through the UART reader, and the 1024-byte limit.
 
 ## Not in this round (open, not verified)
