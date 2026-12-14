@@ -6,7 +6,7 @@ Status: Accepted for G2 review; amendment accepted by ADR-011 (A-080, 2026-11-12
 FR-D03, FR-A03, FR-A08, NFR-03, NFR-06, UC-02. Device must get Wi-Fi credentials, a name, and be bound to exactly one user, set up in <= 3 min on iOS and Android.
 
 ## Decision
-Use ESP-IDF `wifi_provisioning` over BLE (protocomm, security with proof-of-possession from the label/QR) plus one custom endpoint for name and claim token. The app obtains a single-use, short-lived claim token from the cloud (user-bound). The device presents it on its first `/ingest` call and receives its per-device token (ADR-004). Release revokes the token and clears the owner; factory reset clears NVS.
+Use ESP-IDF `wifi_provisioning` over BLE (protocomm, security with proof-of-possession from the label/QR) plus one custom endpoint for name and claim token. The app obtains a single-use, short-lived claim token from the cloud (user-bound). The device presents it on its first `POST /device-claim` call (interfaces README decisions table, line 24; A-232) and receives its per-device token (ADR-004). Release revokes the token and clears the owner; factory reset clears NVS.
 
 ## Alternatives
 - SoftAP provisioning: worse phone UX (network switching), esp. iOS.
