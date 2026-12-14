@@ -1,6 +1,6 @@
 /* Report encoder for the hub-to-cloud POST body (V2 plan 7.4, A-193, A-196, A-199).
  * The body follows docs/interfaces/device-report.schema.json (projects/plant-monitor/docs/interfaces):
- * top level v, sent_at, trigger, fw, samples; each sample carries ts (SNTP wall clock).
+ * top level v, sent_at, trigger, fw, sensor_id, samples; each sample carries ts (SNTP wall clock).
  * Missing data is always encoded as null, never 0. Pure C, no ESP-IDF. */
 #ifndef HUB_READING_JSON_H
 #define HUB_READING_JSON_H
@@ -42,6 +42,7 @@ typedef struct {
     size_t             n_samples; /* 1..192 */
     bool               forecast_present; /* false: no forecast, encoded as null (the hub has no hours yet) */
     int32_t            forecast_h;       /* hours to dry, 0..72 (72 = 72 h or more), when present */
+    const char        *sensor_id;        /* "nw-" + 12 lower-case hex (A-196, A-203); required on hub posts */
 } hub_report_t;
 
 /* Writes one NUL-terminated JSON object into buf (capacity cap).
