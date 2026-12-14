@@ -18,7 +18,7 @@ PR #303 accepts a V2 body (`schema_version`, `readings`, top-level `device_id`).
    - `forecast_h`: the hub's rule-based forecast, number 0 to 72, or `null` (ADR-019 decision 3). The app's forecast badge (PR #302) reads only this.
    - `model`, `cal`, `ota`, `events`: not sent by the hub in V2.
 3. **Samples.** `samples` holds 1 to 96 items per hub request (the server accepts the schema maximum of 192). Each item has:
-   - `ts` (required): the reading's time, unix s. The sensor sets it from the base the hub writes at first connection (ADR-019 data flow step 1).
+   - `ts` (required): the reading's time, unix s. The sensor sets it at read time from the base the hub writes at first connection (`ts = base + seq × 900`, ADR-019 data flow step 1).
    - `moisture_pct`, `moisture_raw`, `temp_c`, `rh_pct`, `lux`, `vbat_mv`: the names in the schema. A reading the sensor did not send is `null`, never 0; an omitted key is stored as null.
    - The sensor-to-hub BLE reading JSON (A-199; no NUS, A-233 Done) uses the same six names as `hub-mqtt.md` section 3. The hub passes them through without renaming.
 4. **Identity and tokens (A-199).** One device token per sensor (ADR-004). The hub stores the sensor tokens in its NVS; the sensor never holds a cloud token. Each sensor is one `devices` row, and a token writes only its own device (existing rule).
