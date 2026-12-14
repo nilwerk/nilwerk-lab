@@ -23,7 +23,7 @@ static void check_hold(pairing_t *p, uint32_t now_ms)
     }
 }
 
-void pairing_init(pairing_t *p, bool has_bond)
+void sensor_pairing_init(pairing_t *p, bool has_bond)
 {
     p->has_bond = has_bond;
     p->state = has_bond ? PAIR_BONDED : PAIR_IDLE;
