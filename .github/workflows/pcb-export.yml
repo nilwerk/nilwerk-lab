@@ -1,0 +1,79 @@
+# JLCPCB export pipeline for the V2 sensor board (projects/plant-monitor/v2/sensor-pcb/).
+# Runs on every PR and push to main that changes the board files, and on manual dispatch.
+# It runs ERC and DRC (errors only), exports the Gerber and drill ZIP, runs the BOM/CPL check, and uploads
+# everything as a build artifact. It commits nothing: generated files stay in the artifact.
+# Own file so the existing ci.yml job v2-pcb keeps its check name and gating.
+name: PCB export
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "projects/plant-monitor/v2/sensor-pcb/**"
+      - ".github/workflows/pcb-export.yml"
+  pull_request:
+    paths:
+      - "projects/plant-monitor/v2/sensor-pcb/**"
+      - ".github/workflows/pcb-export.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  jlcpcb-export:
+    name: "JLCPCB export: ERC, DRC, Gerber ZIP, BOM/CPL check"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      # Same KiCad image as job v2-pcb: the saved board is KiCad 10.0.8 (generator_version 10.0).
+      image: kicad/kicad:10.0.8
+      # Same as job v2-pcb: the image user (uid 1000) cannot write the runner's checkout files.
+      options: --user root
+    env:
+      SD: projects/plant-monitor/v2/sensor-pcb
+      OUT: pcb-export-out
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ERC and DRC, errors only
+        shell: bash
+        run: |
+          set -e
+          cd "$SD"
+          mkdir -p "../../../../$OUT/reports"
+          kicad-cli sch erc --severity-error --exit-code-violations -o "../../../../$OUT/reports/erc.rpt" plant_buddy.kicad_sch || { cat "../../../../$OUT/reports/erc.rpt"; exit 1; }
+          kicad-cli pcb drc --severity-error --exit-code-violations -o "../../../../$OUT/reports/drc.rpt" plant_buddy.kicad_pcb || { cat "../../../../$OUT/reports/drc.rpt"; exit 1; }
+
+      - name: Gerber and drill files, zipped for JLCPCB
+        shell: bash
+        run: |
+          set -e
+          cd "$SD"
+          mkdir -p gerbers
+          kicad-cli pcb export gerbers -o gerbers/ plant_buddy.kicad_pcb
+          kicad-cli pcb export drill --format excellon --excellon-units mm -o gerbers/ plant_buddy.kicad_pcb
+          mkdir -p "$GITHUB_WORKSPACE/$OUT/jlcpcb"
+          python3 -c "import zipfile,glob,os; z=zipfile.ZipFile(os.environ['GITHUB_WORKSPACE']+'/'+os.environ['OUT']+'/jlcpcb/plant-buddy-jlcpcb-gerber.zip','w',zipfile.ZIP_DEFLATED); [z.write(f, os.path.basename(f)) for f in sorted(glob.glob('gerbers/*'))]; z.close()"
+          rm -rf gerbers
+          python3 -m zipfile -l "$GITHUB_WORKSPACE/$OUT/jlcpcb/plant-buddy-jlcpcb-gerber.zip"
+
+      - name: BOM and CPL check against the board
+        shell: bash
+        run: |
+          set -e
+          cd "$SD"
+          python3 jlcpcb/check_bom_cpl.py plant_buddy.kicad_pcb bom_jlcpcb.csv cpl_jlcpcb.csv | tee "$GITHUB_WORKSPACE/$OUT/reports/bom-cpl-check.txt"
+          # The script prints its results and does not set an exit code: fail on any mismatch line here.
+          grep -qx 'BOM == CPL designators: True' "$GITHUB_WORKSPACE/$OUT/reports/bom-cpl-check.txt"
+          grep -qx 'CPL rows with mismatch vs board: 0' "$GITHUB_WORKSPACE/$OUT/reports/bom-cpl-check.txt"
+          grep -q 'BOM dupes: 0' "$GITHUB_WORKSPACE/$OUT/reports/bom-cpl-check.txt"
+          grep -q 'BOM - placed: \[\]  placed - BOM: \[\]' "$GITHUB_WORKSPACE/$OUT/reports/bom-cpl-check.txt"
+          ! grep -q 'QTY MISMATCH' "$GITHUB_WORKSPACE/$OUT/reports/bom-cpl-check.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()   # keep the reports when a check fails
+        with:
+          name: pcb-export-jlcpcb
+          path: ${{ env.OUT }}
+          if-no-files-found: ignore
