@@ -47,7 +47,7 @@ static void test_pairing_add_and_remove(void) {
     CHECK(pairing_remove(&p, P_ID_A) == PAIR_ERR_NOT_FOUND);
 }
 
-/* The id is stored at pairing: the caller's buffer may change afterwards, the stored id does not. */
+/* FR-D03 (A-226 option a): the id is stored at pairing: the caller's buffer may change afterwards, the stored id does not. */
 static void test_pairing_stores_nw_id_and_posts_it(void) {
     char buf[512];
     hub_pairing_t p;
@@ -71,7 +71,7 @@ static void test_pairing_stores_nw_id_and_posts_it(void) {
     CHECK(strstr(buf, "\"sensor_id\":\"nw-0X1b2c3d4e60\"") == NULL);
 }
 
-/* A-226 option a: an advertised id that is not "nw-" + 12 lower-case hex is refused at pairing. */
+/* FR-D03 (V2 variant, A-191), A-226 option a: an advertised id that is not "nw-" + 12 lower-case hex is refused at pairing. */
 static void test_pairing_refuses_bad_format(void) {
     hub_pairing_t p;
     pairing_init(&p);

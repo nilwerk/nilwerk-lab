@@ -1,6 +1,6 @@
 /* Hub pairing store (V2 plan 7.4). Pure C, no ESP-IDF.
  * The sensor is paired by a 3 s button press or serial command (V2.md "Pairing").
- * The bonded flag is set once BLE bonding completes; BLE pairing security is open (A-191).
+ * The bonded flag is set once BLE bonding completes; BLE pairing security is open (A-191, FR-D03 V2 variant).
  * The store key is the sensor's advertised id, "nw-" + 12 lower-case hex, stored as-is and posted
  * as sensor_id (A-226 option a, ADR-019a decision 2). */
 #ifndef HUB_PAIRING_H
@@ -13,7 +13,7 @@
 /* [proposed] one home, a few plants. Lead to confirm for the demo. */
 #define HUB_MAX_SENSORS 8u
 
-/* "nw-" + 12 hex + NUL. */
+/* "nw-" + 12 hex + NUL. Requirement: FR-D03 (V2 variant, A-191), ADR-019a decision 2. */
 #define HUB_SENSOR_ID_BUF 16u
 
 /* Mirror of the sensor's PAIR_SERIAL_BAUD (sensor/src/pairing.h, A-215 item 5), for reference only.
