@@ -22,7 +22,7 @@ Test types: **host** = runs on a computer, no hardware. **bench** = a person wit
 - Fail: no pair-mode line, or no listing within 30 s, or a 1 s press starts pairing.
 
 **AC-02 Sensor pairs by a serial command** (bench)
-- Pass: the command `pair` (any case in code, `v2/sensor/src/pairing.h:45`) typed in the sensor serial console gives "pair mode" [7.9: mismatch M1], and the hub lists the sensor within 30 s.
+- Pass: the command `pair` (any case in code, `v2/sensor/src/pairing.h:46`) typed in the sensor serial console gives "pair mode" [7.9: mismatch M1], and the hub lists the sensor within 30 s.
 - Fail: no reply within 5 s, or no listing within 30 s.
 
 **AC-03 Paired sensor stays paired after a hub restart** (bench)
@@ -113,7 +113,7 @@ A criterion not run (no hardware, no account, no cloud access) is "not run", nev
 
 ## 5. Open questions for the owner
 
-1. Serial command `pair`: the parser exists (`pairing_serial_line`, `v2/sensor/src/pairing.c:58`), but no non-test code calls it, so typing `pair` on the device does nothing on `main` yet [7.9: mismatch M1]. Baud 115200 is fixed in firmware (A-215 (5)). No firmware line is on `main` yet; Mira adds the cite in the 7.3 README.
+1. Serial command `pair`: the parser exists (`pairing_serial_line`, `v2/sensor/src/pairing.c:58`), but no non-test code calls it, so typing `pair` on the device does nothing on `main` yet [7.9: mismatch M1]. Baud 115200 is set on `main` in the hub (`v2/hub/sdkconfig.defaults:5`, `v2/hub/include/hub_pairing.h:16`) and defined in the sensor (`v2/sensor/src/pairing.h:18`); the sensor's UART setup is not in the repo and goes to Mira in a later slice (A-215 (5)).
 2. Owner answer A-197: status LED present. The netlist has two LEDs: D2 (LED_L, `v2/sensor-pcb/netlist_intent.json:179-188`, CH571F pin 6 at `:448`) and D3 (LED_R, `:189-198`, pin 25 at `:440`). Choice: D2, the first listed; to verify on the board (A-215 (4)). No firmware on `main` drives either LED [7.9: mismatch M9]. No bench step uses an LED yet.
 3. Owner answer A-197: 60 s. In code this is the hub poll interval (`v2/hub/include/hub_poll.h:13`). The sensor's own sample interval is not in code, so it is confirmed for the hub poll only.
 4. V2.md says bench steps are work orders for Peter. You said Arsany runs them. Shall I change V2.md to match?
