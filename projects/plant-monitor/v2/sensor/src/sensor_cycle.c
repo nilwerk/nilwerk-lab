@@ -52,6 +52,18 @@ int sensor_readings_read(const sensor_link_t *link, const sensor_store_t *store,
     return ble_adv_pack(&msg, out, cap);
 }
 
+int sensor_readings_seq_now(const sensor_link_t *link, const sensor_store_t *store, uint32_t *seq_now)
+{
+    if (!link_ok(link)) {
+        return SENSOR_ERR_NOT_BONDED;
+    }
+    if (store == NULL || seq_now == NULL) {
+        return NWR_ADV_ERR_ARG;
+    }
+    *seq_now = store->seq;
+    return 0;
+}
+
 int sensor_readings_write_base(const sensor_link_t *link, sensor_store_t *store, uint32_t base)
 {
     if (!link_ok(link)) {

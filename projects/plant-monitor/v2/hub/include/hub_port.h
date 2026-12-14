@@ -21,7 +21,10 @@ typedef struct {
      * in the object). Returns the length (> 0), 0 when the sensor is not in range or has no sample,
      * or < 0 on a link error. */
     int (*read_line)(void *ctx, const char *sensor_id, char *buf, size_t cap, char *peer_id);
-    /* Writes the sample clock base once, at the first connection (ADR-019 step 1).
+    /* Base handshake (ADR-019 step 1): the sensor's seq_now, the seq its next sample gets.
+     * Returns 0 and sets *seq_now, or < 0 on a link error. */
+    int (*read_seq_now)(void *ctx, const char *sensor_id, uint32_t *seq_now);
+    /* Writes the sample clock base once, at the first connection, base = hub_now - seq_now * 900.
      * Returns 0 when written, 1 when the sensor refuses because a base is already set, < 0 on a link error. */
     int (*write_base)(void *ctx, const char *sensor_id, uint32_t base);
     /* Writes the ack for the sample with this ts. The hub calls it only after ingest succeeded.

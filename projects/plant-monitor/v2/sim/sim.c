@@ -119,6 +119,11 @@ static int sim_ble_read(void *ctx, const char *sensor_id, char *buf, size_t cap,
     return n;
 }
 
+static int sim_ble_read_seq_now(void *ctx, const char *sensor_id, uint32_t *seq_now) {
+    (void)ctx; (void)sensor_id;
+    return sensor_readings_seq_now(&g_link, &g_store, seq_now) == 0 ? 0 : -1;
+}
+
 static int sim_ble_write_base(void *ctx, const char *sensor_id, uint32_t base) {
     (void)ctx; (void)sensor_id;
     int r = sensor_readings_write_base(&g_link, &g_store, base);
@@ -187,6 +192,7 @@ static void make_port(hub_port_t *port) {
     port->ble.read_line = sim_ble_read;
     port->ble.write_ack = sim_ble_ack;
     port->ble.write_base = sim_ble_write_base;
+    port->ble.read_seq_now = sim_ble_read_seq_now;
     port->clock.unix_now = sim_unix_now;
 }
 
@@ -521,10 +527,11 @@ static void scenario_pre_connection_sample_gets_ts_at_read(void) {
     int slot = pairing_slot_of(&hp, SENSOR_ID);
     g_unix = T0 + 50u;                                     /* the hub's clock at first connection: the base */
     CHECK(hub_sync_poll_sensor(&port, &c, &hp, slot, FW, scratch, sizeof scratch) == SYNC_OK);
-    CHECK(sensor_sample_ts(&g_store) == T0 + 50u + 2u * 900u); /* next sample: seq 2 */
-    CHECK(strstr(g_cloud.last_body, "\"ts\":1765000050,") != NULL);   /* seq 0 -> base + 0 */
+    CHECK(sensor_sample_ts(&g_store) == T0 + 50u);          /* next sample (seq 2) is at the hub's clock: base + 2 * 900 */
+    CHECK(g_store.base == 1764998250u);                    /* base = hub_now - seq_now * 900 = T0+50 - 2 * 900 */
+    CHECK(strstr(g_cloud.last_body, "\"ts\":1764998250,") != NULL);   /* seq 0 -> base + 0 */
     CHECK(hub_sync_poll_sensor(&port, &c, &hp, slot, FW, scratch, sizeof scratch) == SYNC_OK);
-    CHECK(strstr(g_cloud.last_body, "\"ts\":1765000950,") != NULL);   /* seq 1 -> base + 900 */
+    CHECK(strstr(g_cloud.last_body, "\"ts\":1764999150,") != NULL);   /* seq 1 -> base + 900 */
     CHECK(g_acks == 2 && g_buf.count == 0u);
 }
 

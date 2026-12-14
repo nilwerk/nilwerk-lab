@@ -43,6 +43,11 @@ int sensor_cycle_sample(const sensor_source_t *src, sample_buffer_t *buf, sensor
 int sensor_readings_read(const sensor_link_t *link, const sensor_store_t *store, const sample_buffer_t *buf,
                          char *out, size_t cap);
 
+/* Base handshake, sensor side: returns seq_now, the seq the next sample gets, on a bonded and encrypted link.
+ * The hub computes base = hub_now - seq_now * 900 and writes it back (ADR-019 step 1, PR #365 amendment).
+ * Returns 0 and sets *seq_now, or SENSOR_ERR_NOT_BONDED. */
+int sensor_readings_seq_now(const sensor_link_t *link, const sensor_store_t *store, uint32_t *seq_now);
+
 /* Characteristic write from the hub: the base, once, on a bonded and encrypted link. */
 int sensor_readings_write_base(const sensor_link_t *link, sensor_store_t *store, uint32_t base);
 

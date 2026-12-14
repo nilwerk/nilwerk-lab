@@ -664,6 +664,24 @@ static void test_store_base_written_once(void)
     CHECK(sensor_readings_write_base(&LINK_OK, &st, 1000u) == SENSOR_STORE_ERR_BASE_SET);
 }
 
+/* Base handshake: the sensor reports seq_now (the seq the next sample gets), on a bonded link only. */
+static void test_readings_seq_now_is_next_seq_and_gated(void)
+{
+    fake_flash_t f = {0};
+    sensor_store_t st;
+    boot_store(&st, &f);
+    sample_buffer_t b;
+    sample_buffer_init(&b);
+    fake_source_t fs = { false };
+    sensor_source_t src = source_of(&fs);
+    CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
+    CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
+    uint32_t seq_now = 99u;
+    CHECK(sensor_readings_seq_now(&LINK_OK, &st, &seq_now) == 0 && seq_now == 2u);
+    CHECK(sensor_readings_seq_now(&LINK_UNBONDED, &st, &seq_now) == SENSOR_ERR_NOT_BONDED);
+    CHECK(sensor_readings_seq_now(&LINK_NOT_ENCRYPTED, &st, &seq_now) == SENSOR_ERR_NOT_BONDED);
+}
+
 static void test_store_base_below_min_refused(void)
 {
     fake_flash_t f = {0};
@@ -1010,6 +1028,7 @@ int main(void)
     RUN(test_buf_read_does_not_drop);
     RUN(test_buf_overflow_drops_oldest_and_counts);
     RUN(test_store_base_written_once);
+    RUN(test_readings_seq_now_is_next_seq_and_gated);
     RUN(test_store_base_below_min_refused);
     RUN(test_store_flash_failure_keeps_base_unset);
     RUN(test_readings_ts_is_base_plus_seq_times_900);
