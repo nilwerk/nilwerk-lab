@@ -26,7 +26,7 @@ Needs only a C11 compiler and make.
   pair mode once per press. The serial command `PAIR` (any case) enters pair mode.
 - `src/readings_pack.{h,c}`: an older JSON line (`schema_version`, `device_id`, `seq`). It is not the readings
   characteristic format. Kept, not deleted (TEAM §5); retiring it is Arsany's call.
-- `test/test_sensor.c`: 39 tests, 278 checks. Covers the object's golden line and nulls, the 96-sample buffer and
+- `test/test_sensor.c`: 47 tests, 337 checks. Covers the object's golden line and nulls, the 96-sample buffer and
   the ack rule, the 3 s hold, the serial `PAIR` through the UART reader, and the 1024-byte limit.
 
 ## Not in this round (open, not verified)
@@ -35,8 +35,8 @@ Needs only a C11 compiler and make.
   `sensor_source_t` have no radio or sensor adapter yet.
 - The readings characteristic is read over an encrypted, bonded link only (ADR-019 decision 1, Amendment 14 Dec).
   The CH571F GATT stack and the bond are not written here. NUS is dropped (Arsany 14 Dec): no NUS UUID and no NUS MTU.
-- The sample `ts` comes from the caller. The CH571F clock source is not decided: the sensor has no RTC in the
-  repo, and the hub's SNTP time cannot be used for a sample the sensor took earlier. Open for Nora.
+- The flash driver for the CH571F is not written: `sensor_flash_t` is the seam (the tests use an in-memory fake).
+- The bonded GATT characteristic and the bond itself are not written (no SDK); the gate in `sensor_cycle` is the check the stack must call.
 - Sleep between readings, current per state (NFR-01) and the hardware button: not run.
 - Bench steps for the hardware are not run. A bench procedure is still to be written under `tests/procedures/`.
 - BLE pairing security (A-191) is decided in ADR-019 (Accepted 5 Dec 2026, amended 14 Dec): bonded, encrypted

@@ -9,14 +9,21 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "hub_pairing.h"
 #include "hub_ui_fsm.h"
 
 typedef struct {
     /* BLE central (FR-D03, ADR-019 step 4, ADR-019 Amendment 14 Dec): connect to the paired sensor
      * over the bonded, encrypted link and read the readings characteristic into buf (NUL-terminated).
-     * The sensor returns its oldest unacknowledged sample. Returns the length (> 0), 0 when the sensor
-     * is not in range or has no sample, or < 0 on a link error. */
-    int (*read_line)(void *ctx, const char *sensor_id, char *buf, size_t cap);
+     * The sensor returns its oldest unacknowledged sample. peer_id (HUB_SENSOR_ID_BUF bytes) is filled
+     * by the adapter with the id of the device the bonded link is connected to. The hub refuses a read
+     * whose peer is not the stored sensor_id (ADR-019a decision 2: identity from the bond, not a field
+     * in the object). Returns the length (> 0), 0 when the sensor is not in range or has no sample,
+     * or < 0 on a link error. */
+    int (*read_line)(void *ctx, const char *sensor_id, char *buf, size_t cap, char *peer_id);
+    /* Writes the sample clock base once, at the first connection (ADR-019 amendment, PR #365).
+     * Returns 0 when written, 1 when the sensor refuses because a base is already set, < 0 on a link error. */
+    int (*write_base)(void *ctx, const char *sensor_id, uint32_t base);
     /* Writes the ack for the sample with this ts. The hub calls it only after ingest succeeded.
      * Returns 0 on success. */
     int (*write_ack)(void *ctx, const char *sensor_id, uint32_t ts);
