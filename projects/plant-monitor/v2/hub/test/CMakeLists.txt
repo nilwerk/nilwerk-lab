@@ -11,7 +11,9 @@ add_executable(test_hub
   ${HUB}/src/hub_reading_json.c
   ${HUB}/src/hub_forecast.c
   ${HUB}/src/hub_ui_fsm.c
-  ${HUB}/src/hub_ingest.c)
+  ${HUB}/src/hub_ingest.c
+  ${HUB}/src/hub_link.c
+  ${HUB}/src/hub_sync.c)
 target_include_directories(test_hub PRIVATE ${HUB}/include)
 target_compile_options(test_hub PRIVATE -Wall -Wextra -Werror)
 if(NOT MSVC)
