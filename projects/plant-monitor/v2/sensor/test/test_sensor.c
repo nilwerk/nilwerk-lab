@@ -567,7 +567,7 @@ static void test_buf_overflow_drops_oldest_and_counts(void)
     CHECK(sample_buffer_push(&b, NULL) == -1);
 }
 
-/* ---------- sensor cycle, sample clock in flash, readings gate (ADR-019 amendment, PR #365) ---------- */
+/* ---------- sensor cycle, sample clock in flash, readings gate (ADR-019 step 1) ---------- */
 
 typedef struct {
     sensor_store_rec_t rec;

@@ -1,5 +1,5 @@
 /*
- * V2 plant sensor: sample clock kept in flash (ADR-019 amendment, PR #365, 14 Dec).
+ * V2 plant sensor: sample clock kept in flash (ADR-019 step 1, 14 Dec).
  * The sensor sets ts = base + seq * 900 for each sample (15 min apart). The hub writes base once,
  * at its first connection; the sensor keeps it in flash and refuses any later write. seq (the next
  * sample index) is also kept in flash, so a reboot does not reuse a ts.
