@@ -58,7 +58,7 @@ sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t
     const hub_sensor_t *e = pairing_get(pairing, slot);
     if (!e || !port->ble.read_line || !port->ble.write_ack || !port->ble.write_base) return SYNC_ERR_ARG;
 
-    /* ADR-019 amendment (PR #365): the hub writes the sample clock base once, at the first connection.
+    /* ADR-019 step 1 (sample clock base): the hub writes the sample clock base once, at the first connection.
      * The sensor keeps it in flash and refuses any later write. */
     if (!e->base_set) {
         uint32_t base = port->clock.unix_now ? port->clock.unix_now(port->clock.ctx) : 0u;
