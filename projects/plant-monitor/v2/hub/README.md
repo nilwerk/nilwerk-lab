@@ -21,6 +21,9 @@ Not verified on hardware: no bench run.
 - `hub_link`: parses the sensor's readings line (ADR-019a decision 3). A null stays absent, never 0.
 - `hub_sync`: one poll per paired sensor: read the line, check its `sensor_id` against the store, stamp the SNTP time, post a batch with that `sensor_id`. A `device_mismatch` is refused and not retried.
 
+## Host simulation (sensor and hub linked)
+`make -C projects/plant-monitor/v2/sim test`: mocked sensors, a fake UART, BLE link and cloud. Not QEMU. Not wired into CI yet.
+
 ## Build and test (host)
 ```
 cmake -S projects/plant-monitor/v2/hub/test -B build-hub-host
