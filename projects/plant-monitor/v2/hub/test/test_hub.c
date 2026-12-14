@@ -7,6 +7,7 @@
 #include "hub_pairing.h"
 #include "hub_poll.h"
 #include "hub_reading_json.h"
+#include "hub_sensor_id.h"
 #include "hub_ui_fsm.h"
 
 static int g_pass = 0;

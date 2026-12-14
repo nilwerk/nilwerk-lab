@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "hub_sensor_id.h"
+
 /* Appends formatted text. Invariant: *len < cap after every success, so cap - *len >= 1. */
 static bool put(char *buf, size_t cap, size_t *len, const char *fmt, ...) {
     va_list ap;
@@ -13,16 +15,6 @@ static bool put(char *buf, size_t cap, size_t *len, const char *fmt, ...) {
     va_end(ap);
     if (n < 0 || (size_t)n >= cap - *len) return false;
     *len += (size_t)n;
-    return true;
-}
-
-bool report_sensor_id_ok(const char *id) {
-    if (!id || strlen(id) != 15u) return false; /* "nw-" + 12 hex */
-    if (id[0] != 'n' || id[1] != 'w' || id[2] != '-') return false;
-    for (size_t i = 3; i < 15; i++) {
-        char c = id[i];
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
-    }
     return true;
 }
 

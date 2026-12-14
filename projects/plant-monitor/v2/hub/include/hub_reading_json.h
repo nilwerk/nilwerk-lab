@@ -45,9 +45,6 @@ typedef struct {
     const char        *sensor_id;        /* "nw-" + 12 lower-case hex (A-196, A-203); required on hub posts */
 } hub_report_t;
 
-/* True when id is "nw-" followed by exactly 12 lower-case hex digits (ADR-019a decision 2). */
-bool report_sensor_id_ok(const char *id);
-
 /* Writes one NUL-terminated JSON object into buf (capacity cap).
  * Returns the length without the NUL, or -1 when an argument is NULL or invalid, a time is
  * below HUB_UNIX_TS_MIN, or the object does not fit. The line is never truncated. */

@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "hub_reading_json.h"
+#include "hub_sensor_id.h"
 
 void pairing_init(hub_pairing_t *p) {
     if (p) memset(p, 0, sizeof *p);
