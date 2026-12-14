@@ -1,7 +1,7 @@
 # V2 plant sensor: host-side build and unit tests (no SDK needed).
 CC ?= cc
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -pedantic -g -O0
-SRC := src/readings_pack.c src/pairing.c src/ble_adv.c src/uart_pair.c src/sensor_cycle.c
+SRC := src/readings_pack.c src/pairing.c src/ble_adv.c src/uart_pair.c src/sensor_cycle.c src/sample_buffer.c
 BUILD := build
 
 .PHONY: test test-asan clean

@@ -2,19 +2,40 @@
 
 #include <string.h>
 
-int sensor_cycle_advertise(const sensor_source_t *src, const ble_adv_transport_t *t, const char *sensor_id)
+int sensor_cycle_sample(const sensor_source_t *src, sample_buffer_t *buf, uint32_t ts)
 {
-    ble_adv_msg_t msg;
+    sample_t s;
     int rc;
 
-    if (src == NULL || src->read == NULL || t == NULL || sensor_id == NULL) {
+    if (src == NULL || src->read == NULL || buf == NULL || ts == 0u) {
         return NWR_ADV_ERR_ARG;
     }
-    memset(&msg.values, 0, sizeof msg.values); /* every *_valid starts false: null, never 0 */
-    msg.sensor_id = sensor_id;
-    rc = src->read(src->ctx, &msg.values);
+    memset(&s.values, 0, sizeof s.values); /* every *_valid starts false: null, never 0 */
+    s.ts = ts;
+    rc = src->read(src->ctx, &s.values);
     if (rc < 0) {
         return rc;
     }
-    return ble_adv_publish(t, &msg);
+    return sample_buffer_push(buf, &s) == 0 ? 0 : NWR_ADV_ERR_ARG;
+}
+
+int sensor_readings_read(const sample_buffer_t *buf, char *out, size_t cap)
+{
+    sample_t s;
+    ble_adv_msg_t msg;
+
+    if (buf == NULL || out == NULL) {
+        return NWR_ADV_ERR_ARG;
+    }
+    if (sample_buffer_oldest(buf, &s) == 0) {
+        return 0;
+    }
+    msg.ts = s.ts;
+    msg.values = s.values;
+    return ble_adv_pack(&msg, out, cap);
+}
+
+size_t sensor_readings_ack(sample_buffer_t *buf, uint32_t ts)
+{
+    return sample_buffer_ack(buf, ts);
 }
