@@ -24,12 +24,15 @@ Needs only a C11 compiler and make.
 - `src/ble_adv.{h,c}`: BLE readings advertisement (ADR-019a decision 3 names, `sensor_id`
   `nw-` + 12 lower-case hex). Missing values are `null`, never 0. Behind a transport interface;
   the tests use a fake transport. No BLE stack here. The payload limit (251 bytes) is `[proposed]`.
-- `test/test_sensor.c`: 29 tests, 131 checks. Covers the 3 s hold, the short press, the
+- `src/uart_pair.{h,c}`: serial `PAIR` reader on the UART behind `uart_port_t`. It sets 115200 baud (A-215 item 5) and feeds complete lines to `pairing_serial_line`. Lines over 32 bytes are dropped whole.
+- `src/sensor_cycle.{h,c}`: one readings cycle. Reads through a `sensor_source_t` and advertises with `ble_adv`. A reading not taken stays null.
+- `test/test_sensor.c`: 36 tests, 173 checks. Covers the 3 s hold, the short press, the
   serial command, null for a missing sensor and in the advertisement, the 1024-byte limit,
   the sensor_id format, and golden lines.
 
 ## Not in this round (open, not verified)
 
+- No CH571F UART or BLE driver and no soil, light or temperature driver is in the repo. `uart_port_t`, `ble_adv_transport_t` and `sensor_source_t` have no radio or sensor adapter yet.
 - BLE advertising on the CH571F SDK and the NUS link are still open: the advertisement layer
   above is host-only and has no radio code.
 - BLE advertising and the Nordic UART service (A-191) need the CH571F SDK. The packed
