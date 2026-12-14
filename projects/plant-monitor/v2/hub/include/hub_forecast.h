@@ -15,6 +15,6 @@ typedef enum {
     FORECAST_DRY_SOON,
 } forecast_state_t;
 
-forecast_state_t forecast_from_moisture(bool present, int32_t moisture_pct);
+forecast_state_t forecast_from_moisture(bool present, int32_t moisture_centi); /* hundredths of a percent */
 
 #endif
