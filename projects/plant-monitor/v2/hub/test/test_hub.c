@@ -4,10 +4,13 @@
 
 #include "hub_forecast.h"
 #include "hub_ingest.h"
+#include "hub_link.h"
 #include "hub_pairing.h"
 #include "hub_poll.h"
+#include "hub_port.h"
 #include "hub_reading_json.h"
 #include "hub_sensor_id.h"
+#include "hub_sync.h"
 #include "hub_ui_fsm.h"
 
 static int g_pass = 0;
@@ -382,6 +385,8 @@ typedef struct {
     char url[128];
     char token[64];
     size_t body_len;
+    char body[512];
+    int status;
 } fake_transport_t;
 
 static int fake_post(void *ctx, const char *url, const char *token, const char *body,
@@ -391,8 +396,9 @@ static int fake_post(void *ctx, const char *url, const char *token, const char *
     strncpy(f->url, url, sizeof f->url - 1);
     strncpy(f->token, token, sizeof f->token - 1);
     f->body_len = body_len;
-    (void)body;
-    return f->fail;
+    strncpy(f->body, body, sizeof f->body - 1);
+    if (f->status) return f->status;   /* HTTP status the fake cloud answers with */
+    return f->fail ? -1 : 200;         /* -1: no response at all */
 }
 
 static ingest_transport_t fake_iface(fake_transport_t *f) {
@@ -429,6 +435,7 @@ static void test_ingest_post_over_tls_interface(void) {
 
     f.fail = 1;
     CHECK(ingest_post(&c, "{}", 2) == INGEST_ERR_TRANSPORT);
+    f.fail = 0;
     CHECK(ingest_post(&c, NULL, 0) == INGEST_ERR_ARG);
 }
 
@@ -474,6 +481,279 @@ static void test_report_post_refuses_plain_http(void) {
     CHECK(f.calls == 1);                                        /* still only the first post */
 }
 
+/* ---- FR-D03 / ADR-019 steps 4 and 5: port layer, link parse, sync (PR hub-port-layer) ---- */
+
+#define SYNC_SID "nw-0a1b2c3d4e5f"
+#define SYNC_TS  1765000000u
+#define SYNC_URL "https://cloud.example/ingest"
+
+typedef struct {
+    int calls;
+    int ret;                 /* link result: >0 length, 0 no sensor, <0 link error */
+    char line[HUB_LINK_MAX_BYTES + 1];
+} fake_ble_t;
+
+static int fake_read_line(void *ctx, const char *sensor_id, char *buf, size_t cap) {
+    fake_ble_t *b = (fake_ble_t *)ctx;
+    (void)sensor_id;
+    b->calls++;
+    if (b->ret <= 0) return b->ret;
+    if (strlen(b->line) + 1 > cap) return -1;
+    strcpy(buf, b->line);
+    return (int)strlen(b->line);
+}
+
+typedef struct {
+    uint32_t now;
+} fake_clock_t;
+
+static uint32_t fake_unix_now(void *ctx) {
+    return ((fake_clock_t *)ctx)->now;
+}
+
+static void setup_port(hub_port_t *port, fake_ble_t *b, fake_clock_t *clk) {
+    memset(port, 0, sizeof *port);
+    port->ble.read_line = fake_read_line;
+    port->ble.ctx = b;
+    port->clock.unix_now = fake_unix_now;
+    port->clock.ctx = clk;
+}
+
+static void test_link_parse_sensor_line(void) {
+    hub_readings_t r;
+    char id[HUB_SENSOR_ID_BUF];
+    const char *line = "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"moisture_pct\":41,"
+                       "\"moisture_raw\":2210,\"temp_c\":21.4,\"rh_pct\":55,\"lux\":1200,\"vbat_mv\":2980}";
+    CHECK(hub_link_parse(line, &r, id, sizeof id) == 0);
+    CHECK(strcmp(id, SYNC_SID) == 0);
+    CHECK(r.moisture_present && r.moisture_pct == 41);
+    CHECK(r.temp_present && r.temp_centi_c == 2140);
+    CHECK(r.rh_present && r.rh_pct == 55);
+    CHECK(r.lux_present && r.lux == 1200);
+    CHECK(r.vbat_present && r.vbat_mv == 2980);
+}
+
+/* FR-D01: a null is absent, never 0. A decimal is read in hundredths. */
+static void test_link_parse_null_is_absent_not_zero(void) {
+    hub_readings_t r;
+    char id[HUB_SENSOR_ID_BUF];
+    const char *line = "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"moisture_pct\":null,\"temp_c\":-3,"
+                       "\"rh_pct\":null,\"lux\":null,\"vbat_mv\":null}";
+    CHECK(hub_link_parse(line, &r, id, sizeof id) == 0);
+    CHECK(!r.moisture_present && !r.rh_present && !r.lux_present && !r.vbat_present);
+    CHECK(r.temp_present && r.temp_centi_c == -300);
+    line = "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"temp_c\":21.456}";
+    CHECK(hub_link_parse(line, &r, id, sizeof id) == -1); /* more than two decimals: refused */
+}
+
+static void test_link_parse_refuses_bad_lines(void) {
+    hub_readings_t r;
+    char id[HUB_SENSOR_ID_BUF];
+    const char *bad[] = {
+        "",
+        "not json",
+        "{\"moisture_pct\":41}",                                   /* no sensor_id */
+        "{\"sensor_id\":\"NW-0A1B2C3D4E5F\"}",                     /* upper case id */
+        "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"moisture_pct\":\"41\"}", /* string where a number goes */
+        "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"unknown\":1}",       /* unknown key */
+        "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"lux\":1234567890}",  /* more than 9 digits */
+        "{\"sensor_id\":\"nw-0a1b2c3d4e5f\"} trailing",
+        "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",}",
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        CHECK(hub_link_parse(bad[i], &r, id, sizeof id) == -1);
+    }
+}
+
+static void test_link_parse_length_limit(void) {
+    char big[HUB_LINK_MAX_BYTES + 64];
+    memset(big, ' ', sizeof big - 1);
+    big[sizeof big - 1] = '\0';
+    big[0] = '{';
+    hub_readings_t r;
+    char id[HUB_SENSOR_ID_BUF];
+    CHECK(hub_link_parse(big, &r, id, sizeof id) == -1);
+}
+
+typedef struct {
+    int calls;
+    int status;
+    char body[512];
+    char token[64];
+} fake_cloud_t;
+
+static int fake_cloud_post(void *ctx, const char *url, const char *token, const char *body,
+                           size_t body_len) {
+    fake_cloud_t *f = (fake_cloud_t *)ctx;
+    (void)url;
+    (void)body_len;
+    f->calls++;
+    strncpy(f->token, token, sizeof f->token - 1);
+    strncpy(f->body, body, sizeof f->body - 1);
+    return f->status;
+}
+
+static void setup_cloud_client(ingest_client_t *c, fake_cloud_t *cloud, int status) {
+    ingest_transport_t t = { fake_cloud_post, cloud };
+    cloud->status = status;
+    CHECK(ingest_init(c, SYNC_URL, "tok123", t) == INGEST_OK);
+}
+
+static void test_ingest_status_mapping(void) {
+    fake_cloud_t cl = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cl, 200); CHECK(ingest_post(&c, "{}", 2) == INGEST_OK);
+    cl.status = 401; CHECK(ingest_post(&c, "{}", 2) == INGEST_ERR_AUTH);
+    cl.status = 403; CHECK(ingest_post(&c, "{}", 2) == INGEST_ERR_DEVICE_MISMATCH);
+    cl.status = 400; CHECK(ingest_post(&c, "{}", 2) == INGEST_ERR_HTTP);
+    cl.status = 413; CHECK(ingest_post(&c, "{}", 2) == INGEST_ERR_HTTP);
+    cl.status = 426; CHECK(ingest_post(&c, "{}", 2) == INGEST_ERR_HTTP);
+    cl.status = 503; CHECK(ingest_post(&c, "{}", 2) == INGEST_ERR_TRANSPORT);
+    cl.status = -1; CHECK(ingest_post(&c, "{}", 2) == INGEST_ERR_TRANSPORT);
+}
+
+/* FR-D03 / ADR-019 step 4: a poll reads the paired sensor, and the batch carries its stored id. */
+static void test_sync_poll_posts_sensor_id_on_every_batch(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    int slot = pairing_slot_of(&p, SYNC_SID);
+
+    fake_ble_t ble = {0};
+    fake_clock_t clk = { SYNC_TS };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 1;
+    strcpy(ble.line, "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"moisture_pct\":41,\"temp_c\":21.4}");
+
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cloud, 200);
+    char scratch[512];
+
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_OK);
+    CHECK(cloud.calls == 1);
+    CHECK(strcmp(cloud.token, "tok123") == 0);
+    CHECK(strstr(cloud.body, "\"sensor_id\":\"nw-0a1b2c3d4e5f\"") != NULL);
+    CHECK(strstr(cloud.body, "\"ts\":1765000000,\"moisture_pct\":41,\"temp_c\":21.40") != NULL);
+
+    /* Second batch: the same id again, a new SNTP time. */
+    clk.now = SYNC_TS + 900u;
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_OK);
+    CHECK(cloud.calls == 2);
+    CHECK(strstr(cloud.body, "\"sensor_id\":\"nw-0a1b2c3d4e5f\"") != NULL);
+    CHECK(strstr(cloud.body, "\"sent_at\":1765000900") != NULL);
+}
+
+/* Nothing in range, a line for another sensor, and no clock: each sends nothing. */
+static void test_sync_refuses_to_send_without_valid_data(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    int slot = pairing_slot_of(&p, SYNC_SID);
+
+    fake_ble_t ble = {0};
+    fake_clock_t clk = { SYNC_TS };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cloud, 200);
+    char scratch[512];
+
+    ble.ret = 0;                                   /* not in range */
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_NO_DATA);
+
+    ble.ret = -1;                                  /* link error */
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_ERR_LINK);
+
+    ble.ret = 1;                                   /* another sensor answered */
+    strcpy(ble.line, "{\"sensor_id\":\"nw-0a1b2c3d4e60\",\"moisture_pct\":41}");
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_ERR_LINK);
+
+    strcpy(ble.line, "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"moisture_pct\":41}");
+    clk.now = 0;                                   /* no SNTP sync yet */
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_ERR_NOT_SYNCED);
+
+    CHECK(cloud.calls == 0);                       /* nothing reached the cloud */
+    CHECK(sync_is_retryable(SYNC_NO_DATA) && sync_is_retryable(SYNC_ERR_NOT_SYNCED));
+}
+
+/* ADR-019a decision 5 and A-232 (one token per sensor): a 403 device_mismatch is not retried. */
+static void test_sync_device_mismatch_is_refused_not_retried(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    int slot = pairing_slot_of(&p, SYNC_SID);
+
+    fake_ble_t ble = {0};
+    fake_clock_t clk = { SYNC_TS };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 1;
+    strcpy(ble.line, "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"moisture_pct\":41}");
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cloud, 403);
+    char scratch[512];
+
+    sync_result_t r = hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch);
+    CHECK(r == SYNC_ERR_DEVICE_MISMATCH);
+    CHECK(!sync_is_retryable(r));
+    CHECK(cloud.calls == 1);
+    CHECK(pairing_is_paired(&p, SYNC_SID));        /* the store is not changed by a refusal */
+}
+
+static void test_sync_auth_and_transport_classes(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    int slot = pairing_slot_of(&p, SYNC_SID);
+    fake_ble_t ble = {0};
+    fake_clock_t clk = { SYNC_TS };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 1;
+    strcpy(ble.line, "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"moisture_pct\":41}");
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    char scratch[512];
+
+    setup_cloud_client(&c, &cloud, 401);
+    sync_result_t a = hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch);
+    CHECK(a == SYNC_ERR_AUTH && !sync_is_retryable(a));
+
+    setup_cloud_client(&c, &cloud, 503);
+    sync_result_t t = hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch);
+    CHECK(t == SYNC_ERR_RETRY && sync_is_retryable(t));
+
+    setup_cloud_client(&c, &cloud, 400);
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_ERR_REJECTED);
+}
+
+/* Batch build: several samples go in one body per sensor, and the id is top-level only. */
+static void test_sync_batch_of_samples_one_sensor_id(void) {
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cloud, 200);
+    hub_sample_t s[3] = {0};
+    for (int i = 0; i < 3; i++) {
+        s[i].ts = SYNC_TS + (uint32_t)i * 900u;
+        s[i].r.moisture_present = true;
+        s[i].r.moisture_pct = 40 + i;
+    }
+    char scratch[512];
+    CHECK(hub_sync_post_batch(&c, SYNC_SID, s, 3, "reconnect", "0.1.0-dev", SYNC_TS + 2700u,
+                              scratch, sizeof scratch) == SYNC_OK);
+    CHECK(strstr(cloud.body, "\"trigger\":\"reconnect\"") != NULL);
+    CHECK(strstr(strstr(cloud.body, "\"sensor_id\"") + 1, "\"sensor_id\"") == NULL);
+    CHECK(strstr(cloud.body, "\"ts\":1765001800,\"moisture_pct\":42") != NULL);
+    /* No sensor id, or a bad one: refused before the cloud is called. */
+    CHECK(hub_sync_post_batch(&c, NULL, s, 3, "scheduled", "0.1.0-dev", SYNC_TS, scratch, sizeof scratch) == SYNC_ERR_ARG);
+    CHECK(hub_sync_post_batch(&c, "nw-0A1B2C3D4E5F", s, 3, "scheduled", "0.1.0-dev", SYNC_TS, scratch, sizeof scratch) == SYNC_ERR_ARG);
+    CHECK(cloud.calls == 1);
+}
+
 int main(void) {
     test_pair_serial_baud_is_115200();
     test_pairing_add_and_remove();
@@ -501,6 +781,16 @@ int main(void) {
     test_report_post_refuses_plain_http();
     test_ingest_post_over_tls_interface();
     test_ingest_token_required();
+    test_link_parse_sensor_line();
+    test_link_parse_null_is_absent_not_zero();
+    test_link_parse_refuses_bad_lines();
+    test_link_parse_length_limit();
+    test_ingest_status_mapping();
+    test_sync_poll_posts_sensor_id_on_every_batch();
+    test_sync_refuses_to_send_without_valid_data();
+    test_sync_device_mismatch_is_refused_not_retried();
+    test_sync_auth_and_transport_classes();
+    test_sync_batch_of_samples_one_sensor_id();
 
     printf("hub host tests: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;

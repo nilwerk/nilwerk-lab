@@ -1,0 +1,55 @@
+/* Hub port layer (V2 plan 7.4, FR-D03, ADR-019 steps 4 and 5). Pure C, no ESP-IDF.
+ * Each hardware side is a small interface: the ESP-IDF adapter (BLE NUS central, Wi-Fi, TLS
+ * transport, OLED, touch, SNTP) implements it on the dev board; host tests pass fakes.
+ * The adapters are NOT written in this round (no ESP-IDF in the sandbox, no bench). */
+#ifndef HUB_PORT_H
+#define HUB_PORT_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "hub_ui_fsm.h"
+
+typedef struct {
+    /* BLE central (FR-D03, ADR-019 step 4): scan for the paired sensor, connect, read one line
+     * from its readings characteristic into buf (NUL-terminated).
+     * Returns the length (> 0), 0 when the sensor is not in range, or < 0 on a link error. */
+    int (*read_line)(void *ctx, const char *sensor_id, char *buf, size_t cap);
+    void *ctx;
+} hub_ble_port_t;
+
+typedef struct {
+    /* Wi-Fi station. join() takes SSID and passphrase from the git-ignored local config. */
+    int  (*join)(void *ctx, const char *ssid, const char *passphrase);
+    bool (*is_up)(void *ctx);
+    void *ctx;
+} hub_wifi_port_t;
+
+typedef struct {
+    /* One text line on the OLED. Returns 0 on success. */
+    int (*show_line)(void *ctx, unsigned row, const char *text);
+    void *ctx;
+} hub_oled_port_t;
+
+typedef struct {
+    /* Touch controller. Returns 1 and sets *ev when a named-button event is pending, else 0. */
+    int (*poll)(void *ctx, ui_event_t *ev);
+    void *ctx;
+} hub_touch_port_t;
+
+typedef struct {
+    /* SNTP wall clock in unix seconds, 0 until the first successful sync (ADR-019a decision 2). */
+    uint32_t (*unix_now)(void *ctx);
+    void *ctx;
+} hub_clock_port_t;
+
+typedef struct {
+    hub_ble_port_t   ble;
+    hub_wifi_port_t  wifi;
+    hub_oled_port_t  oled;
+    hub_touch_port_t touch;
+    hub_clock_port_t clock;
+} hub_port_t;
+
+#endif

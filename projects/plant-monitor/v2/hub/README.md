@@ -16,7 +16,10 @@ Not verified on hardware: no bench run.
 - `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `sensor_id`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
 - `hub_forecast`: rule-based dry-soon when moisture < 30 % (`[proposed]`, not calibrated).
 - `hub_ui_fsm`: touch screen states home, sensor list, pair mode.
-- `hub_ingest`: POST client; refuses non-`https://` URLs and missing or placeholder tokens.
+- `hub_ingest`: POST client; refuses non-`https://` URLs and missing or placeholder tokens. Maps HTTP status: 401 auth, 403 `device_mismatch`, 400/413/426 refused, 5xx and no answer retry.
+- `hub_port`: port interfaces for the BLE central, Wi-Fi, OLED, touch and SNTP clock (FR-D03, ADR-019 steps 4 and 5). Host tests pass fakes. **The ESP-IDF adapters are not written** (no ESP-IDF in the sandbox, no bench).
+- `hub_link`: parses the sensor's readings line (ADR-019a decision 3). A null stays absent, never 0.
+- `hub_sync`: one poll per paired sensor: read the line, check its `sensor_id` against the store, stamp the SNTP time, post a batch with that `sensor_id`. A `device_mismatch` is refused and not retried.
 
 ## Build and test (host)
 ```

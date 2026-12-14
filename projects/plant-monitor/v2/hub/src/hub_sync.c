@@ -1,0 +1,77 @@
+/* Hub sync (V2 plan 7.4). FR-D03 (BLE link to the paired sensor), ADR-019 step 4 (the stored
+ * sensor_id is the one the hub reads and posts) and step 5 (token per sensor, see TODO below). */
+#include "hub_sync.h"
+
+#include <string.h>
+
+#include "hub_link.h"
+#include "hub_sensor_id.h"
+
+bool sync_is_retryable(sync_result_t r) {
+    return r == SYNC_NO_DATA || r == SYNC_ERR_LINK || r == SYNC_ERR_NOT_SYNCED || r == SYNC_ERR_RETRY;
+}
+
+static sync_result_t map_ingest(ingest_result_t r) {
+    switch (r) {
+    case INGEST_OK:                 return SYNC_OK;
+    case INGEST_ERR_TRANSPORT:      return SYNC_ERR_RETRY;
+    case INGEST_ERR_AUTH:           return SYNC_ERR_AUTH;
+    case INGEST_ERR_DEVICE_MISMATCH:return SYNC_ERR_DEVICE_MISMATCH;
+    case INGEST_ERR_HTTP:           return SYNC_ERR_REJECTED;
+    case INGEST_ERR_INSECURE:       return SYNC_ERR_REJECTED;
+    case INGEST_ERR_NO_TOKEN:       return SYNC_ERR_AUTH;
+    case INGEST_ERR_ARG:            return SYNC_ERR_ARG;
+    }
+    return SYNC_ERR_ARG;
+}
+
+sync_result_t hub_sync_post_batch(const ingest_client_t *client, const char *sensor_id,
+                                  const hub_sample_t *samples, size_t n_samples,
+                                  const char *trigger, const char *fw, uint32_t sent_at,
+                                  char *scratch, size_t scratch_cap) {
+    if (!client || !samples || n_samples == 0 || !trigger || !fw || !scratch || scratch_cap == 0)
+        return SYNC_ERR_ARG;
+    if (!report_sensor_id_ok(sensor_id)) return SYNC_ERR_ARG; /* ADR-019a decision 2: every post names the sensor */
+
+    hub_report_t rep = { sent_at, trigger, fw, samples, n_samples, false, 0, sensor_id };
+    int len = report_json_encode(scratch, scratch_cap, &rep);
+    if (len < 0) {
+        /* The encoder refuses a clock below 2023-11-14: no SNTP sync yet, keep buffering. */
+        if (sent_at < HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;
+        for (size_t i = 0; i < n_samples; i++) {
+            if (samples[i].ts < HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;
+        }
+        return SYNC_ERR_ARG;
+    }
+    return map_ingest(ingest_post(client, scratch, (size_t)len));
+}
+
+/* TODO(ADR-019 step 5, ADR-019a decision 4, A-232 option a): the client carries one token from
+ * the git-ignored config. Per-sensor tokens must come from POST /device-claim, which returns one
+ * device_token per sensor's hw_id. The cloud route on main takes one hw_id and returns one token
+ * (cloud/supabase/functions/_shared/handlers.ts, handleDeviceClaim), so that part is not built and
+ * no endpoint is invented here. A second sensor on this token gets 403 device_mismatch. */
+sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t *client,
+                                   const hub_pairing_t *pairing, int slot, const char *fw,
+                                   char *scratch, size_t scratch_cap) {
+    if (!port || !client || !pairing || !fw || !scratch || scratch_cap == 0) return SYNC_ERR_ARG;
+    const hub_sensor_t *e = pairing_get(pairing, slot);
+    if (!e || !port->ble.read_line || !port->clock.unix_now) return SYNC_ERR_ARG;
+
+    /* FR-D03: connect to the paired sensor by its stored nw- id, read one readings line. */
+    char line[HUB_LINK_MAX_BYTES + 1];
+    int n = port->ble.read_line(port->ble.ctx, e->sensor_id, line, sizeof line);
+    if (n == 0) return SYNC_NO_DATA;
+    if (n < 0) return SYNC_ERR_LINK;
+
+    hub_readings_t readings;
+    char id[HUB_SENSOR_ID_BUF];
+    if (hub_link_parse(line, &readings, id, sizeof id) != 0) return SYNC_ERR_LINK;
+    if (strcmp(id, e->sensor_id) != 0) return SYNC_ERR_LINK; /* another sensor answered: send nothing */
+
+    /* The sensor has no clock: the hub stamps the sample with its SNTP time (ADR-019a decision 3). */
+    uint32_t now = port->clock.unix_now(port->clock.ctx);
+    if (now < HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;
+    hub_sample_t s = { now, readings };
+    return hub_sync_post_batch(client, e->sensor_id, &s, 1, "scheduled", fw, now, scratch, scratch_cap);
+}
