@@ -16,7 +16,7 @@ typedef enum {
     SYNC_OK = 0,
     SYNC_ERR_ARG,
     SYNC_NO_DATA,        /* sensor not in range: nothing sent, retry on the next poll */
-    SYNC_ERR_LINK,       /* malformed line, or the sensor_id in the line is not the paired one */
+    SYNC_ERR_LINK,       /* malformed line, bad ts, or the ack write failed (the sample is read again) */
     SYNC_ERR_NOT_SYNCED, /* SNTP clock not set: the encoder refuses, samples stay buffered */
     SYNC_ERR_RETRY,      /* transport or 5xx: keep the batch and retry */
     SYNC_ERR_REJECTED,   /* 400, 413, 426: the request is refused, a retry repeats it */
@@ -34,8 +34,8 @@ sync_result_t hub_sync_post_batch(const ingest_client_t *client, const char *sen
                                   const char *trigger, const char *fw, uint32_t sent_at,
                                   char *scratch, size_t scratch_cap);
 
-/* Reads the paired sensor in slot over BLE, checks the line's sensor_id against the store,
- * stamps the sample with the SNTP clock and posts a one-sample batch. */
+/* Reads the oldest unacknowledged sample of the paired sensor in slot over the bonded link, posts it
+ * with the stored sensor_id, and acks it only after ingest returned 2xx (ack-after-ingest rule). */
 sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t *client,
                                    const hub_pairing_t *pairing, int slot, const char *fw,
                                    char *scratch, size_t scratch_cap);

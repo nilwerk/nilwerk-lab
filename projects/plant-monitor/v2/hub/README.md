@@ -11,15 +11,15 @@ Not verified on hardware: no bench run.
 **Not in this round:** the drivers listed above, the ESP-IDF TLS transport behind `ingest_transport_t`, and any flashing. Those need the dev board (Peter, work order).
 
 ## Modules (`src/`, headers in `include/`)
-- `hub_pairing`: paired sensor ids (`nw-` strings, max 8; refused unless `nw-` plus 12 lower-case hex), bonded flag. A-191 is decided (ADR-019, Accepted 5 Dec 2026): sensor-to-hub BLE is NUS with bonded, encrypted pairing; the 6-digit passkey step is proposed within it.
+- `hub_pairing`: paired sensor ids (`nw-` strings, max 8; refused unless `nw-` plus 12 lower-case hex), bonded flag. A-191 is decided (ADR-019, Accepted 5 Dec 2026, amended 14 Dec): sensor-to-hub BLE is bonded and encrypted, and the hub reads the readings characteristic. NUS is dropped (Arsany 14 Dec). The 6-digit passkey step is proposed within it.
 - `hub_poll`: poll scheduler, one slot per paired sensor, 60 s interval (`[proposed]`).
 - `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `sensor_id`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
 - `hub_forecast`: rule-based dry-soon when moisture < 30 % (`[proposed]`, not calibrated).
 - `hub_ui_fsm`: touch screen states home, sensor list, pair mode.
 - `hub_ingest`: POST client; refuses non-`https://` URLs and missing or placeholder tokens. Maps HTTP status: 401 auth, 403 `device_mismatch`, 400/413/426 refused, 5xx and no answer retry.
 - `hub_port`: port interfaces for the BLE central, Wi-Fi, OLED, touch and SNTP clock (FR-D03, ADR-019 steps 4 and 5). Host tests pass fakes. **The ESP-IDF adapters are not written** (no ESP-IDF in the sandbox, no bench).
-- `hub_link`: parses the sensor's readings line (ADR-019a decision 3). A null stays absent, never 0.
-- `hub_sync`: one poll per paired sensor: read the line, check its `sensor_id` against the store, stamp the SNTP time, post a batch with that `sensor_id`. A `device_mismatch` is refused and not retried.
+- `hub_link`: parses the sensor's readings object, the hub-mqtt telemetry format (`interfaces/hub-mqtt.md` section 3): `v` = 1, `ts`, six reading fields. No `sensor_id` in the object. A null stays absent, never 0. Values are kept in hundredths.
+- `hub_sync`: one poll per paired sensor: read the oldest unacknowledged sample over the bonded link, post it with the stored `sensor_id`, then write the ack. **Ack after ingest:** the ack is written only after the cloud returns 2xx. A refused or failed post is not acked, so the sensor keeps the sample. A `device_mismatch` is refused and not retried.
 
 ## Build and test (host)
 ```
