@@ -6,8 +6,8 @@ CFLAGS ?= -std=c11 -Wall -Wextra -Werror -pedantic -g -O0
 INC := -I$(V2)/hub/include -I$(V2)/sensor/src
 HUB := $(V2)/hub/src/hub_pairing.c $(V2)/hub/src/hub_link.c $(V2)/hub/src/hub_sync.c \
        $(V2)/hub/src/hub_ingest.c $(V2)/hub/src/hub_reading_json.c
-SENSOR := $(V2)/sensor/src/pairing.c $(V2)/sensor/src/uart_pair.c $(V2)/sensor/src/sensor_cycle.c \
-          $(V2)/sensor/src/ble_adv.c
+SENSOR := $(V2)/sensor/src/pairing.c $(V2)/sensor/src/uart_pair.c \
+          $(V2)/sensor/src/ble_adv.c $(V2)/sensor/src/sample_buffer.c $(V2)/sensor/src/sensor_cycle.c
 BUILD := build
 
 .PHONY: test clean
