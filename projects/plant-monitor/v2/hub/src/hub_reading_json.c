@@ -52,24 +52,12 @@ static bool put_centi_field(char *buf, size_t cap, size_t *len, const char *key,
                u / 100, u % 100);
 }
 
-/* Number in hundredths with the fewest decimals: 4100 -> "41", 4120 -> "41.2", 4125 -> "41.25". */
-static bool put_dec_field(char *buf, size_t cap, size_t *len, const char *key, bool present,
-                          int32_t centi) {
-    if (!present) return put(buf, cap, len, ",\"%s\":null", key);
-    int64_t u = centi < 0 ? -(int64_t)centi : (int64_t)centi;
-    const char *sign = centi < 0 ? "-" : "";
-    int64_t ip = u / 100, fp = u % 100;
-    if (fp == 0) return put(buf, cap, len, ",\"%s\":%s%" PRId64, key, sign, ip);
-    if (fp % 10 == 0) return put(buf, cap, len, ",\"%s\":%s%" PRId64 ".%" PRId64, key, sign, ip, fp / 10);
-    return put(buf, cap, len, ",\"%s\":%s%" PRId64 ".%02" PRId64, key, sign, ip, fp);
-}
-
 static bool put_sample(char *buf, size_t cap, size_t *len, const hub_sample_t *s) {
     return put(buf, cap, len, "{\"ts\":%" PRIu32, s->ts) &&
-           put_dec_field(buf, cap, len, "moisture_pct", s->r.moisture_present, s->r.moisture_centi) &&
+           put_int_field(buf, cap, len, "moisture_pct", s->r.moisture_present, s->r.moisture_pct) &&
            put_centi_field(buf, cap, len, "temp_c", s->r.temp_present, s->r.temp_centi_c) &&
-           put_dec_field(buf, cap, len, "rh_pct", s->r.rh_present, s->r.rh_centi) &&
-           put_dec_field(buf, cap, len, "lux", s->r.lux_present, s->r.lux_centi) &&
+           put_int_field(buf, cap, len, "rh_pct", s->r.rh_present, s->r.rh_pct) &&
+           put_int_field(buf, cap, len, "lux", s->r.lux_present, s->r.lux) &&
            put_int_field(buf, cap, len, "vbat_mv", s->r.vbat_present, s->r.vbat_mv) &&
            put(buf, cap, len, "}");
 }
