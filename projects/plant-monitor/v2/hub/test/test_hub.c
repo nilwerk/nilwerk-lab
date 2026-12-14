@@ -678,7 +678,7 @@ static void test_sync_poll_posts_sensor_id_then_acks(void) {
 }
 
 /* Ack-after-ingest: the ack is written only after the cloud returned 2xx, never before. */
-/* ADR-019 amendment (PR #365): the hub writes the sample clock base once, at its first connection,
+/* ADR-019 step 1 (sample clock base): the hub writes the sample clock base once, at its first connection,
  * before it reads anything. A later poll does not write it again. */
 static void test_sync_writes_base_once_at_first_connection(void)
 {

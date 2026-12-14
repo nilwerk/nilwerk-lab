@@ -1,7 +1,7 @@
 /*
  * V2 plant sensor: store of unacknowledged samples (FR-D04: up to 96 after 24 h offline).
  * The hub reads the oldest unacknowledged sample, posts it, and writes an ack for its ts only after
- * ingest succeeded (ack-after-ingest, 14 Dec). Ack(ts) drops that sample and every older one.
+ * ingest succeeded (ack-after-ingest, 14 Dec). Ack(ts) drops only the sample with that ts (ADR-019 step 1).
  * Overflow drops the oldest sample and counts it. Pure C, host-testable.
  */
 #ifndef NWR_SAMPLE_BUFFER_H
