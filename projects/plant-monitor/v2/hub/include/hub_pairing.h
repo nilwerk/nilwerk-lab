@@ -22,6 +22,7 @@
 
 typedef struct {
     bool bonded;                       /* set after BLE bonding completes (A-191) */
+    bool base_set;                     /* the sensor clock base was written (once, first connection) */
     bool used;
     char sensor_id[HUB_SENSOR_ID_BUF]; /* "nw-" + 12 lower-case hex, copied at pairing */
 } hub_sensor_t;
@@ -43,6 +44,8 @@ void pairing_init(hub_pairing_t *p);
 pair_result_t pairing_add(hub_pairing_t *p, const char *sensor_id);
 pair_result_t pairing_remove(hub_pairing_t *p, const char *sensor_id);
 pair_result_t pairing_set_bonded(hub_pairing_t *p, const char *sensor_id, bool bonded);
+pair_result_t pairing_set_base_set(hub_pairing_t *p, const char *sensor_id, bool base_set);
+bool pairing_is_base_set(const hub_pairing_t *p, const char *sensor_id);
 bool pairing_is_paired(const hub_pairing_t *p, const char *sensor_id);
 bool pairing_is_bonded(const hub_pairing_t *p, const char *sensor_id);
 size_t pairing_count(const hub_pairing_t *p);

@@ -21,7 +21,8 @@ typedef enum {
     SYNC_ERR_RETRY,      /* transport or 5xx: keep the batch and retry */
     SYNC_ERR_REJECTED,   /* 400, 413, 426: the request is refused, a retry repeats it */
     SYNC_ERR_AUTH,       /* 401 token_invalid or token_revoked: do not retry with this token */
-    SYNC_ERR_DEVICE_MISMATCH /* 403 device_mismatch: the token is not this sensor's. Do not retry */
+    SYNC_ERR_DEVICE_MISMATCH, /* 403 device_mismatch: the token is not this sensor's. Do not retry */
+    SYNC_ERR_BASE_REFUSED /* the sensor already holds a base and refuses a new one: needs a factory reset */
 } sync_result_t;
 
 /* A failure that a retry can fix. Auth and mismatch are not retryable. */
@@ -37,7 +38,7 @@ sync_result_t hub_sync_post_batch(const ingest_client_t *client, const char *sen
 /* Reads the oldest unacknowledged sample of the paired sensor in slot over the bonded link, posts it
  * with the stored sensor_id, and acks it only after ingest returned 2xx (ack-after-ingest rule). */
 sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t *client,
-                                   const hub_pairing_t *pairing, int slot, const char *fw,
+                                   hub_pairing_t *pairing, int slot, const char *fw,
                                    char *scratch, size_t scratch_cap);
 
 #endif

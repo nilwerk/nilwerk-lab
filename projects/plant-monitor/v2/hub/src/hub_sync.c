@@ -46,23 +46,38 @@ sync_result_t hub_sync_post_batch(const ingest_client_t *client, const char *sen
     return map_ingest(ingest_post(client, scratch, (size_t)len));
 }
 
-/* TODO(ADR-019 step 5, ADR-019a decision 4, A-232 option a): the client carries one token from
- * the git-ignored config. Per-sensor tokens must come from POST /device-claim, which returns one
- * device_token per sensor's hw_id. The cloud route on main takes one hw_id and returns one token
- * (cloud/supabase/functions/_shared/handlers.ts, handleDeviceClaim), so that part is not built and
- * no endpoint is invented here. A second sensor on this token gets 403 device_mismatch. */
+/* TODO(ADR-019 decision 2 and step 5, ADR-019a decision 4, A-232 option a): ONE token for all sensors.
+ * Per-sensor tokens must come from POST /device-claim, which returns one device_token per sensor's hw_id.
+ * The cloud route on main takes one hw_id and returns one token (cloud/supabase/functions/_shared/handlers.ts,
+ * handleDeviceClaim), so per-sensor tokens are NOT met in this round. No endpoint is invented here.
+ * A second sensor on this token gets 403 device_mismatch. */
 sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t *client,
-                                   const hub_pairing_t *pairing, int slot, const char *fw,
+                                   hub_pairing_t *pairing, int slot, const char *fw,
                                    char *scratch, size_t scratch_cap) {
     if (!port || !client || !pairing || !fw || !scratch || scratch_cap == 0) return SYNC_ERR_ARG;
     const hub_sensor_t *e = pairing_get(pairing, slot);
-    if (!e || !port->ble.read_line || !port->ble.write_ack) return SYNC_ERR_ARG;
+    if (!e || !port->ble.read_line || !port->ble.write_ack || !port->ble.write_base) return SYNC_ERR_ARG;
 
-    /* FR-D03: the bonded, encrypted link to the paired sensor; read its oldest unacked sample. */
+    /* ADR-019 amendment (PR #365): the hub writes the sample clock base once, at the first connection.
+     * The sensor keeps it in flash and refuses any later write. */
+    if (!e->base_set) {
+        uint32_t base = port->clock.unix_now ? port->clock.unix_now(port->clock.ctx) : 0u;
+        if (base < HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;
+        int w = port->ble.write_base(port->ble.ctx, e->sensor_id, base);
+        if (w == 1) return SYNC_ERR_BASE_REFUSED;          /* not retryable: the sensor holds a base */
+        if (w != 0) return SYNC_ERR_LINK;                   /* link error: base not set, try again */
+        if (pairing_set_base_set(pairing, e->sensor_id, true) != PAIR_OK) return SYNC_ERR_ARG;
+    }
+
+    /* FR-D03 / ADR-019 step 1: the bonded, encrypted link to the paired sensor; its oldest unacked sample. */
     char line[HUB_LINK_MAX_BYTES + 1];
-    int n = port->ble.read_line(port->ble.ctx, e->sensor_id, line, sizeof line);
+    char peer[HUB_SENSOR_ID_BUF];
+    peer[0] = '\0';
+    int n = port->ble.read_line(port->ble.ctx, e->sensor_id, line, sizeof line, peer);
     if (n == 0) return SYNC_NO_DATA;
     if (n < 0) return SYNC_ERR_LINK;
+    /* Identity: the bonded peer must be the stored sensor. Otherwise nothing is sent or acked. */
+    if (strcmp(peer, e->sensor_id) != 0) return SYNC_ERR_LINK;
 
     uint32_t ts = 0;
     hub_readings_t readings;

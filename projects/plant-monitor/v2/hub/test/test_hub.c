@@ -493,6 +493,10 @@ typedef struct {
     int reads;
     int ret;                 /* read result: >0 length, 0 no sample, <0 link error */
     char line[HUB_LINK_MAX_BYTES + 1];
+    char peer[HUB_SENSOR_ID_BUF];   /* the device the bonded link is connected to */
+    int base_writes;
+    uint32_t base_val;
+    int base_ret;            /* 0 written, 1 refused (already set), <0 link error */
     int acks;
     uint32_t acked_ts;
     int ack_ret;             /* 0 accepted */
@@ -501,14 +505,23 @@ typedef struct {
 
 static int g_last_cloud_status;  /* the cloud's answer to the last post, shared with the ack check */
 
-static int fake_read_line(void *ctx, const char *sensor_id, char *buf, size_t cap) {
+static int fake_read_line(void *ctx, const char *sensor_id, char *buf, size_t cap, char *peer_id) {
     fake_ble_t *b = (fake_ble_t *)ctx;
     (void)sensor_id;
     b->reads++;
+    strcpy(peer_id, b->peer);
     if (b->ret <= 0) return b->ret;
     if (strlen(b->line) + 1 > cap) return -1;
     strcpy(buf, b->line);
     return (int)strlen(b->line);
+}
+
+static int fake_write_base(void *ctx, const char *sensor_id, uint32_t base) {
+    fake_ble_t *b = (fake_ble_t *)ctx;
+    (void)sensor_id;
+    b->base_writes++;
+    b->base_val = base;
+    return b->base_ret;
 }
 
 static int fake_write_ack(void *ctx, const char *sensor_id, uint32_t ts) {
@@ -532,6 +545,7 @@ static void setup_port(hub_port_t *port, fake_ble_t *b, fake_clock_t *clk) {
     memset(port, 0, sizeof *port);
     port->ble.read_line = fake_read_line;
     port->ble.write_ack = fake_write_ack;
+    port->ble.write_base = fake_write_base;
     port->ble.ctx = b;
     port->clock.unix_now = fake_unix_now;
     port->clock.ctx = clk;
@@ -639,9 +653,11 @@ static void test_sync_poll_posts_sensor_id_then_acks(void) {
     hub_pairing_t p;
     pairing_init(&p);
     CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    CHECK(pairing_set_base_set(&p, SYNC_SID, true) == PAIR_OK); /* base written at an earlier connection */
     int slot = pairing_slot_of(&p, SYNC_SID);
 
     fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
     fake_clock_t clk = { SYNC_TS + 5u };
     hub_port_t port;
     setup_port(&port, &ble, &clk);
@@ -662,12 +678,114 @@ static void test_sync_poll_posts_sensor_id_then_acks(void) {
 }
 
 /* Ack-after-ingest: the ack is written only after the cloud returned 2xx, never before. */
-static void test_ack_only_after_ingest_succeeds(void) {
+/* ADR-019 amendment (PR #365): the hub writes the sample clock base once, at its first connection,
+ * before it reads anything. A later poll does not write it again. */
+static void test_sync_writes_base_once_at_first_connection(void)
+{
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    CHECK(!pairing_is_base_set(&p, SYNC_SID));
+    int slot = pairing_slot_of(&p, SYNC_SID);
+    fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
+    fake_clock_t clk = { SYNC_TS + 5u };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 1;
+    strcpy(ble.line, LINE_OK);
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cloud, 200);
+    char scratch[512];
+
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_OK);
+    CHECK(ble.base_writes == 1 && ble.base_val == SYNC_TS + 5u);
+    CHECK(pairing_is_base_set(&p, SYNC_SID));
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_OK);
+    CHECK(ble.base_writes == 1);                         /* written once, not again */
+}
+
+/* The sensor refuses a second base: not retryable, nothing is read or sent, and the store stays unset. */
+static void test_sync_base_refused_is_not_retried(void)
+{
     hub_pairing_t p;
     pairing_init(&p);
     CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
     int slot = pairing_slot_of(&p, SYNC_SID);
     fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
+    fake_clock_t clk = { SYNC_TS };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 1;
+    ble.base_ret = 1;
+    strcpy(ble.line, LINE_OK);
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cloud, 200);
+    char scratch[512];
+    sync_result_t r = hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch);
+    CHECK(r == SYNC_ERR_BASE_REFUSED && !sync_is_retryable(r));
+    CHECK(ble.reads == 0 && cloud.calls == 0 && ble.acks == 0);
+    CHECK(!pairing_is_base_set(&p, SYNC_SID));
+}
+
+/* A link error on the base write is retryable: the base is not set, so the next poll writes it again. */
+static void test_sync_base_link_error_is_retryable(void)
+{
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    int slot = pairing_slot_of(&p, SYNC_SID);
+    fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
+    fake_clock_t clk = { SYNC_TS };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 1;
+    ble.base_ret = -1;
+    strcpy(ble.line, LINE_OK);
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cloud, 200);
+    char scratch[512];
+    sync_result_t r = hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch);
+    CHECK(r == SYNC_ERR_LINK && sync_is_retryable(r));
+    CHECK(!pairing_is_base_set(&p, SYNC_SID) && cloud.calls == 0);
+    ble.base_ret = 0;
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_OK);
+    CHECK(ble.base_writes == 2 && pairing_is_base_set(&p, SYNC_SID));
+}
+
+/* No SNTP on the hub: the base cannot be chosen, so nothing is written and nothing is read. */
+static void test_sync_base_needs_clock(void)
+{
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    int slot = pairing_slot_of(&p, SYNC_SID);
+    fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
+    fake_clock_t clk = { 0u };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cloud, 200);
+    char scratch[512];
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_ERR_NOT_SYNCED);
+    CHECK(ble.base_writes == 0 && ble.reads == 0);
+}
+
+static void test_ack_only_after_ingest_succeeds(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    CHECK(pairing_set_base_set(&p, SYNC_SID, true) == PAIR_OK); /* base written at an earlier connection */
+    int slot = pairing_slot_of(&p, SYNC_SID);
+    fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
     fake_clock_t clk = { SYNC_TS + 5u };
     hub_port_t port;
     setup_port(&port, &ble, &clk);
@@ -700,8 +818,10 @@ static void test_ack_failure_is_retryable(void) {
     hub_pairing_t p;
     pairing_init(&p);
     CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    CHECK(pairing_set_base_set(&p, SYNC_SID, true) == PAIR_OK); /* base written at an earlier connection */
     int slot = pairing_slot_of(&p, SYNC_SID);
     fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
     fake_clock_t clk = { SYNC_TS + 5u };
     hub_port_t port;
     setup_port(&port, &ble, &clk);
@@ -722,9 +842,11 @@ static void test_sync_refuses_to_send_without_valid_data(void) {
     hub_pairing_t p;
     pairing_init(&p);
     CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    CHECK(pairing_set_base_set(&p, SYNC_SID, true) == PAIR_OK); /* base written at an earlier connection */
     int slot = pairing_slot_of(&p, SYNC_SID);
 
     fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
     fake_clock_t clk = { SYNC_TS };
     hub_port_t port;
     setup_port(&port, &ble, &clk);
@@ -740,6 +862,11 @@ static void test_sync_refuses_to_send_without_valid_data(void) {
     CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_ERR_LINK);
 
     ble.ret = 1;
+    strcpy(ble.peer, "nw-000000000999");                  /* the bond is to another sensor */
+    strcpy(ble.line, LINE_OK);
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_ERR_LINK);
+    CHECK(cloud.calls == 0 && ble.acks == 0);             /* peer not the stored sensor: nothing sent */
+    strcpy(ble.peer, SYNC_SID);
     strcpy(ble.line, "{\"v\":1,\"moisture_pct\":41}");   /* no ts */
     CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_ERR_LINK);
 
@@ -756,8 +883,10 @@ static void test_sync_device_mismatch_is_refused_not_retried(void) {
     hub_pairing_t p;
     pairing_init(&p);
     CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    CHECK(pairing_set_base_set(&p, SYNC_SID, true) == PAIR_OK); /* base written at an earlier connection */
     int slot = pairing_slot_of(&p, SYNC_SID);
     fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
     fake_clock_t clk = { SYNC_TS + 5u };
     hub_port_t port;
     setup_port(&port, &ble, &clk);
@@ -779,8 +908,10 @@ static void test_sync_auth_and_transport_classes(void) {
     hub_pairing_t p;
     pairing_init(&p);
     CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    CHECK(pairing_set_base_set(&p, SYNC_SID, true) == PAIR_OK); /* base written at an earlier connection */
     int slot = pairing_slot_of(&p, SYNC_SID);
     fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
     fake_clock_t clk = { SYNC_TS + 5u };
     hub_port_t port;
     setup_port(&port, &ble, &clk);
@@ -863,6 +994,10 @@ int main(void) {
     test_sync_device_mismatch_is_refused_not_retried();
     test_sync_auth_and_transport_classes();
     test_sync_batch_of_samples_one_sensor_id();
+    test_sync_writes_base_once_at_first_connection();
+    test_sync_base_refused_is_not_retried();
+    test_sync_base_link_error_is_retryable();
+    test_sync_base_needs_clock();
 
     printf("hub host tests: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
