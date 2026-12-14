@@ -1,8 +1,8 @@
 # V2 demo test plan and bench steps (task 7.9)
 
-Author: Ines (QA & Test Engineer). Sprint V2-1, 7 to 11 Dec 2026. Gate: 7.11 on Fri 11 Dec.
+Author: Ines (QA & Test Engineer). Sprint V2-2, from 14 Dec 2026. Gate: 7.11, date set after the PCBA order (A-218).
 Status: plan only. Nothing has been run on hardware. Sensor and hub host logic is on `main` (checked at 7b783b3, 6 Dec 2026); the hub app, the sensor radio and the boards are not.
-Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-009 (in progress on `agent/architect/7.1`); where the two differ, the ADR wins once merged.
+Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-019 (Accepted 5 Dec 2026, amended for A-226 and A-232); where the two differ, the ADR wins.
 
 Words used here:
 - **Hub**: the ESP32-S3 board with a small touch screen (OLED). It sits at home, reads the sensors and sends data to the cloud.
@@ -96,12 +96,12 @@ You need: hub and sensor boards (dev boards, or the first JLCPCB board if the ow
 11. **Null shows as "no data".** In the cloud view, look at the gap from step 9. Expect: missing rows or NULL values, and "no data" on the OLED and on the phone for the same time. Any 0 in the gap: critical FAIL, stop the demo run.
 12. **Hub restart and 1 h soak.** Unplug the hub for 10 s, plug back in. Expect: online within 2 min and the sensor still listed, with no pairing. Then leave it running 1 h. Expect at least 54 of 60 readings in the cloud [90 %, proposed]. If below: record the count and tell the Lead.
 
-## 4. Gate rule for 7.11 (Fri 11 Dec)
+## 4. Gate rule for 7.11 (date set after the PCBA order, A-218)
 
 **"The demo works"** is said only when:
 - every **must-pass** criterion passes on the **same commit** for the 7.3, 7.4, 7.7 and 7.8 PRs, with the bench log from steps 1 to 12 (or the waived steps marked);
 - the host tests for the four PRs are green on that commit (section 2);
-- a dry run of steps 1 to 12 has been done by Wed 10 Dec [proposed].
+- a dry run of steps 1 to 12 has been done at least 2 working days before the gate [proposed].
 
 **Must pass, no waiver:** AC-01, AC-02, AC-04, AC-06, AC-07, AC-08, AC-09, AC-11, AC-13.
 
