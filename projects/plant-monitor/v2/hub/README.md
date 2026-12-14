@@ -34,5 +34,5 @@ ctest --test-dir build-hub-host --output-on-failure
 - Poll interval (60 s) and dry threshold (30 %) are `[proposed]`; neither is in V2.md.
 - Decided: the POST body follows `device-report.schema.json` (`v`, `samples`), one token per sensor.
 - Decided (A-203, ADR-019a decision 2): every hub post carries a top-level `sensor_id`, `nw-` plus 12 lower-case hex. The schema has it as an optional property (A-196); the encoder refuses a report without a valid one. The server requires it to equal the token's device `hw_id` (otherwise `403 device_mismatch`).
-- Decided (A-226 option a, ADR-019a decision 2): `hub_pairing` stores the sensor's `nw-` id as advertised (`v2/sensor/src/ble_adv.c`), and the hub posts that exact string as `sensor_id`. The port layer passes the stored id into `hub_report_t.sensor_id`.
+- Decided (A-226 option a, ADR-019a decision 2): `hub_pairing` stores the sensor's `nw-` id as advertised (`v2/sensor/src/ble_adv.c`). Future contract: the port layer passes the stored id into `hub_report_t.sensor_id`. `main.c` is still a stub, so no post sends it yet.
 - Open: PR #303 (cloud) accepts the older `schema_version`/`readings` body and must match this shape.

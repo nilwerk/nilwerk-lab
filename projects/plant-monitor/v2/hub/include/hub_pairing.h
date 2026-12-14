@@ -16,9 +16,8 @@
 /* "nw-" + 12 hex + NUL. */
 #define HUB_SENSOR_ID_BUF 16u
 
-/* Serial "pair" command baud rate (A-215 item 5, owner decision 10 Dec 2026). Same value in the sensor
- * (sensor/src/pairing.h, PAIR_SERIAL_BAUD). The hub console is USB-Serial/JTAG (sdkconfig.defaults),
- * where this baud does not apply. */
+/* Mirror of the sensor's PAIR_SERIAL_BAUD (sensor/src/pairing.h, A-215 item 5), for reference only.
+ * Not used by hub logic: the hub console is USB-Serial/JTAG (sdkconfig.defaults), where a baud does not apply. */
 #define HUB_PAIR_SERIAL_BAUD 115200u
 
 typedef struct {
