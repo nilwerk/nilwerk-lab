@@ -1,6 +1,6 @@
 # V2 plant sensor firmware (CH571F): host side
 
-Task 7.3. Owner scope of 5 Dec, design in `projects/plant-monitor/V2.md`.
+Task 7.3. Owner scope of 5 Dec, design in `projects/plant-monitor/V2.md`. Transport decided 14 Dec (ADR-019 amendment).
 This round is host-only: no SDK, no flashing, no hardware.
 
 ## Build and test (host)
@@ -13,32 +13,31 @@ Needs only a C11 compiler and make.
 
 ## What is here
 
-- `src/readings_pack.{h,c}`: one JSON line per reading set. Fields: `schema_version` (1),
-  `device_id`, `seq`, `uptime_s`, `readings` (`moisture_pct`, `lux`,
-  `temp_c`). A missing sensor is `null`, never 0. Limit 1024 bytes including `\n`.
-  The line is never truncated: over the limit or the buffer it returns an error.
-- `src/pairing.{h,c}`: state machine `IDLE`, `PAIR_MODE` (60 s), `PAIRED`, `BONDED`.
-  A button hold of 3 s enters pair mode once per press; a short press does nothing.
-  The serial command `PAIR` (any case) enters pair mode. A stored bond makes a timeout
-  return to `BONDED`, not `IDLE`.
-- `src/ble_adv.{h,c}`: BLE readings advertisement (ADR-019a decision 3 names, `sensor_id`
-  `nw-` + 12 lower-case hex). Missing values are `null`, never 0. Behind a transport interface;
-  the tests use a fake transport. No BLE stack here. The payload limit (251 bytes) is `[proposed]`.
-- `src/uart_pair.{h,c}`: serial `PAIR` reader on the UART behind `uart_port_t`. It sets 115200 baud (A-215 item 5) and feeds complete lines to `pairing_serial_line`. Lines over 32 bytes are dropped whole.
-- `src/sensor_cycle.{h,c}`: one readings cycle. Reads through a `sensor_source_t` and advertises with `ble_adv`. A reading not taken stays null.
-- `test/test_sensor.c`: 36 tests, 173 checks. Covers the 3 s hold, the short press, the
-  serial command, null for a missing sensor and in the advertisement, the 1024-byte limit,
-  the sensor_id format, and golden lines.
+- `src/ble_adv.{h,c}`: the readings object the hub reads (`interfaces/hub-mqtt.md` section 3):
+  `v` = 1, `ts`, `moisture_pct`, `moisture_raw`, `temp_c`, `rh_pct`, `lux`, `vbat_mv`. No `sensor_id`,
+  `forecast_h` or `fw`. Missing values are `null`, never 0. Max 1 KiB.
+- `src/sample_buffer.{h,c}`: 96 unacknowledged samples (FR-D04). Overflow drops the oldest and counts it.
+  An ack for `ts` drops that sample and every older one.
+- `src/sensor_cycle.{h,c}`: one cycle stores a sample. The readings characteristic read returns the oldest
+  unacknowledged sample. The read does not drop it: only the hub's ack does (ack-after-ingest).
+- `src/uart_pair.{h,c}`: serial `PAIR` reader on the UART behind `uart_port_t`. It sets 115200 baud (A-215 item 5)
+  and feeds complete lines to `pairing_serial_line`. Lines over 32 bytes are dropped whole.
+- `src/pairing.{h,c}`: state machine `IDLE`, `PAIR_MODE` (60 s), `PAIRED`, `BONDED`. A button hold of 3 s enters
+  pair mode once per press. The serial command `PAIR` (any case) enters pair mode.
+- `src/readings_pack.{h,c}`: an older JSON line (`schema_version`, `device_id`, `seq`). It is not the readings
+  characteristic format. Kept, not deleted (TEAM §5); retiring it is Arsany's call.
+- `test/test_sensor.c`: 39 tests, 278 checks. Covers the object's golden line and nulls, the 96-sample buffer and
+  the ack rule, the 3 s hold, the serial `PAIR` through the UART reader, and the 1024-byte limit.
 
 ## Not in this round (open, not verified)
 
-- No CH571F UART or BLE driver and no soil, light or temperature driver is in the repo. `uart_port_t`, `ble_adv_transport_t` and `sensor_source_t` have no radio or sensor adapter yet.
-- BLE advertising on the CH571F SDK and the NUS link are still open: the advertisement layer
-  above is host-only and has no radio code.
-- BLE advertising and the Nordic UART service (A-191) need the CH571F SDK. The packed
-  line is the payload. A 1024-byte line must be chunked to the negotiated NUS MTU.
+- No CH571F UART or GATT driver and no soil, light or temperature driver is in the repo. `uart_port_t` and
+  `sensor_source_t` have no radio or sensor adapter yet.
+- The readings characteristic is read over an encrypted, bonded link only (ADR-019 decision 1, Amendment 14 Dec).
+  The CH571F GATT stack and the bond are not written here. NUS is dropped (Arsany 14 Dec): no NUS UUID and no NUS MTU.
+- The sample `ts` comes from the caller. The CH571F clock source is not decided: the sensor has no RTC in the
+  repo, and the hub's SNTP time cannot be used for a sample the sensor took earlier. Open for Nora.
 - Sleep between readings, current per state (NFR-01) and the hardware button: not run.
-- Bench steps for the hardware are not run. A bench procedure is still to be written
-  under `tests/procedures/`.
-- BLE pairing security (A-191) is decided in ADR-019 (Accepted 5 Dec 2026): NUS with bonded,
-  encrypted pairing; the passkey step is proposed. TLS (A-192) is not decided here.
+- Bench steps for the hardware are not run. A bench procedure is still to be written under `tests/procedures/`.
+- BLE pairing security (A-191) is decided in ADR-019 (Accepted 5 Dec 2026, amended 14 Dec): bonded, encrypted
+  pairing; the passkey step is proposed. TLS (A-192) is not decided here.

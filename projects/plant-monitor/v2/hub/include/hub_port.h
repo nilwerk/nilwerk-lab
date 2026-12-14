@@ -12,10 +12,14 @@
 #include "hub_ui_fsm.h"
 
 typedef struct {
-    /* BLE central (FR-D03, ADR-019 step 4): scan for the paired sensor, connect, read one line
-     * from its readings characteristic into buf (NUL-terminated).
-     * Returns the length (> 0), 0 when the sensor is not in range, or < 0 on a link error. */
+    /* BLE central (FR-D03, ADR-019 step 4, ADR-019 Amendment 14 Dec): connect to the paired sensor
+     * over the bonded, encrypted link and read the readings characteristic into buf (NUL-terminated).
+     * The sensor returns its oldest unacknowledged sample. Returns the length (> 0), 0 when the sensor
+     * is not in range or has no sample, or < 0 on a link error. */
     int (*read_line)(void *ctx, const char *sensor_id, char *buf, size_t cap);
+    /* Writes the ack for the sample with this ts. The hub calls it only after ingest succeeded.
+     * Returns 0 on success. */
+    int (*write_ack)(void *ctx, const char *sensor_id, uint32_t ts);
     void *ctx;
 } hub_ble_port_t;
 

@@ -9,6 +9,7 @@
 #include "ble_adv.h"
 #include "pairing.h"
 #include "readings_pack.h"
+#include "sample_buffer.h"
 #include "sensor_cycle.h"
 #include "uart_pair.h"
 
@@ -403,220 +404,248 @@ static void test_hold_repairs_when_bonded(void)
     CHECK(p.has_bond); /* old bond stays until replaced */
 }
 
-/* ---------- BLE readings advertisement (ADR-019a) ---------- */
+/* ---------- readings object (interfaces/hub-mqtt.md section 3, ADR-019 Amendment 14 Dec) ---------- */
 
-/* Fake BLE transport: records the last payload handed to set_adv_data. */
-typedef struct {
-    size_t calls;
-    size_t last_len;
-    char last[NWR_ADV_MAX_BYTES + 1];
-    int fail;
-} fake_ble_t;
-
-static int fake_set_adv_data(void *ctx, const char *data, size_t len)
-{
-    fake_ble_t *f = (fake_ble_t *)ctx;
-    f->calls++;
-    if (f->fail != 0 || len > NWR_ADV_MAX_BYTES) {
-        return -1;
-    }
-    memcpy(f->last, data, len);
-    f->last[len] = '\0';
-    f->last_len = len;
-    return 0;
-}
-
-static ble_adv_transport_t fake_transport(fake_ble_t *f)
-{
-    ble_adv_transport_t t;
-    t.ctx = f;
-    t.set_adv_data = fake_set_adv_data;
-    return t;
-}
-
-static ble_adv_msg_t full_adv(void)
-{
-    ble_adv_msg_t m;
-    m.sensor_id = "nw-0a1b2c3d4e5f";
-    m.values.moisture_pct_valid = true;
-    m.values.moisture_pct = 37;
-    m.values.moisture_raw_valid = true;
-    m.values.moisture_raw = 2310u;
-    m.values.temp_c_valid = true;
-    m.values.temp_tenths = 215;
-    m.values.rh_pct_valid = true;
-    m.values.rh_pct = 58u;
-    m.values.lux_valid = true;
-    m.values.lux = 1200u;
-    m.values.vbat_mv_valid = true;
-    m.values.vbat_mv = 3870u;
-    return m;
-}
-
-/* Every value not sent by the sensor: flags false, values left at 0 on purpose. */
-static ble_adv_msg_t all_missing_adv(void)
+static ble_adv_msg_t full_msg(void)
 {
     ble_adv_msg_t m;
     memset(&m, 0, sizeof m);
-    m.sensor_id = "nw-0a1b2c3d4e5f";
+    m.ts = 1765000000u;
+    m.values.moisture_pct_valid = true;
+    m.values.moisture_pct = 41;
+    m.values.moisture_raw_valid = true;
+    m.values.moisture_raw = 1900u;
+    m.values.temp_c_valid = true;
+    m.values.temp_tenths = 214;
+    m.values.rh_pct_valid = true;
+    m.values.rh_pct = 48u;
+    m.values.lux_valid = true;
+    m.values.lux = 320u;
+    m.values.vbat_mv_valid = true;
+    m.values.vbat_mv = 3920u;
     return m;
 }
 
-static void test_adv_golden_payload(void)
+static void test_obj_golden_line_matches_hub_mqtt(void)
 {
-    char buf[NWR_ADV_MAX_BYTES + 1];
-    ble_adv_msg_t m = full_adv();
-    const char *want =
-        "{\"sensor_id\":\"nw-0a1b2c3d4e5f\",\"moisture_pct\":37,\"moisture_raw\":2310,"
-        "\"temp_c\":21.5,\"rh_pct\":58,\"lux\":1200,\"vbat_mv\":3870}";
-    int n = ble_adv_pack(&m, buf, sizeof buf);
-    CHECK(n == (int)strlen(want));
-    CHECK(strcmp(buf, want) == 0);
-}
-
-/* ADR-019a: a reading the sensor did not send is null, never 0. */
-static void test_adv_null_stays_null_not_zero(void)
-{
-    char buf[NWR_ADV_MAX_BYTES + 1];
-    ble_adv_msg_t m = all_missing_adv();
-    int n = ble_adv_pack(&m, buf, sizeof buf);
+    char out[NWR_READING_MAX_BYTES + 1];
+    ble_adv_msg_t m = full_msg();
+    int n = ble_adv_pack(&m, out, sizeof out);
     CHECK(n > 0);
-    CHECK(strstr(buf, "\"moisture_pct\":null") != NULL);
-    CHECK(strstr(buf, "\"moisture_raw\":null") != NULL);
-    CHECK(strstr(buf, "\"temp_c\":null") != NULL);
-    CHECK(strstr(buf, "\"rh_pct\":null") != NULL);
-    CHECK(strstr(buf, "\"lux\":null") != NULL);
-    CHECK(strstr(buf, "\"vbat_mv\":null") != NULL);
-    CHECK(strstr(buf, ":0") == NULL);
-    CHECK(strstr(buf, ":0.0") == NULL);
+    CHECK(strcmp(out, "{\"v\":1,\"ts\":1765000000,\"moisture_pct\":41,\"moisture_raw\":1900,"
+                      "\"temp_c\":21.4,\"rh_pct\":48,\"lux\":320,\"vbat_mv\":3920}") == 0);
+    CHECK(n == (int)strlen(out));
 }
 
-/* Only the sensor's own zero is a 0; a missing reading next to it stays null. */
-static void test_adv_valid_zero_is_zero_missing_is_null(void)
+/* The object carries no sensor_id, forecast_h or fw: the hub knows the sensor from its store. */
+static void test_obj_has_no_hub_only_fields(void)
 {
-    char buf[NWR_ADV_MAX_BYTES + 1];
-    ble_adv_msg_t m = all_missing_adv();
-    m.values.moisture_pct_valid = true;
+    char out[NWR_READING_MAX_BYTES + 1];
+    ble_adv_msg_t m = full_msg();
+    CHECK(ble_adv_pack(&m, out, sizeof out) > 0);
+    CHECK(strstr(out, "sensor_id") == NULL);
+    CHECK(strstr(out, "forecast_h") == NULL);
+    CHECK(strstr(out, "\"fw\"") == NULL);
+}
+
+/* FR-D01: a reading not taken is null, never 0. A valid 0 stays 0. */
+static void test_obj_null_not_zero(void)
+{
+    char out[NWR_READING_MAX_BYTES + 1];
+    ble_adv_msg_t m;
+    memset(&m, 0, sizeof m);
+    m.ts = 1765000000u;
+    CHECK(ble_adv_pack(&m, out, sizeof out) > 0);
+    CHECK(strcmp(out, "{\"v\":1,\"ts\":1765000000,\"moisture_pct\":null,\"moisture_raw\":null,"
+                      "\"temp_c\":null,\"rh_pct\":null,\"lux\":null,\"vbat_mv\":null}") == 0);
+
+    m.values.moisture_pct_valid = true;      /* a real 0 % */
     m.values.moisture_pct = 0;
-    m.values.lux_valid = true;
-    m.values.lux = 0u;
-    CHECK(ble_adv_pack(&m, buf, sizeof buf) > 0);
-    CHECK(strstr(buf, "\"moisture_pct\":0,") != NULL);
-    CHECK(strstr(buf, "\"lux\":0,") != NULL);
-    CHECK(strstr(buf, "\"temp_c\":null") != NULL);
-    CHECK(strstr(buf, "\"vbat_mv\":null}") != NULL);
+    CHECK(ble_adv_pack(&m, out, sizeof out) > 0);
+    CHECK(strstr(out, "\"moisture_pct\":0,") != NULL);
 }
 
-/* The null-not-zero rule holds on the air path: what the transport receives. */
-static void test_adv_null_reaches_transport_as_null(void)
+static void test_obj_negative_temperature(void)
 {
-    fake_ble_t f;
-    ble_adv_transport_t t;
-    ble_adv_msg_t m = all_missing_adv();
-    int n;
+    char out[NWR_READING_MAX_BYTES + 1];
+    ble_adv_msg_t m;
+    memset(&m, 0, sizeof m);
+    m.ts = 1765000000u;
+    m.values.temp_c_valid = true;
+    m.values.temp_tenths = -5;
+    CHECK(ble_adv_pack(&m, out, sizeof out) > 0);
+    CHECK(strstr(out, "\"temp_c\":-0.5") != NULL);
+}
 
-    memset(&f, 0, sizeof f);
-    t = fake_transport(&f);
-    n = ble_adv_publish(&t, &m);
+static void test_obj_no_time_and_bad_args(void)
+{
+    char out[NWR_READING_MAX_BYTES + 1];
+    ble_adv_msg_t m = full_msg();
+    m.ts = 0u;                                /* the sensor has no time: refused */
+    CHECK(ble_adv_pack(&m, out, sizeof out) == NWR_ADV_ERR_ARG);
+    m = full_msg();
+    CHECK(ble_adv_pack(NULL, out, sizeof out) == NWR_ADV_ERR_ARG);
+    CHECK(ble_adv_pack(&m, NULL, sizeof out) == NWR_ADV_ERR_ARG);
+    CHECK(ble_adv_pack(&m, out, 0u) == NWR_ADV_ERR_ARG);
+}
+
+static void test_obj_too_small_buffer_refused(void)
+{
+    char out[16];
+    ble_adv_msg_t m = full_msg();
+    CHECK(ble_adv_pack(&m, out, sizeof out) == NWR_ADV_ERR_TOO_LONG);
+}
+
+/* ---------- sample buffer (FR-D04: 96 samples; ack-after-ingest, 14 Dec) ---------- */
+
+static sample_t mk_sample(uint32_t ts, int32_t moisture)
+{
+    sample_t s;
+    memset(&s, 0, sizeof s);
+    s.ts = ts;
+    s.values.moisture_pct_valid = true;
+    s.values.moisture_pct = moisture;
+    return s;
+}
+
+static void test_buf_empty(void)
+{
+    sample_buffer_t b;
+    sample_buffer_init(&b);
+    sample_t s;
+    CHECK(sample_buffer_oldest(&b, &s) == 0);
+    CHECK(sample_buffer_ack(&b, 1000u) == 0);
+    CHECK(b.count == 0u);
+}
+
+static void test_buf_fifo_and_ack_drops_up_to_ts(void)
+{
+    sample_buffer_t b;
+    sample_buffer_init(&b);
+    sample_t s;
+    sample_t x1 = mk_sample(1000u, 10), x2 = mk_sample(2000u, 20), x3 = mk_sample(3000u, 30);
+    CHECK(sample_buffer_push(&b, &x1) == 0);
+    CHECK(sample_buffer_push(&b, &x2) == 0);
+    CHECK(sample_buffer_push(&b, &x3) == 0);
+    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.ts == 1000u);
+    CHECK(sample_buffer_ack(&b, 0u) == 0);            /* nothing that old */
+    CHECK(sample_buffer_ack(&b, 2000u) == 2);         /* 1000 and 2000 */
+    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.ts == 3000u);
+    CHECK(sample_buffer_ack(&b, 9999u) == 1);         /* a later ack drops the rest */
+    CHECK(sample_buffer_oldest(&b, &s) == 0);
+}
+
+/* Reading does not drop: only an ack does. */
+static void test_buf_read_does_not_drop(void)
+{
+    sample_buffer_t b;
+    sample_buffer_init(&b);
+    sample_t x = mk_sample(1000u, 10), s;
+    CHECK(sample_buffer_push(&b, &x) == 0);
+    CHECK(sample_buffer_oldest(&b, &s) == 1);
+    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.ts == 1000u);
+    CHECK(b.count == 1u);
+}
+
+/* 96 slots: the 97th push drops the oldest and counts it. */
+static void test_buf_overflow_drops_oldest_and_counts(void)
+{
+    sample_buffer_t b;
+    sample_buffer_init(&b);
+    for (uint32_t i = 0; i < SAMPLE_BUF_CAP + 5u; i++) {
+        sample_t x = mk_sample(1000u + i * 900u, (int32_t)i);
+        CHECK(sample_buffer_push(&b, &x) == 0);
+    }
+    CHECK(b.count == SAMPLE_BUF_CAP);
+    CHECK(b.dropped == 5u);
+    sample_t s;
+    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.ts == 1000u + 5u * 900u);
+    CHECK(sample_buffer_push(&b, NULL) == -1);
+}
+
+/* ---------- sensor cycle and readings characteristic ---------- */
+
+typedef struct {
+    int rc;
+    bool soil;
+    bool light;
+} fake_source_t;
+
+static int fake_source_read(void *ctx, ble_adv_values_t *out)
+{
+    fake_source_t *s = (fake_source_t *)ctx;
+    if (s->rc < 0) {
+        return s->rc;
+    }
+    if (s->soil) {
+        out->moisture_pct_valid = true;
+        out->moisture_pct = 37;
+    }
+    if (s->light) {
+        out->lux_valid = true;
+        out->lux = 1200u;
+    }
+    return 0;
+}
+
+static sensor_source_t fake_source(fake_source_t *s)
+{
+    sensor_source_t src;
+    src.ctx = s;
+    src.read = fake_source_read;
+    return src;
+}
+
+/* A cycle stores a sample, the characteristic read returns it as the hub-mqtt object, and the
+ * missing light reading is null on the wire. */
+static void test_cycle_stores_and_reads_object(void)
+{
+    sample_buffer_t b;
+    sample_buffer_init(&b);
+    fake_source_t f = { 0, true, false };
+    sensor_source_t src = fake_source(&f);
+    char out[NWR_READING_MAX_BYTES + 1];
+    CHECK(sensor_cycle_sample(&src, &b, 1765000000u) == 0);
+    CHECK(b.count == 1u);
+    int n = sensor_readings_read(&b, out, sizeof out);
     CHECK(n > 0);
-    CHECK(f.calls == 1u);
-    CHECK(f.last_len == (size_t)n);
-    CHECK(strstr(f.last, "\"moisture_pct\":null") != NULL);
-    CHECK(strstr(f.last, "\"temp_c\":null") != NULL);
-    CHECK(strstr(f.last, "\"lux\":null") != NULL);
-    CHECK(strstr(f.last, ":0") == NULL);
+    CHECK(strstr(out, "\"ts\":1765000000") != NULL);
+    CHECK(strstr(out, "\"moisture_pct\":37") != NULL);
+    CHECK(strstr(out, "\"lux\":null") != NULL);
+    CHECK(strstr(out, "\"lux\":0") == NULL);
+    CHECK(b.count == 1u);                      /* the read did not drop it */
 }
 
-static void test_adv_sensor_id_format(void)
+/* Ack drops the sample; the next read returns the next one. */
+static void test_cycle_ack_then_next_sample(void)
 {
-    char buf[NWR_ADV_MAX_BYTES + 1];
-    ble_adv_msg_t m = full_adv();
-
-    m.sensor_id = "nw-0123456789ab";
-    CHECK(ble_adv_pack(&m, buf, sizeof buf) > 0);
-    CHECK(strstr(buf, "\"sensor_id\":\"nw-0123456789ab\"") != NULL);
-
-    m.sensor_id = "nw-0123456789a";     /* 11 hex */
-    CHECK(ble_adv_pack(&m, buf, sizeof buf) == NWR_ADV_ERR_ARG);
-    m.sensor_id = "nw-0123456789abc";   /* 13 hex */
-    CHECK(ble_adv_pack(&m, buf, sizeof buf) == NWR_ADV_ERR_ARG);
-    m.sensor_id = "nw-0123456789AB";    /* upper case */
-    CHECK(ble_adv_pack(&m, buf, sizeof buf) == NWR_ADV_ERR_ARG);
-    m.sensor_id = "xx-0123456789ab";    /* wrong prefix */
-    CHECK(ble_adv_pack(&m, buf, sizeof buf) == NWR_ADV_ERR_ARG);
-    m.sensor_id = "nw-0123456789ag";    /* not hex */
-    CHECK(ble_adv_pack(&m, buf, sizeof buf) == NWR_ADV_ERR_ARG);
-    m.sensor_id = "nw-0123456789\"b";   /* quote would break the JSON */
-    CHECK(ble_adv_pack(&m, buf, sizeof buf) == NWR_ADV_ERR_ARG);
-    m.sensor_id = NULL;
-    CHECK(ble_adv_pack(&m, buf, sizeof buf) == NWR_ADV_ERR_ARG);
+    sample_buffer_t b;
+    sample_buffer_init(&b);
+    fake_source_t f = { 0, true, true };
+    sensor_source_t src = fake_source(&f);
+    char out[NWR_READING_MAX_BYTES + 1];
+    CHECK(sensor_cycle_sample(&src, &b, 1765000000u) == 0);
+    CHECK(sensor_cycle_sample(&src, &b, 1765000900u) == 0);
+    CHECK(sensor_readings_read(&b, out, sizeof out) > 0);
+    CHECK(strstr(out, "\"ts\":1765000000") != NULL);
+    CHECK(sensor_readings_ack(&b, 1765000000u) == 1);
+    CHECK(sensor_readings_read(&b, out, sizeof out) > 0);
+    CHECK(strstr(out, "\"ts\":1765000900") != NULL);
+    CHECK(sensor_readings_ack(&b, 1765000900u) == 1);
+    CHECK(sensor_readings_read(&b, out, sizeof out) == 0);   /* empty: no sample to send */
 }
 
-static void test_adv_limits_and_buffer(void)
+static void test_cycle_failed_read_or_no_time_stores_nothing(void)
 {
-    char small[16];
-    char buf[NWR_ADV_MAX_BYTES + 1];
-    ble_adv_msg_t m = full_adv();
-    int n;
-
-    /* Output buffer too small: error, nothing written. */
-    memset(small, 'Z', sizeof small);
-    CHECK(ble_adv_pack(&m, small, sizeof small) == NWR_ADV_ERR_TOO_LONG);
-    CHECK(small[0] == 'Z' && small[sizeof small - 1] == 'Z');
-
-    /* Worst case values (widest digits, all sent) stay within the payload limit. */
-    m.values.moisture_pct = -2147483647;
-    m.values.temp_tenths = -400;
-    m.values.moisture_raw = 4294967295u;
-    m.values.rh_pct = 4294967295u;
-    m.values.lux = 4294967295u;
-    m.values.vbat_mv = 4294967295u;
-    n = ble_adv_pack(&m, buf, sizeof buf);
-    CHECK(n > 0 && (size_t)n <= NWR_ADV_MAX_BYTES);
-}
-
-static void test_adv_publish_errors(void)
-{
-    fake_ble_t f;
-    ble_adv_transport_t t;
-    ble_adv_msg_t m = full_adv();
-    ble_adv_transport_t none = {NULL, NULL};
-
-    memset(&f, 0, sizeof f);
-    t = fake_transport(&f);
-
-    f.fail = 1;
-    CHECK(ble_adv_publish(&t, &m) == NWR_ADV_ERR_TRANSPORT);
-    CHECK(f.calls == 1u);
-
-    f.fail = 0;
-    m.sensor_id = "nw-short";
-    CHECK(ble_adv_publish(&t, &m) == NWR_ADV_ERR_ARG);
-    CHECK(f.calls == 1u); /* bad payload never reaches the transport */
-
-    m.sensor_id = "nw-0a1b2c3d4e5f";
-    CHECK(ble_adv_publish(&t, NULL) == NWR_ADV_ERR_ARG);
-    CHECK(ble_adv_publish(NULL, &m) == NWR_ADV_ERR_ARG);
-    CHECK(ble_adv_publish(&none, &m) == NWR_ADV_ERR_ARG);
-}
-
-static void test_adv_pairing_untouched_by_adv_layer(void)
-{
-    /* Advertising a reading must not move the pairing state machine. */
-    pairing_t p;
-    fake_ble_t f;
-    ble_adv_transport_t t;
-    ble_adv_msg_t m = all_missing_adv();
-
-    memset(&f, 0, sizeof f);
-    t = fake_transport(&f);
-    sensor_pairing_init(&p, false);
-    pairing_button_down(&p, 0u);
-    pairing_tick(&p, PAIR_HOLD_MS);
-    CHECK(p.state == PAIR_MODE);
-    CHECK(ble_adv_publish(&t, &m) > 0);
-    CHECK(p.state == PAIR_MODE);
-    CHECK(!p.has_bond);
+    sample_buffer_t b;
+    sample_buffer_init(&b);
+    fake_source_t f = { -1, true, true };
+    sensor_source_t src = fake_source(&f);
+    CHECK(sensor_cycle_sample(&src, &b, 1765000000u) < 0);
+    CHECK(b.count == 0u);
+    f.rc = 0;
+    CHECK(sensor_cycle_sample(&src, &b, 0u) == NWR_ADV_ERR_ARG);
+    CHECK(b.count == 0u);
 }
 
 /* ---------- serial pair command over UART (A-215 item 5, A-215 (2)) ---------- */
@@ -739,67 +768,6 @@ static void test_uart_split_and_overflow_lines(void)
     CHECK(p.state == PAIR_MODE);
 }
 
-/* ---------- sensor readings cycle (ADR-019a decision 3, FR-D01) ---------- */
-
-typedef struct {
-    int reads;
-    int rc;
-    bool soil;   /* soil probe taken */
-    bool light;  /* light sensor taken */
-} fake_source_t;
-
-static int fake_source_read(void *ctx, ble_adv_values_t *out)
-{
-    fake_source_t *s = (fake_source_t *)ctx;
-    s->reads++;
-    if (s->rc < 0) {
-        return s->rc;
-    }
-    if (s->soil) {
-        out->moisture_pct_valid = true;
-        out->moisture_pct = 37;
-    }
-    if (s->light) {
-        out->lux_valid = true;
-        out->lux = 1200u;
-    }
-    return 0;
-}
-
-static sensor_source_t fake_source(fake_source_t *s)
-{
-    sensor_source_t src;
-    src.ctx = s;
-    src.read = fake_source_read;
-    return src;
-}
-
-static void test_cycle_missing_reading_is_null_on_air(void)
-{
-    fake_source_t s = { 0, 0, true, false };          /* no light sensor taken */
-    sensor_source_t src = fake_source(&s);
-    fake_ble_t f = {0};
-    ble_adv_transport_t t = fake_transport(&f);
-    int n = sensor_cycle_advertise(&src, &t, "nw-0a1b2c3d4e5f");
-    CHECK(n > 0);
-    CHECK(f.calls == 1);
-    CHECK(strstr(f.last, "\"moisture_pct\":37") != NULL);
-    CHECK(strstr(f.last, "\"lux\":null") != NULL);     /* missing is null, never 0 */
-    CHECK(strstr(f.last, "\"sensor_id\":\"nw-0a1b2c3d4e5f\"") != NULL);
-}
-
-static void test_cycle_source_failure_advertises_nothing(void)
-{
-    fake_source_t s = { 0, -1, true, true };
-    sensor_source_t src = fake_source(&s);
-    fake_ble_t f = {0};
-    ble_adv_transport_t t = fake_transport(&f);
-    CHECK(sensor_cycle_advertise(&src, &t, "nw-0a1b2c3d4e5f") == -1);
-    CHECK(f.calls == 0);
-    CHECK(sensor_cycle_advertise(&src, &t, NULL) == NWR_ADV_ERR_ARG);
-    CHECK(f.calls == 0);
-}
-
 int main(void)
 {
     printf("V2 sensor host tests\n");
@@ -813,12 +781,23 @@ int main(void)
     RUN(test_bad_device_id_rejected);
     RUN(test_out_of_range_reading_packed_as_value);
     RUN(test_init_states);
+    RUN(test_obj_golden_line_matches_hub_mqtt);
+    RUN(test_obj_has_no_hub_only_fields);
+    RUN(test_obj_null_not_zero);
+    RUN(test_obj_negative_temperature);
+    RUN(test_obj_no_time_and_bad_args);
+    RUN(test_obj_too_small_buffer_refused);
+    RUN(test_buf_empty);
+    RUN(test_buf_fifo_and_ack_drops_up_to_ts);
+    RUN(test_buf_read_does_not_drop);
+    RUN(test_buf_overflow_drops_oldest_and_counts);
+    RUN(test_cycle_stores_and_reads_object);
+    RUN(test_cycle_ack_then_next_sample);
+    RUN(test_cycle_failed_read_or_no_time_stores_nothing);
     RUN(test_uart_init_sets_115200);
     RUN(test_uart_pair_command_enters_pair_mode);
     RUN(test_uart_other_lines_do_nothing);
     RUN(test_uart_split_and_overflow_lines);
-    RUN(test_cycle_missing_reading_is_null_on_air);
-    RUN(test_cycle_source_failure_advertises_nothing);
     RUN(test_hold_3s_enters_pair_mode);
     RUN(test_hold_released_at_3s_without_tick_enters_pair_mode);
     RUN(test_short_press_does_not_enter_pair_mode);
@@ -831,14 +810,6 @@ int main(void)
     RUN(test_hub_pairing_flow_to_bonded);
     RUN(test_hub_pairing_not_undone_by_timeout);
     RUN(test_hold_repairs_when_bonded);
-    RUN(test_adv_golden_payload);
-    RUN(test_adv_null_stays_null_not_zero);
-    RUN(test_adv_valid_zero_is_zero_missing_is_null);
-    RUN(test_adv_null_reaches_transport_as_null);
-    RUN(test_adv_sensor_id_format);
-    RUN(test_adv_limits_and_buffer);
-    RUN(test_adv_publish_errors);
-    RUN(test_adv_pairing_untouched_by_adv_layer);
 
     printf("\ntests: %d run, %d failed; checks: %d run, %d failed\n", g_tests,
            g_failed_tests, g_checks, g_failed_checks);

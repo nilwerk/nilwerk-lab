@@ -56,22 +56,26 @@ sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t
                                    char *scratch, size_t scratch_cap) {
     if (!port || !client || !pairing || !fw || !scratch || scratch_cap == 0) return SYNC_ERR_ARG;
     const hub_sensor_t *e = pairing_get(pairing, slot);
-    if (!e || !port->ble.read_line || !port->clock.unix_now) return SYNC_ERR_ARG;
+    if (!e || !port->ble.read_line || !port->ble.write_ack) return SYNC_ERR_ARG;
 
-    /* FR-D03: connect to the paired sensor by its stored nw- id, read one readings line. */
+    /* FR-D03: the bonded, encrypted link to the paired sensor; read its oldest unacked sample. */
     char line[HUB_LINK_MAX_BYTES + 1];
     int n = port->ble.read_line(port->ble.ctx, e->sensor_id, line, sizeof line);
     if (n == 0) return SYNC_NO_DATA;
     if (n < 0) return SYNC_ERR_LINK;
 
+    uint32_t ts = 0;
     hub_readings_t readings;
-    char id[HUB_SENSOR_ID_BUF];
-    if (hub_link_parse(line, &readings, id, sizeof id) != 0) return SYNC_ERR_LINK;
-    if (strcmp(id, e->sensor_id) != 0) return SYNC_ERR_LINK; /* another sensor answered: send nothing */
+    if (hub_link_parse(line, &ts, &readings) != 0) return SYNC_ERR_LINK;
+    if (ts < HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;   /* the sensor's time is not usable yet */
 
-    /* The sensor has no clock: the hub stamps the sample with its SNTP time (ADR-019a decision 3). */
-    uint32_t now = port->clock.unix_now(port->clock.ctx);
-    if (now < HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;
-    hub_sample_t s = { now, readings };
-    return hub_sync_post_batch(client, e->sensor_id, &s, 1, "scheduled", fw, now, scratch, scratch_cap);
+    uint32_t now = port->clock.unix_now ? port->clock.unix_now(port->clock.ctx) : 0u;
+    if (now < HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;  /* sent_at needs SNTP */
+    hub_sample_t s = { ts, readings };
+    sync_result_t r = hub_sync_post_batch(client, e->sensor_id, &s, 1, "scheduled", fw, now, scratch, scratch_cap);
+    if (r != SYNC_OK) return r;                             /* no ack: the sensor keeps the sample */
+
+    /* Ack-after-ingest: only a 2xx from the cloud lets the sensor drop this sample. */
+    if (port->ble.write_ack(port->ble.ctx, e->sensor_id, ts) != 0) return SYNC_ERR_LINK;
+    return SYNC_OK;
 }
