@@ -1,6 +1,6 @@
 # ADR-019: V2 demo hub (ESP32-S3) and BLE plant sensor (CH571F)
 
-Status: Accepted for the V2 one-week demo (owner decisions A-190 to A-195, 5 Dec 2026) · Date: 2026-12-05 · Deciders: Arsany (owner), Theo
+Status: Accepted for the V2 one-week demo (owner decisions A-190 to A-195, 5 Dec 2026); pairing `sensor_id` amended 14 Dec 2026 (A-226, see the last section) · Date: 2026-12-05 · Deciders: Arsany (owner), Theo
 Scope: V2 demo hardware and firmware only. ADR-001 to ADR-018 keep governing the v1 device. Whether V2 replaces v1 is open (risk R-7).
 
 ## Context
@@ -24,7 +24,7 @@ Pairing is started on the sensor (button or serial) and completed on the hub.
 1. **Sensor pair mode.** Either (a) hold the sensor button for 3 s, or (b) send the pair command on the sensor's local USB serial port. Serial is local only: it has no network path, and it is for bench and demo use. Pair mode advertises NUS for a fixed window (proposed 60 s, firmware constant). The button is SW1, which is also the CH571F boot strap (PB22 low at power-up): the 3 s hold is read only after boot completes (V2.md gap 4).
 2. **Hub starts pairing on the OLED touch screen** ("Add sensor"). The hub scans, connects to the sensor's NUS service and starts LE Secure Connections pairing with bonding.
 3. **Passkey confirmation (proposed, inside A-191).** The hub shows a 6-digit passkey on the OLED; the user confirms it by touch on the hub. "Just Works" pairing is not allowed, because it gives no protection against a man in the middle on the link.
-4. **Bond.** Both sides store the bond keys. The hub assigns a local `sensor_id` and stores it with the bond in its NVS. Re-pairing replaces the bond. Unpair on the hub deletes the bond and `sensor_id`; the sensor clears its copy on unpair or factory reset.
+4. **Bond.** Both sides store the bond keys. The hub stores the sensor's own id with the bond in its NVS (superseded: the hub no longer assigns a local `sensor_id`, see Amendment A-226 below). Re-pairing replaces the bond. Unpair on the hub deletes the bond and `sensor_id`; the sensor clears its copy on unpair or factory reset.
 5. **Token to the hub.** The hub's cloud device token comes from the existing claim flow (ADR-002: app issues a one-time claim token, hub presents it on first `/ingest`, receives its token per ADR-004). Sensor pairing makes no cloud call and issues no sensor token.
 6. **End.** Pairing ends on success, on the 60 s window expiring, or on touch cancel on the hub. Only one sensor pairs at a time.
 
@@ -69,3 +69,16 @@ These are decisions by the owner, recorded here so the Requirements doc can be u
 - **R-5 Flash encryption and token storage on the V2 hub** are not decided. Needed before any customer unit.
 - **R-6 Battery life of the V2 sensor** (CR2032 target) is not measured; the demo does not claim NFR-01.
 - **R-7 Numbering and scope.** The owner's brief named this file ADR-009, but ADR-009 already exists (OTA). This record uses ADR-019. Whether V2 replaces the v1 device is open.
+
+## Amendment (A-226, 14 Dec 2026): the sensor's own nw- id, not a local sensor_id
+Author: Theo (System Architect). Decision: Arsany, 14 Dec 2026, A-226 option (a). A-226 is not in the repo; the decision text is taken from the owner's answer.
+Supersedes: ADR-019 pairing step 4, where the hub assigns a local `sensor_id` (uint32). Does not change ADR-019a, which stays as accepted.
+
+1. **Pairing stores the sensor's id.** At pairing the hub stores, with the bond, the sensor's own id as the sensor reports it: `nw-` plus 12 lower-case hex, taken from the sensor's advertisement. The format is the one `projects/plant-monitor/v2/sensor/src/ble_adv.c` checks (`sensor_id_ok`). The hub assigns no local id. The type changes from uint32 to this string.
+2. **Posts unchanged.** The value stored at pairing is the `sensor_id` the hub posts. ADR-019a decision 2 still applies: it must equal the `hw_id` of the token's device, else `403 device_mismatch`.
+3. **Unpair and re-pair** work as in ADR-019 step 4: the bond and the stored id are deleted together.
+4. **Requirement basis.** FR-D03 is cited for the sensor-to-hub link under A-191 (ADR-019, Requirements touched). The FR-D03 text in `projects/plant-monitor/tests/acceptance-matrix.md` (and `docs/traceability.md`) describes phone-to-device setup and does not mention hub or sensor pairing, so the id rule above rests on A-226, not on FR-D03's text. Requirements v0.1 is a Google Doc not in the repo; its FR-D03 wording was not checked here.
+5. **Open points (not decided here).**
+   - Transport for the id. ADR-019 decision 1 uses NUS for the sensor-to-hub link, not advertising (A-191). `ble_adv.c` is the sensor's readings advertisement. Whether the id is read over the NUS link or from an advertisement needs Arsany's confirmation.
+   - Posting still needs the sensor's own token (ADR-019a open point O-1, needs Arsany).
+   - Code: `projects/plant-monitor/v2/hub/src/hub_pairing.c` still uses uint32 `sensor_id`. Mira's change in PR #344 (hub_pairing) follows this amendment. No code is changed here.
