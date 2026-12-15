@@ -57,7 +57,7 @@ check(re.search(r"MAX_BODY_BYTES = 64 \* 1024", lib) is not None and "64 KiB" in
 hw = oa["paths"]["/device-claim"]["post"]["requestBody"]["content"]["application/json"]["schema"]["properties"]["hw_id"]["pattern"]
 check(f"/{hw}/" in han, "hw_id pattern in code == spec")
 props = oa["paths"]["/device-claim"]["post"]["requestBody"]["content"]["application/json"]["schema"]["properties"]
-check(set(re.search(r'\["hw_id", "claim_token", "name", "fw"\]', han) and props.keys()) == {"hw_id", "claim_token", "name", "fw"}, "device-claim request properties == spec")
+check(set(re.search(r'\["hw_id", "claim_token", "name", "fw", "sensors"\]', han) and props.keys()) == {"hw_id", "claim_token", "name", "fw", "sensors"}, "device-claim request properties == spec")
 check(f'maxLength' in json.dumps(props["name"]) and props["name"]["maxLength"] == 80 and "b.name.length > 80" in han, "name maxLength 80")
 claim_req = oa["paths"]["/device-claim"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]["required"]
 check(all(re.search(r"\b%s\b" % k, body_of("handleDeviceClaim")) for k in claim_req), f"/device-claim 200 fields {claim_req} are produced")

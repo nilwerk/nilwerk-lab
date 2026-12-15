@@ -57,6 +57,10 @@ paths:
         - hw_id known and owned by the SAME user (factory reset, FR-D07) -> credential rotated.
         - hw_id owned by ANOTHER user -> 409 device_owned; the owner must release it first.
         The device token (32 random bytes, hex) is returned ONCE; only its SHA-256 is stored (ADR-004).
+        7.7 (ADR-019 step 5, A-232 option a): a hub may send `sensors`, the hw_id of each sensor paired on it (1 to 16, unique, not the hub's own).
+        Then the claim also creates each sensor's device row (owner = token user, same rules as above) and returns one device token per sensor
+        in `sensors`, next to the hub's own. Any refusal (e.g. a sensor owned by another user) refuses the whole claim, and the claim token stays unused.
+        Still open (ADR-019 step 5): how a sensor paired after the claim gets its token.
       security: []
       requestBody:
         required: true
@@ -71,6 +75,13 @@ paths:
                 claim_token: { type: string }
                 name: { type: string, maxLength: 80, description: "Device name entered in the app (UC-02)" }
                 fw: { type: string, maxLength: 32 }
+                sensors:
+                  type: array
+                  minItems: 1
+                  maxItems: 16
+                  uniqueItems: true
+                  description: "7.7 / ADR-019 step 5: hw_id of each sensor paired on this hub. Omitted = no sensor tokens (v1 devices)."
+                  items: { type: string, pattern: "^nw-[0-9a-f]{12}$" }
       responses:
         "200":
           description: Claimed
@@ -84,6 +95,15 @@ paths:
                   device_token: { type: string, pattern: "^[0-9a-f]{64}$", description: "Shown once; store in NVS" }
                   server_time: { type: integer, description: "Unix seconds" }
                   config: { $ref: "#/components/schemas/DeviceConfig" }
+                  sensors:
+                    type: array
+                    description: "7.7: present only when the request sent `sensors`; same order. Each token shown once; store in the hub's NVS under its hw_id."
+                    items:
+                      type: object
+                      required: [hw_id, device_token]
+                      properties:
+                        hw_id: { type: string, pattern: "^nw-[0-9a-f]{12}$" }
+                        device_token: { type: string, pattern: "^[0-9a-f]{64}$" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { description: "claim_token unknown, expired or already used (error: claim_token_invalid)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "error: device_owned", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

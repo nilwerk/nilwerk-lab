@@ -20,7 +20,15 @@ export async function handleClaimToken(req: Request, deps: Deps): Promise<Respon
   return json(201, { claim_token: token, expires_at: d.expires_at });
 }
 
-/** POST /device-claim (device, claim token in body): FR-D03, FR-A03, FR-A08, NFR-06. Device token = 32 random bytes hex, shown once. */
+/** Sensors a hub may claim with its own claim (ADR-019 step 5). Our proposal, to be confirmed in review: the hub has a few sensors. */
+export const MAX_CLAIM_SENSORS = 16;
+
+/**
+ * POST /device-claim (device, claim token in body): FR-D03, FR-A03, FR-A08, NFR-06. Device token = 32 random bytes hex, shown once.
+ * 7.7 / ADR-019 step 5 (A-232, option a): a hub may also send `sensors`, the hw_id of each sensor paired on it. Then the 200 response
+ * carries one `device_token` per sensor (`sensors: [{hw_id, device_token}]`, request order), next to the hub's own token. Each token
+ * is random, and only its SHA-256 goes to the database (ADR-004). Without `sensors` the call is unchanged (device_claim).
+ */
 export async function handleDeviceClaim(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== "POST") return methodNotAllowed();
   const r = await readJson(req);
@@ -28,23 +36,48 @@ export async function handleDeviceClaim(req: Request, deps: Deps): Promise<Respo
   const b = r.body as Record<string, unknown>;
   const bad = (m: string) => err(400, "bad_request", m);
   if (typeof b !== "object" || b === null || Array.isArray(b)) return bad("body must be an object");
-  const extra = Object.keys(b).find((k) => !["hw_id", "claim_token", "name", "fw"].includes(k));
+  const extra = Object.keys(b).find((k) => !["hw_id", "claim_token", "name", "fw", "sensors"].includes(k));
   if (extra) return bad(`unknown property '${extra}'`);
   if (typeof b.hw_id !== "string" || !/^nw-[0-9a-f]{12}$/.test(b.hw_id)) return bad("hw_id must match ^nw-[0-9a-f]{12}$");
   if (typeof b.claim_token !== "string" || b.claim_token.length < 1 || b.claim_token.length > 128) return bad("claim_token is required");
   if (typeof b.fw !== "string" || b.fw.length > 32) return bad("fw must be a string of at most 32 chars");
   if ("name" in b && (typeof b.name !== "string" || b.name.length > 80)) return bad("name must be a string of at most 80 chars");
+  let sensorIds: string[] | null = null;
+  if ("sensors" in b) {
+    const s = b.sensors;
+    if (!Array.isArray(s) || s.length < 1 || s.length > MAX_CLAIM_SENSORS) return bad(`sensors must be an array of 1 to ${MAX_CLAIM_SENSORS} hw_id strings`);
+    if (!s.every((x) => typeof x === "string" && /^nw-[0-9a-f]{12}$/.test(x))) return bad("each sensors item must match ^nw-[0-9a-f]{12}$");
+    if (new Set(s).size !== s.length) return bad("sensors must not repeat an hw_id");
+    if (s.includes(b.hw_id)) return bad("a sensor cannot be the hub itself");
+    sensorIds = s as string[];
+  }
   const token = toHex(deps.randomBytes(32));
-  const { data, error } = await deps.rpc("device_claim", {
-    p_claim_hash: await sha256Hex(b.claim_token), p_token_hash: await sha256Hex(token),
-    p_hw_id: b.hw_id, p_name: (b.name as string | undefined) ?? null, p_fw: b.fw,
+  const claimHash = await sha256Hex(b.claim_token);
+  const name = (b.name as string | undefined) ?? null;
+  if (sensorIds === null) {
+    const { data, error } = await deps.rpc("device_claim", {
+      p_claim_hash: claimHash, p_token_hash: await sha256Hex(token), p_hw_id: b.hw_id, p_name: name, p_fw: b.fw,
+    });
+    if (error || !data) return internal();
+    const d = data as { error?: string; device_id?: string; server_time?: number; config?: unknown };
+    if (d.error === "claim_token_invalid") return err(401, "claim_token_invalid", "claim token unknown, expired or already used");
+    if (d.error === "device_owned") return err(409, "device_owned", "release the device in its current account first");
+    if (d.error || !d.device_id) return internal();
+    return json(200, { device_id: d.device_id, device_token: token, server_time: d.server_time, config: d.config });
+  }
+  // One token per sensor, generated and hashed here; the plaintext tokens never reach the database (ADR-004).
+  const sensorTokens = sensorIds.map((hw) => ({ hw_id: hw, device_token: toHex(deps.randomBytes(32)) }));
+  const sensorRows = await Promise.all(sensorTokens.map(async (s) => ({ hw_id: s.hw_id, token_hash: await sha256Hex(s.device_token) })));
+  // Contract for the pending SQL function (not in the repo yet, see the PR): one transaction, so a refusal of any sensor leaves the claim token unused.
+  const { data, error } = await deps.rpc("device_claim_sensors", {
+    p_claim_hash: claimHash, p_token_hash: await sha256Hex(token), p_hw_id: b.hw_id, p_name: name, p_fw: b.fw, p_sensors: sensorRows,
   });
   if (error || !data) return internal();
   const d = data as { error?: string; device_id?: string; server_time?: number; config?: unknown };
   if (d.error === "claim_token_invalid") return err(401, "claim_token_invalid", "claim token unknown, expired or already used");
-  if (d.error === "device_owned") return err(409, "device_owned", "release the device in its current account first");
+  if (d.error === "device_owned") return err(409, "device_owned", "release the device (hub or sensor) in its current account first");
   if (d.error || !d.device_id) return internal();
-  return json(200, { device_id: d.device_id, device_token: token, server_time: d.server_time, config: d.config });
+  return json(200, { device_id: d.device_id, device_token: token, server_time: d.server_time, config: d.config, sensors: sensorTokens });
 }
 
 /**
