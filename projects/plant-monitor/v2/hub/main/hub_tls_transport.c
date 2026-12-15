@@ -3,9 +3,9 @@
 #include <stdbool.h>
 #include <string.h>
 
-#include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "hub_http_policy.h"
+#include "nw_ingest_ca.h"   /* the one pinned CA (v1 firmware/components/upload), same PEM as v1 */
 
 #define HUB_HTTP_TIMEOUT_MS 15000
 
@@ -36,6 +36,7 @@ static int https_post(const char *url, const char *bearer_token, const char *bod
 {
     if (resp_len) *resp_len = 0;
     if (!hub_url_https_ok(url) || !body || body_len == 0) return -1;     /* TLS only, no plaintext fallback */
+    if (!hub_pin_pem_ok(NW_INGEST_CA_PEM)) return -1;                    /* empty pin: refuse, no bundle fallback (ADR-004) */
 
     char auth[160];
     if (bearer_token && hub_bearer_header(auth, sizeof auth, bearer_token) < 0) return -1;
@@ -45,7 +46,7 @@ static int https_post(const char *url, const char *bearer_token, const char *bod
         .url = url,
         .method = HTTP_METHOD_POST,
         .transport_type = HTTP_TRANSPORT_OVER_SSL,
-        .crt_bundle_attach = esp_crt_bundle_attach,   /* verifies the server certificate against the bundle */
+        .cert_pem = NW_INGEST_CA_PEM,                 /* pinned CA only: the sole trust anchor, no certificate bundle */
         .timeout_ms = HUB_HTTP_TIMEOUT_MS,
         .disable_auto_redirect = true,                /* a redirect would carry the token to another host */
         .event_handler = on_event,

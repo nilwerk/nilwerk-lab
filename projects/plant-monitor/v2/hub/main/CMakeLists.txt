@@ -17,5 +17,5 @@ idf_component_register(
          "../src/hub_reading_json.c"
          "../src/hub_sync.c"
          "../src/hub_ui_fsm.c"
-    INCLUDE_DIRS "." "../include"
+    INCLUDE_DIRS "." "../include" "../../../firmware/components/upload/include"
     REQUIRES nvs_flash esp_http_client esp-tls mbedtls)

@@ -18,7 +18,7 @@ add_executable(test_hub
   ${HUB}/src/hub_http_policy.c
   ${HUB}/src/hub_link.c
   ${HUB}/src/hub_sync.c)
-target_include_directories(test_hub PRIVATE ${HUB}/include)
+target_include_directories(test_hub PRIVATE ${HUB}/include ${HUB}/../../firmware/components/upload/include)
 target_compile_options(test_hub PRIVATE -Wall -Wextra -Werror)
 if(NOT MSVC)
   target_compile_options(test_hub PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=undefined)

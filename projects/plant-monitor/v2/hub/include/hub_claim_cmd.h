@@ -17,6 +17,7 @@ typedef struct {
     const char *base_url;   /* "https://host", from the build config; no secret */
     const char *hub_hw_id;  /* the hub's own "nw-" id */
     const char *fw;
+    bool store_ready;       /* hub_nvs_tokens_init succeeded; false (default) refuses the claim before the token is spent */
 } hub_claim_ctx_t;
 
 /* True when the line starts with the word "claim" (so the caller knows which handler to use). */

@@ -47,7 +47,8 @@ claim_result_t hub_claim_cmd_handle(const hub_claim_ctx_t *ctx, const hub_pairin
                 if (tl > 0 && tl <= HUB_CLAIM_TOKEN_MAX) {
                     memcpy(token, t, tl);
                     token[tl] = '\0';
-                    if (hub_join_url(url, sizeof url, ctx->base_url, "/device-claim") < 0) r = CLAIM_ERR_INSECURE;
+                    if (!ctx->store_ready) r = CLAIM_ERR_STORE;      /* no store: the one-time claim token must not be spent */
+                    else if (hub_join_url(url, sizeof url, ctx->base_url, "/device-claim") < 0) r = CLAIM_ERR_INSECURE;
                     else r = hub_claim_run(ctx->transport, ctx->store, url, ctx->hub_hw_id, token, ctx->fw, pairing, resp, resp_cap);
                 }
             }

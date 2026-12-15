@@ -43,3 +43,10 @@ int hub_join_url(char *out, size_t cap, const char *base, const char *path) {
     if (n < 0 || (size_t)n >= cap) { out[0] = '\0'; return -1; }
     return n;
 }
+
+bool hub_pin_pem_ok(const char *pem) {
+    static const char b[] = "-----BEGIN CERTIFICATE-----";
+    static const char e[] = "-----END CERTIFICATE-----";
+    if (!pem || strncmp(pem, b, sizeof b - 1u) != 0) return false;
+    return strstr(pem + sizeof b - 1u, e) != NULL;
+}
