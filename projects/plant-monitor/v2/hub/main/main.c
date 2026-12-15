@@ -1,8 +1,10 @@
 /* V2 hub app, ESP32-S3 (A-211). The pure-C hub logic from ../src is linked unchanged.
  * Wired here: the USB-Serial/JTAG console (A-220) with the "pair" command (hub_pair_cmd) and the
  * "claim <token>" command (hub_claim_cmd) over the TLS transport (hub_tls_transport) and the NVS token store.
- * STUBBED (not wired): the BLE adapter (scan, bond, encrypted read), Wi-Fi join, OLED and touch, SNTP,
- * and the poll loop that would call hub_sync_poll_sensor_tok. */
+ * The status view (hub_ui_view, driven by hub_ui_fsm) draws through an OLED port. The display driver is not
+ * written, so the port mirrors each row to the console as "[oled] <row>: <text>".
+ * STUBBED (not wired): the BLE adapter (scan, bond, encrypted read), Wi-Fi join, the OLED driver and touch,
+ * SNTP, and the poll loop that would call hub_sync_poll_sensor_tok. */
 #include <stdio.h>
 #include <string.h>
 
@@ -17,6 +19,7 @@
 #include "hub_port.h"
 #include "hub_sensor_id.h"
 #include "hub_tls_transport.h"
+#include "hub_ui_view.h"
 
 static const char *TAG = "hub";
 
@@ -27,6 +30,19 @@ static int stub_pair_read_id(void *ctx, char *id_out)
     (void)ctx;
     (void)id_out;
     return -1;
+}
+
+/* Console mirror of the OLED until the SSD1306 driver exists (needs the dev board). */
+static int console_show_line(void *ctx, unsigned row, const char *text)
+{
+    (void)ctx;
+    printf("[oled] %u: %s\n", row, text);
+    return 0;
+}
+
+static void draw(const hub_oled_port_t *oled, ui_state_t st, const hub_view_model_t *m)
+{
+    if (hub_view_render(oled, st, m) != 0) ESP_LOGW(TAG, "view render failed");
 }
 
 void app_main(void)
@@ -54,6 +70,11 @@ void app_main(void)
         .fw = "0.1.0-dev",
     };
 
+    const hub_oled_port_t oled = { console_show_line, NULL };
+    hub_view_model_t view = { .pairing = &pairing };        /* wifi_up, clock_synced: stubs, so false */
+    ui_state_t ui = UI_HOME;
+    draw(&oled, ui, &view);
+
     ESP_LOGI(TAG, "hub start: %u sensors paired; console commands: pair, claim <token>", (unsigned)pairing_count(&pairing));
 
     char line[HUB_CLAIM_CMD_MAX_LINE + 4u];
@@ -70,11 +91,17 @@ void app_main(void)
             strcpy(line, "?");
         }
         if (hub_claim_cmd_is_claim(line)) {
-            (void)hub_claim_cmd_handle(&claim, &pairing, line, resp, sizeof resp, reply, sizeof reply);
+            if (hub_claim_cmd_handle(&claim, &pairing, line, resp, sizeof resp, reply, sizeof reply) == CLAIM_OK)
+                view.claimed = true;
         } else {
             int ui_ev = -1;
+            /* The console stands in for the touch taps: Sensors, then Pair, before the blocking pairing read. */
+            ui = ui_next(ui_next(UI_HOME, UI_EV_TAP_SENSORS), UI_EV_TAP_PAIR);
+            draw(&oled, ui, &view);
             (void)hub_pair_cmd_handle(&port, &pairing, line, reply, sizeof reply, &ui_ev);
+            ui = ui_ev >= 0 ? ui_next(ui, (ui_event_t)ui_ev) : UI_SENSOR_LIST;
         }
+        draw(&oled, ui, &view);
         memset(line, 0, sizeof line);                    /* the line may hold a claim token */
         printf("%s\n", reply);
     }

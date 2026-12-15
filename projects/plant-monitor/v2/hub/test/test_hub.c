@@ -16,6 +16,7 @@
 #include "hub_sensor_id.h"
 #include "hub_sync.h"
 #include "hub_ui_fsm.h"
+#include "hub_ui_view.h"
 
 static int g_pass = 0;
 static int g_fail = 0;
@@ -1503,6 +1504,134 @@ static void test_claim_cmd_refusals(void) {
     CHECK(strcmp(reply, "err device_owned") == 0);
 }
 
+
+/* ---- minimal OLED view driven by the UI state machine (AC-09) ---- */
+
+typedef struct {
+    char row[HUB_OLED_ROWS + 2][64];
+    int writes;
+    int fail_row;               /* -1 = never */
+} fake_oled_t;
+
+static int fake_show_line(void *ctx, unsigned r, const char *text) {
+    fake_oled_t *o = (fake_oled_t *)ctx;
+    if (r >= HUB_OLED_ROWS) return -1;                    /* a write past the display */
+    if (o->fail_row >= 0 && (unsigned)o->fail_row == r) return -1;
+    o->writes++;
+    snprintf(o->row[r], sizeof o->row[r], "%s", text);
+    return 0;
+}
+
+static void oled_init(fake_oled_t *o, hub_oled_port_t *port) {
+    memset(o, 0, sizeof *o);
+    for (unsigned i = 0; i < HUB_OLED_ROWS + 2; i++) strcpy(o->row[i], "STALE");
+    o->fail_row = -1;
+    port->show_line = fake_show_line;
+    port->ctx = o;
+}
+
+static void test_view_home_shows_status(void) {
+    fake_oled_t o; hub_oled_port_t port; hub_view_model_t m;
+    oled_init(&o, &port);
+    hub_pairing_t p; pairing_init(&p);
+    CHECK(pairing_add(&p, C_S1) == PAIR_OK);
+    memset(&m, 0, sizeof m);
+    m.pairing = &p;
+    CHECK(hub_view_render(&port, UI_HOME, &m) == 0);
+    CHECK(strcmp(o.row[1], "Sensors: 1") == 0);
+    CHECK(strcmp(o.row[2], "Wi-Fi: down") == 0);
+    CHECK(strcmp(o.row[3], "Clock: no time") == 0);
+    CHECK(strcmp(o.row[4], "Cloud: not claimed") == 0);
+    CHECK(o.writes == (int)HUB_OLED_ROWS);                /* every row written: no stale text */
+    for (unsigned i = 0; i < HUB_OLED_ROWS; i++) CHECK(strlen(o.row[i]) <= HUB_OLED_COLS);
+    m.wifi_up = true; m.clock_synced = true; m.claimed = true;
+    CHECK(hub_view_render(&port, UI_HOME, &m) == 0);
+    CHECK(strcmp(o.row[2], "Wi-Fi: up") == 0 && strcmp(o.row[3], "Clock: synced") == 0 && strcmp(o.row[4], "Cloud: claimed") == 0);
+}
+
+/* AC-09: a missing reading shows "no data", never 0; a valid 0 stays 0; an out-of-range value is not shown as a number. */
+static void test_view_list_no_data_not_zero(void) {
+    fake_oled_t o; hub_oled_port_t port; hub_view_model_t m;
+    oled_init(&o, &port);
+    hub_pairing_t p; pairing_init(&p);
+    CHECK(pairing_add(&p, C_S1) == PAIR_OK);
+    CHECK(pairing_add(&p, C_S2) == PAIR_OK);
+    memset(&m, 0, sizeof m);
+    m.pairing = &p;
+    m.reading[0].moisture_present = false;
+    m.reading[0].moisture_centi = 0;                       /* a stored 0 with present=false is still "no data" */
+    m.reading[1].moisture_present = true;
+    m.reading[1].moisture_centi = 4120;
+    CHECK(hub_view_render(&port, UI_SENSOR_LIST, &m) == 0);
+    CHECK(strcmp(o.row[0], "Sensors 2/8") == 0);
+    CHECK(strcmp(o.row[1], "3d4e5f no data") == 0);
+    CHECK(strcmp(o.row[2], "3d4e60 41%") == 0);
+    CHECK(strcmp(o.row[5], "[Pair]     [Back]") == 0);
+    CHECK(strstr(o.row[1], "0%") == NULL);
+    m.reading[1].moisture_centi = 0;
+    CHECK(hub_view_render(&port, UI_SENSOR_LIST, &m) == 0);
+    CHECK(strcmp(o.row[2], "3d4e60 0%") == 0);             /* a real zero is shown */
+    m.reading[1].moisture_centi = 12000;
+    CHECK(hub_view_render(&port, UI_SENSOR_LIST, &m) == 0);
+    CHECK(strcmp(o.row[2], "3d4e60 no data") == 0);
+    m.reading[1].moisture_centi = -5;
+    CHECK(hub_view_render(&port, UI_SENSOR_LIST, &m) == 0);
+    CHECK(strcmp(o.row[2], "3d4e60 no data") == 0);
+}
+
+static void test_view_list_overflow_and_empty(void) {
+    fake_oled_t o; hub_oled_port_t port; hub_view_model_t m; char id[16];
+    oled_init(&o, &port);
+    hub_pairing_t p; pairing_init(&p);
+    memset(&m, 0, sizeof m);
+    m.pairing = &p;
+    CHECK(hub_view_render(&port, UI_SENSOR_LIST, &m) == 0);
+    CHECK(strcmp(o.row[0], "Sensors 0/8") == 0 && o.row[1][0] == '\0' && o.writes == (int)HUB_OLED_ROWS);
+    for (unsigned i = 1; i <= HUB_MAX_SENSORS; i++) {
+        snprintf(id, sizeof id, "nw-%012x", i);
+        CHECK(pairing_add(&p, id) == PAIR_OK);
+    }
+    CHECK(hub_view_render(&port, UI_SENSOR_LIST, &m) == 0);
+    CHECK(strcmp(o.row[0], "Sensors 8/8") == 0);
+    CHECK(strcmp(o.row[1], "000001 no data") == 0 && strcmp(o.row[3], "000003 no data") == 0);
+    CHECK(strcmp(o.row[4], "+5 more") == 0);
+}
+
+static void test_view_pair_mode_and_state_flow(void) {
+    fake_oled_t o; hub_oled_port_t port; hub_view_model_t m;
+    oled_init(&o, &port);
+    hub_pairing_t p; pairing_init(&p);
+    memset(&m, 0, sizeof m);
+    m.pairing = &p;
+    ui_state_t st = UI_HOME;
+    CHECK(hub_view_render(&port, st, &m) == 0 && strcmp(o.row[0], "Nilwerk hub") == 0);
+    st = ui_next(st, UI_EV_TAP_SENSORS);
+    CHECK(hub_view_render(&port, st, &m) == 0 && strncmp(o.row[0], "Sensors", 7) == 0);
+    st = ui_next(st, UI_EV_TAP_PAIR);
+    CHECK(hub_view_render(&port, st, &m) == 0);
+    CHECK(strcmp(o.row[0], "Pair a sensor") == 0 && strcmp(o.row[5], "[Back]") == 0);
+    CHECK(o.row[3][0] == '\0' && o.writes > 0);           /* stale rows are cleared */
+    st = ui_next(st, UI_EV_PAIR_DONE);
+    CHECK(st == UI_SENSOR_LIST);
+}
+
+static void test_view_refusals(void) {
+    fake_oled_t o; hub_oled_port_t port; hub_view_model_t m;
+    oled_init(&o, &port);
+    hub_pairing_t p; pairing_init(&p);
+    memset(&m, 0, sizeof m);
+    m.pairing = &p;
+    CHECK(hub_view_render(NULL, UI_HOME, &m) < 0);
+    CHECK(hub_view_render(&port, UI_HOME, NULL) < 0);
+    hub_view_model_t nop = m; nop.pairing = NULL;
+    CHECK(hub_view_render(&port, UI_HOME, &nop) < 0);
+    CHECK(hub_view_render(&port, (ui_state_t)99, &m) < 0);
+    hub_oled_port_t noshow = port; noshow.show_line = NULL;
+    CHECK(hub_view_render(&noshow, UI_HOME, &m) < 0);
+    o.fail_row = 3;                                         /* the display refuses a row: reported */
+    CHECK(hub_view_render(&port, UI_HOME, &m) < 0);
+}
+
 int main(void) {
     test_pair_serial_baud_is_115200();
     test_pairing_add_and_remove();
@@ -1569,6 +1698,12 @@ int main(void) {
     test_policy_join_url();
     test_claim_cmd_claims_and_hides_token();
     test_claim_cmd_refusals();
+
+    test_view_home_shows_status();
+    test_view_list_no_data_not_zero();
+    test_view_list_overflow_and_empty();
+    test_view_pair_mode_and_state_flow();
+    test_view_refusals();
 
     printf("hub host tests: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
