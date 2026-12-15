@@ -736,6 +736,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Hub tree coverage (every src and include file listed and used)
+        # The idf build only compiles what main/CMakeLists.txt lists, so it stayed green on main 9e58828 after a merge
+        # dropped hub_link.c, hub_sync.c, hub_port.h and hub_sync.h. This step fails on that.
+        run: .github/scripts/check-hub-coverage.sh projects/plant-monitor/v2/hub
       - name: ESP-IDF build (esp32s3, V2 hub)
         # Same pattern as job firmware (esp32c3). Proves the hub logic compiles for ESP32-S3; no hardware.
         uses: espressif/esp-idf-ci-action@v1
