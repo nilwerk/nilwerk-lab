@@ -4,8 +4,9 @@
 # the build stayed green because nothing referenced them any more). This check fails when:
 #   1. a required hub file is absent (REQUIRED below: add a file here when it becomes part of the hub),
 #   2. a src/*.c is not listed in main/CMakeLists.txt or test/CMakeLists.txt,
-#   3. a header in include/ is included by no file in the hub tree (orphan),
-#   4. a "hub_*.h" include does not resolve to a file in include/.
+#   3. a main/*.c is not listed in main/CMakeLists.txt (as "name.c"),
+#   4. a header in include/ or main/ is included by no file in the hub tree (orphan),
+#   5. a "hub_*.h" include does not resolve to a file in include/ or main/.
 # Usage: check-hub-coverage.sh [hub dir]   (default projects/plant-monitor/v2/hub)
 set -u
 H="${1:-projects/plant-monitor/v2/hub}"
@@ -19,13 +20,19 @@ for c in "$H"/src/*.c; do
   grep -q "src/$b" "$H/main/CMakeLists.txt" || err "$b is not listed in $H/main/CMakeLists.txt (ESP build)"
   grep -q "src/$b" "$H/test/CMakeLists.txt" || err "$b is not listed in $H/test/CMakeLists.txt (host tests)"
 done
-for h in "$H"/include/*.h; do
+for c in "$H"/main/*.c; do
+  [ -f "$c" ] || continue
+  b=$(basename "$c")
+  grep -q "\"$b\"" "$H/main/CMakeLists.txt" || err "$b (main/) is not listed in $H/main/CMakeLists.txt (ESP build)"
+done
+for h in "$H"/include/*.h "$H"/main/*.h; do
+  [ -f "$h" ] || continue
   b=$(basename "$h")
   grep -rqE "#include \"$b\"" "$H/src" "$H/include" "$H/main" "$H/test" --include='*.c' --include='*.h' \
     --exclude="$b" || err "header $b is included by no file in the hub tree"
 done
 for inc in $(grep -rhoE '#include "hub_[a-z_]+\.h"' "$H/src" "$H/include" "$H/main" "$H/test" | sed 's/.*"\(.*\)"/\1/' | sort -u); do
-  [ -f "$H/include/$inc" ] || err "#include \"$inc\" has no file in $H/include"
+  [ -f "$H/include/$inc" ] || [ -f "$H/main/$inc" ] || err "#include \"$inc\" has no file in $H/include or $H/main"
 done
-[ "$bad" -eq 0 ] && echo "hub coverage OK: $(ls "$H"/src/*.c | wc -l) sources, $(ls "$H"/include/*.h | wc -l) headers all listed and used"
+[ "$bad" -eq 0 ] && echo "hub coverage OK: $(ls "$H"/src/*.c | wc -l) sources, $(ls "$H"/include/*.h "$H"/main/*.h 2>/dev/null | wc -l) headers all listed and used"
 exit "$bad"
