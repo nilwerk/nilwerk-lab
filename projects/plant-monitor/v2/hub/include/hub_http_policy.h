@@ -20,4 +20,9 @@ int hub_bearer_header(char *out, size_t cap, const char *token);
  * Returns the length, or -1 when base fails hub_url_https_ok, path does not start with '/', or it does not fit. */
 int hub_join_url(char *out, size_t cap, const char *base, const char *path);
 
+/* True when pem is a non-empty PEM certificate ("-----BEGIN CERTIFICATE-----" ... "-----END CERTIFICATE-----").
+ * The TLS transport sends nothing when this is false: the pinned CA is the only trust anchor (ADR-004, ADR-019),
+ * there is no fallback to the ESP-IDF certificate bundle. */
+bool hub_pin_pem_ok(const char *pem);
+
 #endif

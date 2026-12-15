@@ -53,7 +53,8 @@ void app_main(void)
     pairing_init(&pairing);
     memset(&port, 0, sizeof port);
     port.ble.pair_read_id = stub_pair_read_id;
-    if (hub_nvs_tokens_init() != ESP_OK) ESP_LOGE(TAG, "NVS init failed: no per-sensor tokens");
+    const bool nvs_ok = (hub_nvs_tokens_init() == ESP_OK);
+    if (!nvs_ok) ESP_LOGE(TAG, "NVS init failed: no per-sensor tokens, claim refused");
 
     /* [assumption: the hub's hw_id is "nw-" + its Wi-Fi STA MAC, the same scheme as the sensors' ids.] */
     uint8_t mac[6] = {0};
@@ -68,6 +69,7 @@ void app_main(void)
         .base_url = CONFIG_HUB_CLOUD_BASE_URL,
         .hub_hw_id = hub_id,
         .fw = "0.1.0-dev",
+        .store_ready = nvs_ok,
     };
 
     const hub_oled_port_t oled = { console_show_line, NULL };

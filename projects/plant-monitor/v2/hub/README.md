@@ -5,7 +5,7 @@ This folder holds the pure-C logic and its host tests. No ESP-IDF, no board need
 
 ## ESP32-S3 ESP-IDF app (A-211)
 `CMakeLists.txt` and `main/` build the hub logic for `esp32s3` (`idf.py set-target esp32s3 && idf.py build`, CI job `hub-esp32s3`).
-Wired in `main/main.c`: the serial `pair` and `claim <token>` console commands (A-220), the NVS token store and the TLS transports (`main/hub_tls_transport.c`: esp_http_client with the certificate bundle). The status view runs through a console mirror of the OLED. Stubbed: the BLE adapter (scan, bond, encrypted read), Wi-Fi join, the OLED driver and touch, SNTP, the poll loop.
+Wired in `main/main.c`: the serial `pair` and `claim <token>` console commands (A-220), the NVS token store and the TLS transports (`main/hub_tls_transport.c`: esp_http_client with the pinned CA from `nw_ingest_ca.h`, no certificate bundle; an empty pin refuses the send). The status view runs through a console mirror of the OLED. Stubbed: the BLE adapter (scan, bond, encrypted read), Wi-Fi join, the OLED driver and touch, SNTP, the poll loop. **Clock:** SNTP is a stub, so the first real TLS handshake fails on the 1970 clock (certificate validity) until SNTP is wired; do SNTP before claim on the bench.
 Set the cloud base URL with `idf.py menuconfig` > Nilwerk hub (`HUB_CLOUD_BASE_URL`, https only, not a secret); empty means not configured.
 Not verified on hardware: no bench run.
 
