@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Byte check of the deployed edge function against the repo source (no hand-copying).
 #
+# STATUS: SELFTEST ONLY. Only `selftest` and the `compare` logic it exercises are tested (no network, no token). `fetch` is
+# UNVERIFIED: the endpoint it calls (GET https://api.supabase.com/v1/projects/<ref>/functions/<slug>/body) was never called and
+# is not confirmed to exist or to return the bundle. The ESZIP is not extracted, so `compare` cannot run on a real deployed
+# bundle yet. Do not treat this script as proof that the deployed function equals the repo until both are done and verified.
+#
 #   ingest-bytecheck.sh fetch   <out_dir>
 #       Download the deployed bundle of function "ingest" (read-only GET,
 #       token from SUPABASE_ACCESS_TOKEN, never printed). Writes <out_dir>/ingest.eszip
-#       and prints its sha256 and size. NOT YET DONE: extracting the ESZIP into files.
+#       and prints its sha256 and size. UNVERIFIED endpoint (see STATUS). NOT YET DONE: extracting the ESZIP into files.
 #       That needs an ESZIP reader (npm @deno/eszip), which was not installable in the
 #       Lead's session, so the compare step below cannot run on a real bundle yet.
 #
@@ -81,7 +86,7 @@ cmd_selftest() {
   mkdir -p "$tmp/dep"
   cp -r "$REPO_FN_DEFAULT/ingest" "$tmp/dep/"
   cp -r "$REPO_FN_DEFAULT/_shared" "$tmp/dep/" 2>/dev/null || true
-  # Make the fixture look like a bundle: keep only the entrypoint and _shared files.
+  # The fixture is a full copy of the repo's ingest/ and _shared/ trees (nothing is dropped), so case 1 must report IDENTICAL.
   echo "== case 1: deployed copy equals repo"
   if ( cmd_compare "$tmp/dep" ) >"$tmp/out1"; then echo "PASS: identical as expected"; else cat "$tmp/out1"; echo "FAIL"; return 1; fi
   echo "== case 2: one byte changed"
@@ -95,5 +100,5 @@ case "${1:-}" in
   fetch)    shift; cmd_fetch "$@" ;;
   compare)  shift; cmd_compare "$@" ;;
   selftest) cmd_selftest ;;
-  *) sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 2 ;;
+  *) sed -n '2,27p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac
