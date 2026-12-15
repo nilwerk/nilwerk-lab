@@ -1,0 +1,11 @@
+menu "Nilwerk hub"
+
+    config HUB_CLOUD_BASE_URL
+        string "Cloud base URL (https only)"
+        default ""
+        help
+            Base URL of the Nilwerk cloud functions, for example https://<project>.example/functions/v1.
+            Empty means "not configured": the hub refuses to claim or post. Plain http:// is refused.
+            This is not a secret. Tokens are never set here.
+
+endmenu

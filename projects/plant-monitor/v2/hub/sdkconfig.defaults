@@ -2,3 +2,8 @@
 CONFIG_IDF_TARGET="esp32s3"
 # Dev kit console is the native USB-Serial/JTAG port (ttyACM), A-220. A UART baud does not apply to it.
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# TLS (A-192, A-193, ADR-019 step 5): server certificate checked against the ESP-IDF bundle. No insecure options.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
+# Console task runs TLS and the claim client: the default 3584-byte main stack is too small.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192

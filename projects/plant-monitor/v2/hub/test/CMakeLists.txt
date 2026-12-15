@@ -14,6 +14,8 @@ add_executable(test_hub
   ${HUB}/src/hub_ui_fsm.c
   ${HUB}/src/hub_ingest.c
   ${HUB}/src/hub_claim.c
+  ${HUB}/src/hub_claim_cmd.c
+  ${HUB}/src/hub_http_policy.c
   ${HUB}/src/hub_link.c
   ${HUB}/src/hub_sync.c)
 target_include_directories(test_hub PRIVATE ${HUB}/include)

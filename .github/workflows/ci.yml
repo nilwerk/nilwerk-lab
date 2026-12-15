@@ -743,7 +743,7 @@ jobs:
           esp_idf_version: v5.4
           target: esp32s3
           path: projects/plant-monitor/v2/hub
-          command: idf.py set-target esp32s3 && idf.py build && grep -q "^CONFIG_IDF_TARGET=\"esp32s3\"" sdkconfig && grep -q "^CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y" sdkconfig
+          command: idf.py set-target esp32s3 && idf.py build && grep -q "^CONFIG_IDF_TARGET=\"esp32s3\"" sdkconfig && grep -q "^CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y" sdkconfig && grep -q "^CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y" sdkconfig && ! grep -q "^CONFIG_ESP_TLS_INSECURE=y" sdkconfig && ! grep -q "^CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY=y" sdkconfig
 
   summary:
     name: Final status
