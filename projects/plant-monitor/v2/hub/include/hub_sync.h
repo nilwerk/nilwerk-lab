@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "hub_claim.h"
 #include "hub_ingest.h"
 #include "hub_pairing.h"
 #include "hub_port.h"
@@ -22,7 +23,8 @@ typedef enum {
     SYNC_ERR_REJECTED,   /* 400, 413, 426: the request is refused, a retry repeats it */
     SYNC_ERR_AUTH,       /* 401 token_invalid or token_revoked: do not retry with this token */
     SYNC_ERR_DEVICE_MISMATCH, /* 403 device_mismatch: the token is not this sensor's. Do not retry */
-    SYNC_ERR_BASE_REFUSED /* the sensor already holds a base and refuses a new one: needs a factory reset */
+    SYNC_ERR_BASE_REFUSED, /* the sensor already holds a base and refuses a new one: needs a factory reset */
+    SYNC_ERR_NO_TOKEN     /* no per-sensor token in the store (not claimed yet, or paired after the claim). Do not retry */
 } sync_result_t;
 
 /* A failure that a retry can fix. Auth and mismatch are not retryable. */
@@ -40,5 +42,13 @@ sync_result_t hub_sync_post_batch(const ingest_client_t *client, const char *sen
 sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t *client,
                                    hub_pairing_t *pairing, int slot, const char *fw,
                                    char *scratch, size_t scratch_cap);
+
+/* Same as hub_sync_poll_sensor, but the bearer is this sensor's own token from the store, keyed by its
+ * hw_id (ADR-019 step 5, A-232). A sensor without a stored token is not polled: nothing is read, posted
+ * or acked (SYNC_ERR_NO_TOKEN). Late pairing (a sensor paired after the claim) is V2.1: the hub re-claims. */
+sync_result_t hub_sync_poll_sensor_tok(const hub_port_t *port, const hub_token_store_t *store,
+                                       const char *url, ingest_transport_t transport,
+                                       hub_pairing_t *pairing, int slot, const char *fw,
+                                       char *scratch, size_t scratch_cap);
 
 #endif
