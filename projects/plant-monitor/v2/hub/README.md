@@ -11,7 +11,7 @@ Not verified on hardware: no bench run.
 **Not in this round:** the drivers listed above, the ESP-IDF TLS transport behind `ingest_transport_t`, and any flashing. Those need the dev board (Peter, work order).
 
 ## Modules (`src/`, headers in `include/`)
-- `hub_pairing`: paired sensor ids (`nw-` strings, max 8; refused unless `nw-` plus 12 lower-case hex), bonded flag. A-191 is decided (ADR-019, Accepted 5 Dec 2026): sensor-to-hub BLE is NUS with bonded, encrypted pairing; the 6-digit passkey step is proposed within it.
+- `hub_pairing`: paired sensor ids (`nw-` strings, max 8; refused unless `nw-` plus 12 lower-case hex), bonded flag. A-191 (ADR-019, Accepted 5 Dec 2026) set bonded, encrypted sensor-to-hub BLE; A-233 (14 Dec) replaced NUS with an encrypted bonded read of the readings characteristic (no advertised id). The 6-digit passkey step is proposed within the bonded pairing.
 - `hub_poll`: poll scheduler, one slot per paired sensor, 60 s interval (`[proposed]`).
 - `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `sensor_id`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
 - `hub_forecast`: rule-based dry-soon when moisture < 30 % (`[proposed]`, not calibrated).
@@ -34,5 +34,5 @@ ctest --test-dir build-hub-host --output-on-failure
 - Poll interval (60 s) and dry threshold (30 %) are `[proposed]`; neither is in V2.md.
 - Decided: the POST body follows `device-report.schema.json` (`v`, `samples`), one token per sensor.
 - Decided (A-203, ADR-019a decision 2): every hub post carries a top-level `sensor_id`, `nw-` plus 12 lower-case hex. The schema has it as an optional property (A-196); the encoder refuses a report without a valid one. The server requires it to equal the token's device `hw_id` (otherwise `403 device_mismatch`).
-- Decided (A-226 option a, ADR-019a decision 2): `hub_pairing` stores the sensor's `nw-` id as advertised (`v2/sensor/src/ble_adv.c`). Future contract: the port layer passes the stored id into `hub_report_t.sensor_id`. `main.c` is still a stub, so no post sends it yet.
+- Decided (A-226 option a, ADR-019a decision 2): `hub_pairing` stores the sensor's `nw-` id as the pairing stores it. The hub reads it at pairing by an encrypted, bonded read (A-233); nothing is advertised. Future contract: the port layer passes the stored id into `hub_report_t.sensor_id`. `main.c` is still a stub, so no post sends it yet.
 - Open: PR #303 (cloud) accepts the older `schema_version`/`readings` body and must match this shape.
