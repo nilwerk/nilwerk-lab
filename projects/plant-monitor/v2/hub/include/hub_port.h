@@ -1,5 +1,5 @@
 /* Hub port layer (V2 plan 7.4, FR-D03, ADR-019 steps 4 and 5). Pure C, no ESP-IDF.
- * Each hardware side is a small interface: the ESP-IDF adapter (BLE NUS central, Wi-Fi, TLS
+ * Each hardware side is a small interface: the ESP-IDF adapter (BLE central, bonded read per A-233, Wi-Fi, TLS
  * transport, OLED, touch, SNTP) implements it on the dev board; host tests pass fakes.
  * The adapters are NOT written in this round (no ESP-IDF in the sandbox, no bench). */
 #ifndef HUB_PORT_H

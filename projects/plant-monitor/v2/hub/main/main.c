@@ -1,5 +1,5 @@
 /* V2 hub app, ESP32-S3 (A-211). Skeleton only: the pure-C hub logic from ../src is linked unchanged.
- * STUBBED (not wired): BLE NUS pairing, Wi-Fi and the TLS ingest transport (ingest_transport_t),
+ * STUBBED (not wired): BLE pairing (encrypted, bonded read of the readings characteristic, A-233; no NUS), Wi-Fi and the TLS ingest transport (ingest_transport_t),
  * OLED and touch (hub_ui_fsm is not driven), SNTP sync, and the serial pair command handler. */
 #include <stdio.h>
 
