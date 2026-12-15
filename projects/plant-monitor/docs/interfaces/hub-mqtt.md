@@ -4,6 +4,8 @@ Task 2.4 · Author: Theo · Implements ADR-012 (Proposed) · Link L-21/L-22 in `
 Requirements: FR-D02 (hourly), FR-D04, FR-D01, NFR-01, NFR-06, proposed FR-D08, FR-H01, NFR-11.
 Status: draft. Nothing here has been run against a broker.
 
+V2 status (ADR-019, A-232, A-233, 14 Dec): sections 1, 2 and 4 describe the v1 Raspberry Pi hub (ADR-012, Proposed) and do not apply to V2. V2 has no broker, no LAN hub and no password; the hub's cloud token comes from `POST /device-claim` (A-232). V2 reuses the section 3 field names for the sensor readings (ADR-019 data flow step 1).
+
 ## 1. Connection
 | | |
 |---|---|
