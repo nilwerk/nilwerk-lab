@@ -17,7 +17,7 @@ int sample_buffer_push(sample_buffer_t *b, const sample_t *s)
         return -1;
     }
     if (b->count == SAMPLE_BUF_CAP) {
-        b->head = (b->head + 1u) % SAMPLE_BUF_CAP; /* overwrite the oldest */
+        b->head = (b->head + 1u) % SAMPLE_BUF_CAP; /* overwrite the oldest: 96-sample rule */
         b->count--;
         b->dropped++;
     }
@@ -36,14 +36,14 @@ int sample_buffer_oldest(const sample_buffer_t *b, sample_t *out)
     return 1;
 }
 
-size_t sample_buffer_ack(sample_buffer_t *b, uint32_t ack_ts)
+size_t sample_buffer_ack_seq(sample_buffer_t *b, uint32_t seq)
 {
     if (b == NULL) {
         return 0u;
     }
     for (size_t i = 0u; i < b->count; i++) {
         size_t idx = (b->head + i) % SAMPLE_BUF_CAP;
-        if (b->slots[idx].ts != ack_ts) {
+        if (b->slots[idx].seq != seq) {
             continue;
         }
         /* Close the gap: shift the newer samples one slot towards the head, keeping their order. */

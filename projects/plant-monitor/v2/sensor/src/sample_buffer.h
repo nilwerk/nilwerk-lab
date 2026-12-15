@@ -1,8 +1,10 @@
 /*
  * V2 plant sensor: store of unacknowledged samples (FR-D04: up to 96 after 24 h offline).
- * The hub reads the oldest unacknowledged sample, posts it, and writes an ack for its ts only after
- * ingest succeeded (ack-after-ingest, 14 Dec). Ack(ts) drops only the sample with that ts (ADR-019 step 1).
- * Overflow drops the oldest sample and counts it. Pure C, host-testable.
+ * A sample is stored with its seq (the sample index, assigned when it is taken). Its ts is not stored:
+ * the readings read computes ts = base + seq * 900 once the hub has written the base (ADR-019 step 1,
+ * PR #365 amendment). Samples taken before the first hub connection are kept here.
+ * The hub acks one sample by its ts; that drops only that sample.
+ * Overflow drops the oldest sample and counts it (96 slots). Pure C, host-testable.
  */
 #ifndef NWR_SAMPLE_BUFFER_H
 #define NWR_SAMPLE_BUFFER_H
@@ -15,7 +17,7 @@
 #define SAMPLE_BUF_CAP 96u /* FR-D04: 96 samples = 24 h at one per 15 min */
 
 typedef struct {
-    uint32_t ts;
+    uint32_t seq;
     ble_adv_values_t values;
 } sample_t;
 
@@ -31,7 +33,7 @@ void sample_buffer_init(sample_buffer_t *b);
 int sample_buffer_push(sample_buffer_t *b, const sample_t *s);
 /* Copies the oldest unacknowledged sample. Returns 1, or 0 when the buffer is empty. */
 int sample_buffer_oldest(const sample_buffer_t *b, sample_t *out);
-/* Drops only the sample with ts == ack_ts (ADR-019 step 1: the hub acks one sample). Returns 1 if dropped, else 0. */
-size_t sample_buffer_ack(sample_buffer_t *b, uint32_t ack_ts);
+/* Drops only the sample with this seq. Returns 1 if dropped, else 0. */
+size_t sample_buffer_ack_seq(sample_buffer_t *b, uint32_t seq);
 
 #endif /* NWR_SAMPLE_BUFFER_H */

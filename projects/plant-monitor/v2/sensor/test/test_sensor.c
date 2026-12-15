@@ -497,13 +497,13 @@ static void test_obj_too_small_buffer_refused(void)
     CHECK(ble_adv_pack(&m, out, sizeof out) == NWR_ADV_ERR_TOO_LONG);
 }
 
-/* ---------- sample buffer (FR-D04: 96 samples; ack-after-ingest, 14 Dec) ---------- */
+/* ---------- sample buffer (FR-D04: 96 samples, oldest dropped; ack drops one seq) ---------- */
 
-static sample_t mk_sample(uint32_t ts, int32_t moisture)
+static sample_t mk_sample(uint32_t seq, int32_t moisture)
 {
     sample_t s;
     memset(&s, 0, sizeof s);
-    s.ts = ts;
+    s.seq = seq;
     s.values.moisture_pct_valid = true;
     s.values.moisture_pct = moisture;
     return s;
@@ -515,27 +515,27 @@ static void test_buf_empty(void)
     sample_buffer_init(&b);
     sample_t s;
     CHECK(sample_buffer_oldest(&b, &s) == 0);
-    CHECK(sample_buffer_ack(&b, 1000u) == 0);
+    CHECK(sample_buffer_ack_seq(&b, 1u) == 0);
     CHECK(b.count == 0u);
 }
 
-static void test_buf_fifo_and_ack_drops_only_that_ts(void)
+static void test_buf_fifo_and_ack_drops_only_that_seq(void)
 {
     sample_buffer_t b;
     sample_buffer_init(&b);
     sample_t s;
-    sample_t x1 = mk_sample(1000u, 10), x2 = mk_sample(2000u, 20), x3 = mk_sample(3000u, 30);
+    sample_t x1 = mk_sample(0u, 10), x2 = mk_sample(1u, 20), x3 = mk_sample(2u, 30);
     CHECK(sample_buffer_push(&b, &x1) == 0);
     CHECK(sample_buffer_push(&b, &x2) == 0);
     CHECK(sample_buffer_push(&b, &x3) == 0);
-    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.ts == 1000u);
-    CHECK(sample_buffer_ack(&b, 500u) == 0);          /* not held: nothing dropped */
-    CHECK(sample_buffer_ack(&b, 2000u) == 1);         /* the middle one only */
+    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.seq == 0u);
+    CHECK(sample_buffer_ack_seq(&b, 9u) == 0);        /* not held: nothing dropped */
+    CHECK(sample_buffer_ack_seq(&b, 1u) == 1);        /* the middle one only */
     CHECK(b.count == 2u);
-    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.ts == 1000u); /* older sample still there */
-    CHECK(sample_buffer_ack(&b, 1000u) == 1);
-    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.ts == 3000u);  /* order kept after the gap closed */
-    CHECK(sample_buffer_ack(&b, 3000u) == 1);
+    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.seq == 0u);
+    CHECK(sample_buffer_ack_seq(&b, 0u) == 1);
+    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.seq == 2u);  /* order kept after the gap closed */
+    CHECK(sample_buffer_ack_seq(&b, 2u) == 1);
     CHECK(sample_buffer_oldest(&b, &s) == 0);
 }
 
@@ -544,30 +544,30 @@ static void test_buf_read_does_not_drop(void)
 {
     sample_buffer_t b;
     sample_buffer_init(&b);
-    sample_t x = mk_sample(1000u, 10), s;
+    sample_t x = mk_sample(0u, 10), s;
     CHECK(sample_buffer_push(&b, &x) == 0);
     CHECK(sample_buffer_oldest(&b, &s) == 1);
-    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.ts == 1000u);
+    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.seq == 0u);
     CHECK(b.count == 1u);
 }
 
-/* 96 slots: the 97th push drops the oldest and counts it. */
+/* 96 slots: the 97th push drops the oldest and counts it (also before the first hub connection). */
 static void test_buf_overflow_drops_oldest_and_counts(void)
 {
     sample_buffer_t b;
     sample_buffer_init(&b);
     for (uint32_t i = 0; i < SAMPLE_BUF_CAP + 5u; i++) {
-        sample_t x = mk_sample(1000u + i * 900u, (int32_t)i);
+        sample_t x = mk_sample(i, (int32_t)i);
         CHECK(sample_buffer_push(&b, &x) == 0);
     }
     CHECK(b.count == SAMPLE_BUF_CAP);
     CHECK(b.dropped == 5u);
     sample_t s;
-    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.ts == 1000u + 5u * 900u);
+    CHECK(sample_buffer_oldest(&b, &s) == 1 && s.seq == 5u);
     CHECK(sample_buffer_push(&b, NULL) == -1);
 }
 
-/* ---------- sensor cycle, sample clock in flash, readings gate (ADR-019 step 1) ---------- */
+/* ---------- sensor cycle, sample clock in flash, readings gate (ADR-019 step 1, PR #365 amendment) ---------- */
 
 typedef struct {
     sensor_store_rec_t rec;
@@ -651,18 +651,35 @@ static const sensor_link_t LINK_NOT_ENCRYPTED = { true, false };
 
 #define BASE_TS 1765000000u
 
-/* The hub writes the base once; the second write is refused and the base does not change. */
 static void test_store_base_written_once(void)
 {
     fake_flash_t f = {0};
     sensor_store_t st;
     boot_store(&st, &f);
-    CHECK(sensor_sample_ts(&st) == 0u);                 /* no base yet: no time */
+    CHECK(sensor_sample_ts(&st) == 0u);                 /* no base yet: no ts */
     CHECK(sensor_readings_write_base(&LINK_OK, &st, BASE_TS) == 0);
     CHECK(sensor_readings_write_base(&LINK_OK, &st, BASE_TS + 5u) == SENSOR_STORE_ERR_BASE_SET);
     CHECK(st.base == BASE_TS);
-    CHECK(f.rec.base == BASE_TS);                       /* kept in flash */
+    CHECK(f.rec.base == BASE_TS);
     CHECK(sensor_readings_write_base(&LINK_OK, &st, 1000u) == SENSOR_STORE_ERR_BASE_SET);
+}
+
+/* Base handshake: the sensor reports seq_now (the seq the next sample gets), on a bonded link only. */
+static void test_readings_seq_now_is_next_seq_and_gated(void)
+{
+    fake_flash_t f = {0};
+    sensor_store_t st;
+    boot_store(&st, &f);
+    sample_buffer_t b;
+    sample_buffer_init(&b);
+    fake_source_t fs = { false };
+    sensor_source_t src = source_of(&fs);
+    CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
+    CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
+    uint32_t seq_now = 99u;
+    CHECK(sensor_readings_seq_now(&LINK_OK, &st, &seq_now) == 0 && seq_now == 2u);
+    CHECK(sensor_readings_seq_now(&LINK_UNBONDED, &st, &seq_now) == SENSOR_ERR_NOT_BONDED);
+    CHECK(sensor_readings_seq_now(&LINK_NOT_ENCRYPTED, &st, &seq_now) == SENSOR_ERR_NOT_BONDED);
 }
 
 static void test_store_base_below_min_refused(void)
@@ -674,7 +691,6 @@ static void test_store_base_below_min_refused(void)
     CHECK(st.base == 0u && f.saves == 0);
 }
 
-/* A flash failure leaves the base unset, so the hub can write again. */
 static void test_store_flash_failure_keeps_base_unset(void)
 {
     fake_flash_t f = {0};
@@ -685,8 +701,8 @@ static void test_store_flash_failure_keeps_base_unset(void)
     CHECK(st.base == 0u);
 }
 
-/* ts = base + seq * 900 for each sample (15 min apart). */
-static void test_cycle_ts_is_base_plus_seq_times_900(void)
+/* ts is computed at read time: base + seq * 900. Three samples taken after the base. */
+static void test_readings_ts_is_base_plus_seq_times_900(void)
 {
     fake_flash_t f = {0};
     sensor_store_t st;
@@ -699,15 +715,19 @@ static void test_cycle_ts_is_base_plus_seq_times_900(void)
     for (uint32_t i = 0; i < 3u; i++) {
         CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
     }
-    CHECK(b.count == 3u);
-    sample_t x;
-    CHECK(sample_buffer_oldest(&b, &x) == 1 && x.ts == BASE_TS);
-    CHECK(st.seq == 3u);
+    CHECK(b.count == 3u && st.seq == 3u);
     CHECK(sensor_sample_ts(&st) == BASE_TS + 3u * 900u);
+    char out[NWR_READING_MAX_BYTES + 1];
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) > 0);
+    CHECK(strstr(out, "\"ts\":1765000000,") != NULL);
+    CHECK(sensor_readings_ack(&LINK_OK, &st, &b, BASE_TS) == 1);
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) > 0);
+    CHECK(strstr(out, "\"ts\":1765000900,") != NULL);
 }
 
-/* No base from the hub: the sensor has no time, so nothing is stored and seq does not move. */
-static void test_cycle_no_base_stores_nothing(void)
+/* Samples taken before the first hub connection are kept (not dropped), and get their ts at read time,
+ * once the base is written. */
+static void test_pre_connection_samples_kept_and_timed_at_read(void)
 {
     fake_flash_t f = {0};
     sensor_store_t st;
@@ -716,12 +736,23 @@ static void test_cycle_no_base_stores_nothing(void)
     sample_buffer_init(&b);
     fake_source_t fs = { false };
     sensor_source_t src = source_of(&fs);
-    CHECK(sensor_cycle_sample(&src, &b, &st) == NWR_ADV_ERR_ARG);
-    CHECK(b.count == 0u && f.saves == 0);
+    CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
+    CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
+    CHECK(b.count == 2u && st.seq == 2u && f.saves == 2);   /* kept, seq saved */
+    char out[NWR_READING_MAX_BYTES + 1];
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) == 0); /* no base: nothing served */
+    CHECK(b.count == 2u);
+
+    CHECK(sensor_readings_write_base(&LINK_OK, &st, BASE_TS + 50u) == 0);
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) > 0);
+    CHECK(strstr(out, "\"ts\":1765000050,") != NULL);      /* seq 0 -> base + 0 */
+    CHECK(sensor_readings_ack(&LINK_OK, &st, &b, BASE_TS + 50u) == 1);
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) > 0);
+    CHECK(strstr(out, "\"ts\":1765000950,") != NULL);      /* seq 1 -> base + 900 */
 }
 
-/* A reboot keeps the base and seq: the next ts continues, it is not reused. */
-static void test_store_reboot_keeps_base_and_seq(void)
+/* A reboot keeps the seq: a sample taken after reboot gets the next seq, not a reused one. */
+static void test_store_reboot_keeps_seq(void)
 {
     fake_flash_t f = {0};
     sensor_store_t st;
@@ -735,16 +766,15 @@ static void test_store_reboot_keeps_base_and_seq(void)
     CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
 
     sensor_store_t after;
-    boot_store(&after, &f);                              /* reboot: same flash */
+    boot_store(&after, &f);
     CHECK(after.base == BASE_TS && after.seq == 2u);
-    CHECK(sensor_sample_ts(&after) == BASE_TS + 2u * 900u);
     CHECK(sensor_cycle_sample(&src, &b, &after) == 0);
     sample_t x;
-    CHECK(sample_buffer_oldest(&b, &x) == 1);
+    CHECK(sample_buffer_oldest(&b, &x) == 1 && x.seq == 0u);
     CHECK(b.count == 3u);
 }
 
-/* A record that does not validate reads as "no base yet". */
+/* A record that does not validate reads as unset. */
 static void test_store_bad_record_reads_unset(void)
 {
     fake_flash_t f = {0};
@@ -757,18 +787,22 @@ static void test_store_bad_record_reads_unset(void)
     CHECK(st.base == 0u && st.seq == 0u);
 
     f.rec.magic = SENSOR_STORE_MAGIC;
-    f.rec.seq = 1000000000u;                             /* base + seq * 900 overflows uint32 */
+    f.rec.seq = SENSOR_SEQ_MAX + 1u;                     /* out of range */
+    boot_store(&st, &f);
+    CHECK(st.base == 0u && st.seq == 0u);
+
+    f.rec.seq = 1u;
+    f.rec.base = 1000u;                                  /* a base below the minimum */
     boot_store(&st, &f);
     CHECK(st.base == 0u && st.seq == 0u);
 }
 
-/* Flash refuses the seq save: no sample is stored, so no ts is used without being on flash. */
+/* Flash refuses the seq save: no sample is stored and the seq is not used. */
 static void test_cycle_seq_save_failure_stores_nothing(void)
 {
     fake_flash_t f = {0};
     sensor_store_t st;
     boot_store(&st, &f);
-    CHECK(sensor_base_write(&st, BASE_TS) == 0);
     f.fail_save = 1;
     sample_buffer_t b;
     sample_buffer_init(&b);
@@ -791,15 +825,15 @@ static void test_readings_read_null_and_not_dropped(void)
     sensor_source_t src = source_of(&fs);
     CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
     char out[NWR_READING_MAX_BYTES + 1];
-    CHECK(sensor_readings_read(&LINK_OK, &b, out, sizeof out) > 0);
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) > 0);
     CHECK(strstr(out, "\"ts\":1765000000") != NULL);
     CHECK(strstr(out, "\"lux\":null") != NULL);
     CHECK(strstr(out, "\"lux\":0") == NULL);
     CHECK(b.count == 1u);
-    CHECK(sensor_readings_read(&LINK_OK, &b, out, sizeof out) > 0); /* again: still there */
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) > 0);
 }
 
-/* Ack drops only its sample. The next read serves the next one. */
+/* Ack drops only its sample (by ts). The next read serves the next one. */
 static void test_readings_ack_then_next_sample(void)
 {
     fake_flash_t f = {0};
@@ -813,17 +847,17 @@ static void test_readings_ack_then_next_sample(void)
     CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
     CHECK(sensor_cycle_sample(&src, &b, &st) == 0);
     char out[NWR_READING_MAX_BYTES + 1];
-    CHECK(sensor_readings_read(&LINK_OK, &b, out, sizeof out) > 0);
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) > 0);
     CHECK(strstr(out, "\"ts\":1765000000") != NULL);
-    CHECK(sensor_readings_ack(&LINK_OK, &b, BASE_TS) == 1);
-    CHECK(sensor_readings_read(&LINK_OK, &b, out, sizeof out) > 0);
+    CHECK(sensor_readings_ack(&LINK_OK, &st, &b, BASE_TS) == 1);
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) > 0);
     CHECK(strstr(out, "\"ts\":1765000900") != NULL);
-    CHECK(sensor_readings_ack(&LINK_OK, &b, BASE_TS + 900u) == 1);
-    CHECK(sensor_readings_read(&LINK_OK, &b, out, sizeof out) == 0);
+    CHECK(sensor_readings_ack(&LINK_OK, &st, &b, BASE_TS + 900u) == 1);
+    CHECK(sensor_readings_read(&LINK_OK, &st, &b, out, sizeof out) == 0);
+    CHECK(sensor_readings_ack(&LINK_OK, &st, &b, BASE_TS + 7u) == 0); /* not a sample ts: nothing dropped */
 }
 
-/* ADR-019 step 1: the readings are served only over a bonded, encrypted link. Every access is refused
- * on an unbonded or unencrypted link, and a refused ack drops nothing. */
+/* ADR-019 step 1: the readings are served only over a bonded, encrypted link. */
 static void test_readings_gate_refuses_unbonded_and_unencrypted(void)
 {
     fake_flash_t f = {0};
@@ -839,14 +873,14 @@ static void test_readings_gate_refuses_unbonded_and_unencrypted(void)
 
     const sensor_link_t *bad[] = { &LINK_UNBONDED, &LINK_NOT_ENCRYPTED };
     for (size_t i = 0; i < 2u; i++) {
-        CHECK(sensor_readings_read(bad[i], &b, out, sizeof out) == SENSOR_ERR_NOT_BONDED);
-        CHECK(sensor_readings_ack(bad[i], &b, BASE_TS) == SENSOR_ERR_NOT_BONDED);
+        CHECK(sensor_readings_read(bad[i], &st, &b, out, sizeof out) == SENSOR_ERR_NOT_BONDED);
+        CHECK(sensor_readings_ack(bad[i], &st, &b, BASE_TS) == SENSOR_ERR_NOT_BONDED);
         CHECK(sensor_readings_write_base(bad[i], &st, BASE_TS + 1u) == SENSOR_ERR_NOT_BONDED);
     }
-    CHECK(sensor_readings_read(NULL, &b, out, sizeof out) == SENSOR_ERR_NOT_BONDED);
-    CHECK(b.count == 1u);                                /* the refused ack dropped nothing */
-    CHECK(st.base == BASE_TS);                           /* the refused base write changed nothing */
-    CHECK(sensor_readings_ack(&LINK_OK, &b, BASE_TS) == 1);
+    CHECK(sensor_readings_read(NULL, &st, &b, out, sizeof out) == SENSOR_ERR_NOT_BONDED);
+    CHECK(b.count == 1u);
+    CHECK(st.base == BASE_TS);
+    CHECK(sensor_readings_ack(&LINK_OK, &st, &b, BASE_TS) == 1);
     CHECK(b.count == 0u);
 }
 
@@ -990,15 +1024,16 @@ int main(void)
     RUN(test_obj_no_time_and_bad_args);
     RUN(test_obj_too_small_buffer_refused);
     RUN(test_buf_empty);
-    RUN(test_buf_fifo_and_ack_drops_only_that_ts);
+    RUN(test_buf_fifo_and_ack_drops_only_that_seq);
     RUN(test_buf_read_does_not_drop);
     RUN(test_buf_overflow_drops_oldest_and_counts);
     RUN(test_store_base_written_once);
+    RUN(test_readings_seq_now_is_next_seq_and_gated);
     RUN(test_store_base_below_min_refused);
     RUN(test_store_flash_failure_keeps_base_unset);
-    RUN(test_cycle_ts_is_base_plus_seq_times_900);
-    RUN(test_cycle_no_base_stores_nothing);
-    RUN(test_store_reboot_keeps_base_and_seq);
+    RUN(test_readings_ts_is_base_plus_seq_times_900);
+    RUN(test_pre_connection_samples_kept_and_timed_at_read);
+    RUN(test_store_reboot_keeps_seq);
     RUN(test_store_bad_record_reads_unset);
     RUN(test_cycle_seq_save_failure_stores_nothing);
     RUN(test_readings_read_null_and_not_dropped);

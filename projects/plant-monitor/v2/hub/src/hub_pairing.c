@@ -23,6 +23,7 @@ pair_result_t pairing_add(hub_pairing_t *p, const char *sensor_id) {
         if (!p->slots[i].used) {
             p->slots[i].used = true;
             p->slots[i].bonded = false;
+            p->slots[i].base_set = false;
             memcpy(p->slots[i].sensor_id, sensor_id, HUB_SENSOR_ID_BUF); /* 15 chars + NUL */
             return PAIR_OK;
         }
@@ -44,6 +45,19 @@ pair_result_t pairing_set_bonded(hub_pairing_t *p, const char *sensor_id, bool b
     if (slot < 0) return PAIR_ERR_NOT_FOUND;
     p->slots[slot].bonded = bonded;
     return PAIR_OK;
+}
+
+pair_result_t pairing_set_base_set(hub_pairing_t *p, const char *sensor_id, bool base_set) {
+    if (!p || !report_sensor_id_ok(sensor_id)) return PAIR_ERR_INVALID;
+    int slot = pairing_slot_of(p, sensor_id);
+    if (slot < 0) return PAIR_ERR_NOT_FOUND;
+    p->slots[slot].base_set = base_set;
+    return PAIR_OK;
+}
+
+bool pairing_is_base_set(const hub_pairing_t *p, const char *sensor_id) {
+    int slot = pairing_slot_of(p, sensor_id);
+    return slot >= 0 && p->slots[slot].base_set;
 }
 
 bool pairing_is_paired(const hub_pairing_t *p, const char *sensor_id) {

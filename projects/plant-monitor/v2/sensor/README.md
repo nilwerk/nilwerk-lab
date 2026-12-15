@@ -16,17 +16,23 @@ Needs only a C11 compiler and make.
 - `src/ble_adv.{h,c}`: the readings object the hub reads (`interfaces/hub-mqtt.md` section 3):
   `v` = 1, `ts`, `moisture_pct`, `moisture_raw`, `temp_c`, `rh_pct`, `lux`, `vbat_mv`. No `sensor_id`,
   `forecast_h` or `fw`. Missing values are `null`, never 0. Max 1 KiB.
-- `src/sample_buffer.{h,c}`: 96 unacknowledged samples (FR-D04). Overflow drops the oldest and counts it.
-  An ack for `ts` drops that sample and every older one.
-- `src/sensor_cycle.{h,c}`: one cycle stores a sample. The readings characteristic read returns the oldest
-  unacknowledged sample. The read does not drop it: only the hub's ack does (ack-after-ingest).
+- `src/sample_buffer.{h,c}`: 96 samples (FR-D04). Each sample holds its `seq`, not a `ts`. Overflow drops the
+  oldest and counts it. The ack drops only the sample with that `ts` (ts maps to seq).
+- `src/sensor_store.{h,c}`: `seq` and the sample clock `base` in flash. Each sample takes the next seq when it is
+  taken, also before the hub connects. The hub writes `base` once; a second write is refused.
+  `ts = base + seq * 900` is computed at read time, so samples taken before the first connection are kept and
+  get their ts once the base exists.
+- `src/sensor_cycle.{h,c}`: one cycle stores a sample (seq saved first). The readings are served only through
+  `sensor_readings_read`, `sensor_readings_ack` and `sensor_readings_write_base`, each gated on a bonded and
+  encrypted link (`SENSOR_ERR_NOT_BONDED` otherwise). Nothing is served before the base exists. The read does
+  not drop a sample: only the hub's ack does (ack-after-ingest).
 - `src/uart_pair.{h,c}`: serial `PAIR` reader on the UART behind `uart_port_t`. It sets 115200 baud (A-215 item 5)
   and feeds complete lines to `pairing_serial_line`. Lines over 32 bytes are dropped whole.
 - `src/pairing.{h,c}`: state machine `IDLE`, `PAIR_MODE` (60 s), `PAIRED`, `BONDED`. A button hold of 3 s enters
   pair mode once per press. The serial command `PAIR` (any case) enters pair mode.
 - `src/readings_pack.{h,c}`: an older JSON line (`schema_version`, `device_id`, `seq`). It is not the readings
   characteristic format. Kept, not deleted (TEAM §5); retiring it is Arsany's call.
-- `test/test_sensor.c`: 47 tests, 337 checks. Covers the object's golden line and nulls, the 96-sample buffer and
+- `test/test_sensor.c`: 47 tests, 350 checks. Covers the object's golden line and nulls, the 96-sample buffer and
   the ack rule, the 3 s hold, the serial `PAIR` through the UART reader, and the 1024-byte limit.
 
 ## Not in this round (open, not verified)
