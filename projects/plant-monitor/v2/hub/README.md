@@ -20,7 +20,7 @@ Not verified on hardware: no bench run.
 - `hub_port`: port interfaces for the BLE central, Wi-Fi, OLED, touch and SNTP clock (FR-D03, ADR-019 steps 4 and 5). Host tests pass fakes. **The ESP-IDF adapters are not written** (no ESP-IDF in the sandbox, no bench).
 - `hub_link`: parses the sensor's readings object, the hub-mqtt telemetry format (`interfaces/hub-mqtt.md` section 3): `v` = 1, `ts`, six reading fields. No `sensor_id` in the object. A null stays absent, never 0. Values are kept in hundredths.
 - `hub_sync`: one poll per paired sensor. (1) On the first connection the hub writes the sample clock base once (`base` = SNTP now; PR #365); a refused write is not retryable. (2) It reads the oldest unacknowledged sample over the bonded link and refuses any peer that is not the stored `sensor_id` (identity from the bond, since the object has no `sensor_id`). (3) It posts with the stored `sensor_id`. (4) It writes the ack only after the cloud returns 2xx. A refused or failed post is not acked. A `device_mismatch` is refused and not retried.
-- **Not met (ADR-019 decision 2 / step 5):** one token for all sensors. Per-sensor tokens need `/device-claim` per sensor, which is not built.
+- **Not met (ADR-019 decision 2 / step 5):** one token for all sensors. Per-sensor tokens come from one `/device-claim` call that returns one token per sensor (A-232, ADR-019 step 5); that call is not built.
 
 ## Host simulation (sensor and hub linked)
 `make -C projects/plant-monitor/v2/sim test`: mocked sensors, a fake UART, BLE link and cloud. Not QEMU. Not wired into CI yet.
