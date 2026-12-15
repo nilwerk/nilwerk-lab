@@ -5,6 +5,7 @@
 #include "hub_forecast.h"
 #include "hub_ingest.h"
 #include "hub_link.h"
+#include "hub_pair_cmd.h"
 #include "hub_pairing.h"
 #include "hub_poll.h"
 #include "hub_port.h"
@@ -1015,6 +1016,131 @@ static void test_sync_batch_of_samples_one_sensor_id(void) {
     CHECK(cloud.calls == 1);
 }
 
+
+/* ---- serial pair command + bonded pairing read (A-220, A-226, A-233, A-191) ---- */
+
+typedef struct {
+    int rc;                     /* pair_read_id result */
+    char id[32];                /* what the peer returns (may be malformed) */
+    int calls;
+    int forgets;
+} fake_pair_t;
+
+static int fake_pair_read_id(void *ctx, char *id_out) {
+    fake_pair_t *f = (fake_pair_t *)ctx;
+    f->calls++;
+    if (f->rc == 0) memcpy(id_out, f->id, HUB_SENSOR_ID_BUF); /* a hostile peer id may be unterminated */
+    return f->rc;
+}
+
+static void fake_forget_bond(void *ctx) {
+    ((fake_pair_t *)ctx)->forgets++;
+}
+
+static void setup_pair_port(hub_port_t *port, fake_pair_t *f) {
+    memset(port, 0, sizeof *port);
+    port->ble.pair_read_id = fake_pair_read_id;
+    port->ble.forget_bond = fake_forget_bond;
+    port->ble.ctx = f;
+}
+
+static void test_pair_cmd_pairs_and_bonds(void) {
+    hub_port_t port; fake_pair_t f = {0}; hub_pairing_t p; char reply[64]; int ev = 0;
+    strcpy(f.id, P_ID_A);
+    setup_pair_port(&port, &f);
+    pairing_init(&p);
+    CHECK(hub_pair_cmd_handle(&port, &p, "pair\r\n", reply, sizeof reply, &ev) == PCMD_OK);
+    CHECK(strcmp(reply, "ok " P_ID_A) == 0);
+    CHECK(ev == UI_EV_PAIR_DONE);
+    CHECK(pairing_is_paired(&p, P_ID_A));
+    CHECK(pairing_is_bonded(&p, P_ID_A));     /* A-191: stored as bonded */
+    CHECK(f.calls == 1 && f.forgets == 0);
+    CHECK(hub_pair_cmd_handle(&port, &p, "  pair ", reply, sizeof reply, NULL) == PCMD_ERR_DUPLICATE);
+    CHECK(strcmp(reply, "err already_paired") == 0);
+    CHECK(pairing_count(&p) == 1);
+}
+
+/* A-226: the id read from the peer is checked before it is stored; a bad id pairs nothing and drops the bond. */
+static void test_pair_cmd_refuses_bad_peer_id(void) {
+    hub_port_t port; fake_pair_t f = {0}; hub_pairing_t p; char reply[64]; int ev = 0;
+    const char *bad[] = {"", "nw-0A1B2C3D4E5F", "nw-0a1b2c3d4e5", "sensor-1", "nw-0a1b2c3d4e5f\"x"};
+    setup_pair_port(&port, &f);
+    pairing_init(&p);
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        memset(f.id, 0, sizeof f.id);
+        strcpy(f.id, bad[i]);
+        CHECK(hub_pair_cmd_handle(&port, &p, "pair", reply, sizeof reply, &ev) == PCMD_ERR_BAD_ID);
+        CHECK(strcmp(reply, "err bad_sensor_id") == 0);
+        CHECK(ev == -1);
+    }
+    CHECK(f.forgets == (int)(sizeof bad / sizeof bad[0]));
+    CHECK(pairing_count(&p) == 0);
+    /* unterminated 16-byte id from a hostile peer: still refused, no overread */
+    memset(f.id, 'a', HUB_SENSOR_ID_BUF);
+    CHECK(hub_pair_cmd_handle(&port, &p, "pair", reply, sizeof reply, &ev) == PCMD_ERR_BAD_ID);
+}
+
+/* A-191, A-233: a link that is not encrypted and bonded is refused, nothing is stored. */
+static void test_pair_cmd_refuses_unbonded_link(void) {
+    hub_port_t port; fake_pair_t f = {0}; hub_pairing_t p; char reply[64]; int ev = 0;
+    strcpy(f.id, P_ID_A);
+    f.rc = 1;
+    setup_pair_port(&port, &f);
+    pairing_init(&p);
+    CHECK(hub_pair_cmd_handle(&port, &p, "pair", reply, sizeof reply, &ev) == PCMD_ERR_NOT_BONDED);
+    CHECK(strcmp(reply, "err link_not_encrypted_or_bonded") == 0);
+    CHECK(pairing_count(&p) == 0 && ev == -1);
+}
+
+static void test_pair_cmd_timeout_and_link_error(void) {
+    hub_port_t port; fake_pair_t f = {0}; hub_pairing_t p; char reply[64]; int ev = 0;
+    setup_pair_port(&port, &f);
+    pairing_init(&p);
+    f.rc = 2;
+    CHECK(hub_pair_cmd_handle(&port, &p, "pair", reply, sizeof reply, &ev) == PCMD_ERR_TIMEOUT);
+    CHECK(ev == UI_EV_PAIR_TIMEOUT);
+    f.rc = -1;
+    CHECK(hub_pair_cmd_handle(&port, &p, "pair", reply, sizeof reply, &ev) == PCMD_ERR_LINK);
+    CHECK(strcmp(reply, "err link_error") == 0 && ev == -1);
+    CHECK(pairing_count(&p) == 0);
+}
+
+static void test_pair_cmd_full_drops_bond(void) {
+    hub_port_t port; fake_pair_t f = {0}; hub_pairing_t p; char reply[64]; char id[16];
+    setup_pair_port(&port, &f);
+    pairing_init(&p);
+    for (unsigned i = 1; i <= HUB_MAX_SENSORS; i++) {
+        snprintf(id, sizeof id, "nw-%012x", i);
+        CHECK(pairing_add(&p, id) == PAIR_OK);
+    }
+    strcpy(f.id, P_ID_A);
+    CHECK(hub_pair_cmd_handle(&port, &p, "pair", reply, sizeof reply, NULL) == PCMD_ERR_FULL);
+    CHECK(strcmp(reply, "err hub_full") == 0);
+    CHECK(f.forgets == 1);
+    CHECK(pairing_count(&p) == HUB_MAX_SENSORS && !pairing_is_paired(&p, P_ID_A));
+}
+
+static void test_pair_cmd_refuses_other_lines(void) {
+    hub_port_t port; fake_pair_t f = {0}; hub_pairing_t p; char reply[64]; char longline[80];
+    strcpy(f.id, P_ID_A);
+    setup_pair_port(&port, &f);
+    pairing_init(&p);
+    const char *other[] = {"", "pairx", "PAIR", "pair nw-0a1b2c3d4e5f", "unpair", "pai"};
+    for (size_t i = 0; i < sizeof other / sizeof other[0]; i++) {
+        CHECK(hub_pair_cmd_handle(&port, &p, other[i], reply, sizeof reply, NULL) == PCMD_ERR_UNKNOWN);
+        CHECK(strcmp(reply, "err unknown_command") == 0);
+    }
+    memset(longline, ' ', sizeof longline - 1);
+    longline[sizeof longline - 1] = '\0';
+    memcpy(longline + 70, "pair", 4);
+    CHECK(hub_pair_cmd_handle(&port, &p, longline, reply, sizeof reply, NULL) == PCMD_ERR_UNKNOWN);
+    CHECK(f.calls == 0 && pairing_count(&p) == 0);       /* no BLE activity for a refused line */
+    CHECK(hub_pair_cmd_handle(NULL, &p, "pair", reply, sizeof reply, NULL) == PCMD_ERR_ARG);
+    CHECK(hub_pair_cmd_handle(&port, &p, "pair", reply, 8, NULL) == PCMD_ERR_ARG);
+    port.ble.pair_read_id = NULL;
+    CHECK(hub_pair_cmd_handle(&port, &p, "pair", reply, sizeof reply, NULL) == PCMD_ERR_NO_ADAPTER);
+}
+
 int main(void) {
     test_pair_serial_baud_is_115200();
     test_pairing_add_and_remove();
@@ -1059,6 +1185,13 @@ int main(void) {
     test_sync_base_link_error_is_retryable();
     test_sync_base_needs_clock();
     test_sync_base_formula_uses_seq_now();
+
+    test_pair_cmd_pairs_and_bonds();
+    test_pair_cmd_refuses_bad_peer_id();
+    test_pair_cmd_refuses_unbonded_link();
+    test_pair_cmd_timeout_and_link_error();
+    test_pair_cmd_full_drops_bond();
+    test_pair_cmd_refuses_other_lines();
 
     printf("hub host tests: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;

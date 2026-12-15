@@ -7,6 +7,7 @@ set(HUB ${CMAKE_CURRENT_SOURCE_DIR}/..)
 add_executable(test_hub
   test_hub.c
   ${HUB}/src/hub_pairing.c
+  ${HUB}/src/hub_pair_cmd.c
   ${HUB}/src/hub_poll.c
   ${HUB}/src/hub_reading_json.c
   ${HUB}/src/hub_forecast.c

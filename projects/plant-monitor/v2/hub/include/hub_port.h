@@ -21,6 +21,14 @@ typedef struct {
      * in the object). Returns the length (> 0), 0 when the sensor is not in range or has no sample,
      * or < 0 on a link error. */
     int (*read_line)(void *ctx, const char *sensor_id, char *buf, size_t cap, char *peer_id);
+    /* Pairing read (A-226/A-233): scan for a sensor in pair mode, bond with it, then do an encrypted,
+     * bonded read of the readings characteristic and fill id_out (HUB_SENSOR_ID_BUF bytes) with the
+     * sensor's nw- id. Nothing is advertised and there is no NUS. Returns 0 when id_out is filled over a
+     * link that is encrypted and bonded (the adapter guarantees this), 1 when the link could not be
+     * encrypted or bonded (the hub refuses), 2 when no sensor answered in the pair window, < 0 on a link error. */
+    int (*pair_read_id)(void *ctx, char *id_out);
+    /* Drops the bond made by the last pair_read_id (the hub did not keep that peer). May be NULL. */
+    void (*forget_bond)(void *ctx);
     /* Base handshake (ADR-019 step 1): the sensor's seq_now, the seq its next sample gets.
      * Returns 0 and sets *seq_now, or < 0 on a link error. */
     int (*read_seq_now)(void *ctx, const char *sensor_id, uint32_t *seq_now);
