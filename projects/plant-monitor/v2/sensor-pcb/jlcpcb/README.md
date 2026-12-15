@@ -2,7 +2,11 @@
 
 **For JLCPCB upload after Arsany's order approval.** Nothing in this folder is ordered, carted or paid. Ordering stays with Arsany.
 
-## Status (14 Dec 2026)
+## Status (15 Dec 2026)
+
+A-235 approved the C2/C4 and C3/C5/C9 parts (BOM unchanged). The Gerber ZIP is built by CI (workflow `pcb-export.yml`, artifact `pcb-export-jlcpcb`), not committed. Order steps: `../ORDER-CHECKLIST.md`.
+
+## Status (14 Dec 2026, sandbox, kept as history)
 
 | File | State |
 |---|---|
