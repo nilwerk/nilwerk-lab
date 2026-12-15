@@ -1,7 +1,7 @@
 # V2 demo test plan and bench steps (task 7.9)
 
 Author: Ines (QA & Test Engineer). Sprint V2-2, from 14 Dec 2026. Gate: 7.11, date set after the PCBA order (A-218).
-Status: plan only. Nothing has been run on hardware. Sensor and hub host logic is on `main` (repo claims re-checked at e5aa10e, 15 Dec 2026); the hub app, the sensor radio and the boards are not.
+Status: plan only. Nothing has been run on hardware. Sensor and hub host logic is on `main` (repo claims re-checked at 862f40e, 15 Dec 2026); the hub app, the sensor radio and the boards are not.
 Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-019 (Accepted 5 Dec 2026, amended for A-226 and A-232); where the two differ, the ADR wins.
 
 Words used here:
@@ -14,7 +14,7 @@ Words used here:
 - **[proposed]**: a value this plan suggests. The owner has not confirmed it.
 - **[7.9: mismatch Mn]**: the bench step is expected to FAIL on today's `main` until the gap is closed. It is a work item, not a plan error. Gaps (state of `main` at e5aa10e, 15 Dec 2026):
   - **M1** no sensor app calls the pair reader or prints "pair mode": `uart_pair_poll` is called only from `sensor/test/test_sensor.c` and `sim/sim.c`, and the sensor has no app `main` (the only `main` is the test runner, `test_sensor.c:1007`).
-  - **M4** the hub has no Wi-Fi, TLS or OLED output: `hub/main/main.c:2-3` lists them as STUBBED, and `hub/include/hub_ingest.h:3` says the TLS transport is not written.
+  - **M4** the hub has no Wi-Fi, TLS or OLED output: `hub/main/main.c:2-3` (the STUBBED comment) lists them as STUBBED, and `hub/include/hub_ingest.h:3` says the TLS transport is not written.
   - **M5** no hub code shows an "updated x s ago" text.
   - **M7** no hub code logs "publish failed".
   - **M8** no hub code marks a sensor "offline", and no sensor log line shows a restart.
@@ -30,7 +30,7 @@ Test types: **host** = runs on a computer, no hardware. **bench** = a person wit
 - Fail: no pair-mode line, or no listing within 30 s, or a 1 s press starts pairing.
 
 **AC-02 Sensor pairs by a serial command** (bench)
-- Pass: the command `pair` (any case in code, `v2/sensor/src/pairing.h:46`, parser `pairing.c:58`) typed in the sensor serial console gives "pair mode" [7.9: mismatch M1, expected to fail on `main`: the parser is called only by tests and the sim], and the hub lists the sensor within 30 s.
+- Pass: the command `pair` (any case in code, comment on `pairing_serial_line` in `v2/sensor/src/pairing.h:47-49`, parser `pairing_serial_line` in `pairing.c`) typed in the sensor serial console gives "pair mode" [7.9: mismatch M1, expected to fail on `main`: the parser is called only by tests and the sim], and the hub lists the sensor within 30 s.
 - Fail: no reply within 5 s, or no listing within 30 s.
 
 **AC-03 Paired sensor stays paired after a hub restart** (bench)
@@ -89,9 +89,9 @@ Run on the PR head commit. Each PR states the command, the test count from the j
 ## 3. Bench sequence (for Arsany)
 
 Arsany runs these steps himself. Peter is not on V2.
-You need: hub and sensor boards (dev boards, or the first JLCPCB board if the owner has said go), one CR2032, a USB-C cable, a laptop with a serial console (hub: USB-Serial/JTAG, ttyACM, per A-220; sensor pair command: 115200 baud per A-215 (5), set by `uart_pair_init` via `PAIR_SERIAL_BAUD`, `sensor/src/pairing.h:18`; the hub console has no baud to set), a phone with a premium and a free test account (log-ins from your password manager, not from the repo), and the cloud view link from the Lead. Write the time and PASS or FAIL for each step. On any FAIL, take a photo of the OLED and save the serial log, then stop and follow the fail action.
+You need: hub and sensor boards (dev boards, or the first JLCPCB board if the owner has said go), one CR2032, a USB-C cable, a laptop with a serial console (hub: USB-Serial/JTAG, ttyACM, per A-220; sensor pair command: 115200 baud per A-215 (5), set by `uart_pair_init` via `PAIR_SERIAL_BAUD`, `sensor/src/pairing.h:19`; the hub console has no baud to set), a phone with a premium and a free test account (log-ins from your password manager, not from the repo), and the cloud view link from the Lead. Write the time and PASS or FAIL for each step. On any FAIL, take a photo of the OLED and save the serial log, then stop and follow the fail action.
 
-1. **Power the hub.** Plug in USB-C and wait 60 s. Expect: the OLED home screen shows Wi-Fi connected and cloud connected. The serial log has a "TLS" line with no error. [7.9: mismatch M4, expected to FAIL on `main`: Wi-Fi, OLED and TLS are stubs in `hub/main/main.c:2-3`; today the hub logs only "hub start: N sensors paired" (`main.c:16`)] If not: check the Wi-Fi settings in local config, reboot once. Still failing: stop, raise it to the Lead.
+1. **Power the hub.** Plug in USB-C and wait 60 s. Expect: the OLED home screen shows Wi-Fi connected and cloud connected. The serial log has a "TLS" line with no error. [7.9: mismatch M4, expected to FAIL on `main`: Wi-Fi, OLED and TLS are stubs in `hub/main/main.c:2-3` (the STUBBED comment); today the hub logs only "hub start: N sensors paired, pair serial command at 115200 baud" (`ESP_LOGI` in `app_main`, `main.c:16-17`)] If not: check the Wi-Fi settings in local config, reboot once. Still failing: stop, raise it to the Lead.
 2. **Pair by button.** With the sensor already running (do not hold the button while the battery goes in), hold SW1 for 3 s. SW1 is not a boot button: the netlist wires it between BTN and GND (`v2/sensor-pcb/netlist_intent.json:309-314`), and BTN connects to CH571F pin 17 (`:431`) and test point TP8 (`:405`) (A-215 (1)). Expect: "pair mode" in the sensor serial log [7.9: mismatch M1, expected to FAIL on `main`: no log line exists, and the button hold is read only in tests], and the sensor is listed on the hub within 30 s. If not: repeat once. Still failing: go to step 3 and note it as a FAIL.
 3. **Pair by serial command.** Use a sensor that is not yet paired: "forget sensor" is not in the 11 Dec demo (V2.1, A-215 (2)). In the sensor serial console, type `pair` and press Enter. Expect: "pair mode" in the log [7.9: mismatch M1, expected to FAIL on `main`: `uart_pair_poll` has no caller outside tests and the sim], and the sensor is listed within 30 s. If not: stop and record the FAIL. Pairing by serial is required for the demo.
 4. **Readings on the OLED.** Wait up to 60 s for the first reading. Expect: moisture (%), light and temperature are shown, each "updated" under 60 s ago [7.9: mismatch M4 and M5, expected to FAIL on `main`: no OLED output, no "updated" text]. Note the `seq` number and compare with the serial log: the same `seq` shows the same values (temperature within 1 °C). If not: a blank or 0 where the sensor sent a number is a FAIL. Stop.
@@ -121,7 +121,7 @@ A criterion not run (no hardware, no account, no cloud access) is "not run", nev
 
 ## 5. Open questions for the owner
 
-1. Serial command `pair`: the parser exists (`pairing_serial_line`, `v2/sensor/src/pairing.c:58`). It is called by `uart_pair_poll` (`v2/sensor/src/uart_pair.c:10`), and `uart_pair_poll` and `uart_pair_init` are called only from `v2/sensor/test/test_sensor.c` and `v2/sim/sim.c`. No sensor app calls them, so typing `pair` on a device does nothing on `main` yet [7.9: mismatch M1]. Baud 115200 is `PAIR_SERIAL_BAUD` in the sensor (`v2/sensor/src/pairing.h:18`), set by `uart_pair_init` (`uart_pair.c:25`) behind a port interface that has no ESP or CH571F implementation in the repo. The hub has no baud setting: `HUB_PAIR_SERIAL_BAUD` (`v2/hub/include/hub_pairing.h:21`) is a reference copy that hub logic does not use, and the hub console is USB-Serial/JTAG (`v2/hub/sdkconfig.defaults:4`, A-220) (A-215 (5)).
+1. Serial command `pair`: the parser exists (`pairing_serial_line`, `v2/sensor/src/pairing.c`). It is called by `end_line`, which `uart_pair_poll` calls (`v2/sensor/src/uart_pair.c:10`), and `uart_pair_poll` and `uart_pair_init` are called only from `v2/sensor/test/test_sensor.c` and `v2/sim/sim.c`. No sensor app calls them, so typing `pair` on a device does nothing on `main` yet [7.9: mismatch M1]. Baud 115200 is `PAIR_SERIAL_BAUD` in the sensor (`v2/sensor/src/pairing.h:19`), set by `uart_pair_init` (`uart_pair.c:25`) behind a port interface that has no ESP or CH571F implementation in the repo. The hub has no baud setting: `HUB_PAIR_SERIAL_BAUD` (`v2/hub/include/hub_pairing.h:21`) is a reference copy that hub logic does not use, and the hub console is USB-Serial/JTAG (`v2/hub/sdkconfig.defaults:4`, A-220) (A-215 (5)).
 2. Owner answer A-197: status LED present. The netlist has two LEDs: D2 (LED_L, `v2/sensor-pcb/netlist_intent.json:179-188`, CH571F pin 6 at `:448`) and D3 (LED_R, `:189-198`, pin 25 at `:440`). Choice: D2, the first listed; to verify on the board (A-215 (4)). No firmware on `main` drives either LED [7.9: mismatch M9]. No bench step uses an LED yet.
 3. Owner answer A-197: 60 s. In code this is the hub poll interval (`v2/hub/include/hub_poll.h:13`). The sensor's own sample interval is not in code, so it is confirmed for the hub poll only.
 4. V2.md says bench steps are work orders for Peter. You said Arsany runs them. Shall I change V2.md to match?
