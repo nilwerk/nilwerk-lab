@@ -4,7 +4,7 @@
 #   - default: starts a throw-away local cluster in a temp dir, stops and deletes it at the end
 #   - DATABASE_URL=postgres://user:pw@host:port/postgres (superuser): uses that server, creates/drops nw_test_* databases
 # Exit code != 0 on any failure. Output ends with "ALL CLOUD TESTS PASSED".
-# NW_ONLY=api runs only the edge-function stage, NW_ONLY=rls only the RLS isolation stage (both used by test/mutation.sh); NW_SKIP_OPENAPI=1 also skips the OpenAPI check (mutation.sh only).
+# NW_ONLY=api runs only the edge-function stage, NW_ONLY=rls only the RLS isolation stage, NW_ONLY=claims only the device_claim_sensors stage (all used by test/mutation.sh); NW_SKIP_OPENAPI=1 also skips the OpenAPI check (mutation.sh only).
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
@@ -93,6 +93,12 @@ psqlx nw_test_ret -f test/retention.sql 2>&1 | sed 's/^psql:[^ ]* //'
 echo "== sensor_id join (test/sensor_id_join.sql)"
 newdb nw_test_sensor no
 psqlx nw_test_sensor -f test/sensor_id_join.sql 2>&1 | sed 's/^psql:[^ ]* //'
+
+# --- 3a2. device_claim_sensors (7.7, ADR-019 step 5, A-232/A-236): one transaction for hub + sensors, hashes only, cap 16, service_role only
+echo "== device_claim_sensors (test/device_claim_sensors.sql)"
+newdb nw_test_claims no
+psqlx nw_test_claims -f test/device_claim_sensors.sql 2>&1 | sed 's/^psql:[^ ]* //'
+if [ "${NW_ONLY:-}" = claims ]; then psqlx postgres -c "drop database if exists nw_test_claims" >/dev/null; echo "claims stage only (NW_ONLY=claims, used by test/mutation.sh)"; exit 0; fi
 
 # --- 3b. roll-up cap (F-09, A-170, A-181; NFR-13): rollup_readings from migration 20261129000011 caps n at 4, rolls up the whole batch, never deletes raw rows
 echo "== roll-up cap (test/rollup_cap.sql)"

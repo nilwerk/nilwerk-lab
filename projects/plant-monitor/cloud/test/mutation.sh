@@ -16,12 +16,14 @@ SQL9=supabase/migrations/20261122000009_setup_save_plant_rpc.sql
 # A-196 (20261205000013) redefines ingest_batch with create or replace (on top of 7.7's 20261205000012), so the ingest-body
 # mutants target the live definition in migration 13: a mutant on an older copy (migration 4 or 12) is overwritten and survives.
 SQL13=supabase/migrations/20261205000013_ingest_sensor_id.sql
+# 7.7 device_claim_sensors (A-236); its mutants run the "claims" stage (test/device_claim_sensors.sql), see NW_ONLY=claims in test.sh
+SQL16=supabase/migrations/20261215000016_device_claim_sensors.sql
 DBS=../docs/interfaces/db-schema.sql
 EXP=supabase/functions/_shared/export.ts
 LIB=supabase/functions/_shared/lib.ts
 HAN=supabase/functions/_shared/handlers.ts
-BK="$(mktemp -d)"; cp "$SQL" "$BK/sql"; cp "$SQL5" "$BK/sql5"; cp "$SQL6" "$BK/sql6"; cp "$SQL8" "$BK/sql8"; cp "$SQL9" "$BK/sql9"; cp "$SQL13" "$BK/sql13"; cp "$DBS" "$BK/dbs"; cp "$EXP" "$BK/exp"; cp "$LIB" "$BK/lib"; cp "$HAN" "$BK/han"
-restore() { cp "$BK/sql" "$SQL"; cp "$BK/sql5" "$SQL5"; cp "$BK/sql6" "$SQL6"; cp "$BK/sql8" "$SQL8"; cp "$BK/sql9" "$SQL9"; cp "$BK/sql13" "$SQL13"; cp "$BK/dbs" "$DBS"; cp "$BK/exp" "$EXP"; cp "$BK/lib" "$LIB"; cp "$BK/han" "$HAN"; }
+BK="$(mktemp -d)"; cp "$SQL" "$BK/sql"; cp "$SQL5" "$BK/sql5"; cp "$SQL6" "$BK/sql6"; cp "$SQL8" "$BK/sql8"; cp "$SQL9" "$BK/sql9"; cp "$SQL13" "$BK/sql13"; cp "$SQL16" "$BK/sql16"; cp "$DBS" "$BK/dbs"; cp "$EXP" "$BK/exp"; cp "$LIB" "$BK/lib"; cp "$HAN" "$BK/han"
+restore() { cp "$BK/sql" "$SQL"; cp "$BK/sql5" "$SQL5"; cp "$BK/sql6" "$SQL6"; cp "$BK/sql8" "$SQL8"; cp "$BK/sql9" "$SQL9"; cp "$BK/sql13" "$SQL13"; cp "$BK/sql16" "$SQL16"; cp "$BK/dbs" "$DBS"; cp "$BK/exp" "$EXP"; cp "$BK/lib" "$LIB"; cp "$BK/han" "$HAN"; }
 trap 'restore; rm -rf "$BK"' EXIT
 survived=0; total=0
 mutant() { # name file old new [stage] [also_file: same substitution applied to this file too]
@@ -45,7 +47,13 @@ NW_SKIP_OPENAPI=1 NW_ONLY=api bash ./test.sh >"$BK/out.txt" 2>&1 && echo "baseli
 # token-hash logic (NFR-06, ADR-004)
 mutant "TS-1 sha256Hex returns plaintext (no hashing)"   "$LIB" 'const d = await crypto.subtle.digest' 'return s; const d = await crypto.subtle.digest'
 mutant "TS-2 ingest sends plaintext token to the DB"     "$HAN" '{ p_token_hash: await sha256Hex(token), p_report: report }' '{ p_token_hash: token, p_report: report }'
-mutant "TS-3 device token = hash of different input (claim stores hash of claim token)" "$HAN" 'p_claim_hash: await sha256Hex(b.claim_token), p_token_hash: await sha256Hex(token),' 'p_claim_hash: await sha256Hex(b.claim_token), p_token_hash: await sha256Hex(b.claim_token),'
+# TS-3: after 7.7 the claim has two RPC calls (hub-only device_claim, and device_claim_sensors); each is mutated on its own, anchored on its own argument tail
+mutant "TS-3 device token = hash of different input (claim with sensors stores hash of claim token)" "$HAN" 'p_token_hash: await sha256Hex(token), p_hw_id: b.hw_id, p_name: name, p_fw: b.fw, p_sensors: sensorRows,' 'p_token_hash: await sha256Hex(b.claim_token), p_hw_id: b.hw_id, p_name: name, p_fw: b.fw, p_sensors: sensorRows,'
+mutant "TS-3b device token = hash of different input (claim without sensors stores hash of claim token)" "$HAN" $'p_claim_hash: claimHash, p_token_hash: await sha256Hex(token), p_hw_id: b.hw_id, p_name: name, p_fw: b.fw,\n    });' $'p_claim_hash: claimHash, p_token_hash: await sha256Hex(b.claim_token), p_hw_id: b.hw_id, p_name: name, p_fw: b.fw,\n    });'
+mutant "TS-3c sensor token stored as plaintext" "$HAN" 'token_hash: await sha256Hex(s.device_token)' 'token_hash: s.device_token'
+mutant "TS-3d sensor token stored as hash of the hub token" "$HAN" 'token_hash: await sha256Hex(s.device_token)' 'token_hash: await sha256Hex(token)'
+mutant "TS-3e sensor tokens all equal (one token reused for every sensor)" "$HAN" 'sensorIds.map((hw) => ({ hw_id: hw, device_token: toHex(deps.randomBytes(32)) }))' 'sensorIds.map((hw) => ({ hw_id: hw, device_token: token }))'
+mutant "TS-3f sensors cap 16 raised to 17" "$HAN" 'export const MAX_CLAIM_SENSORS = 16;' 'export const MAX_CLAIM_SENSORS = 17;'
 mutant "SQL-1 claim stores plaintext-decoded token not the digest" "$SQL" "insert into public.device_credentials(device_id, token_hash) values (d.id, decode(p_token_hash, 'hex'))" "insert into public.device_credentials(device_id, token_hash) values (d.id, convert_to(p_token_hash, 'UTF8'))"
 mutant "TLS-1 plain HTTP accepted when x-forwarded-proto is absent" "$HAN" 'if (proto === null || proto.trim().toLowerCase() !== "https")' 'if (proto !== null && proto.trim().toLowerCase() !== "https")'
 # token auth / isolation
@@ -58,6 +66,20 @@ mutant "SQL-6 claim token never expires"                 "$SQL" "if not found or
 mutant "SQL-7 device owned by another user is taken over" "$SQL" "if found and d.owner_id is not null and d.owner_id <> ct.user_id then" "if false then"
 mutant "SQL-8 re-claim does not rotate the credential"   "$SQL" "on conflict (device_id) do update set token_hash = excluded.token_hash, created_at = now(), revoked_at = null;" "on conflict (device_id) do nothing;"
 mutant "SQL-9 open claim token cap removed"              "$SQL" "and expires_at > now()) >= 10 then" "and expires_at > now()) >= 10000 then"
+# 7.7 device_claim_sensors (A-236): runs the claims stage (NW_ONLY=claims)
+mutant "SQL-17 sensor owned by another user is taken over (hub claim goes through)" "$SQL16" "if found and sd.owner_id is not null and sd.owner_id <> ct.user_id then" "if false then" claims
+mutant "SQL-18 claim token stays reusable after a sensor claim" "$SQL16" "update public.claim_tokens set used_at = now(), device_id = d.id where token_hash = ct.token_hash;" "select 1;" claims
+mutant "SQL-19 sensor cap 16 raised to 17" "$SQL16" "jsonb_array_length(p_sensors) not between 1 and 16" "jsonb_array_length(p_sensors) not between 1 and 17" claims
+mutant "SQL-20 sensor credential stored as plaintext bytes, not the hash" "$SQL16" "values (sd.id, decode(s->>'token_hash', 'hex'))" "values (sd.id, convert_to(s->>'token_hash', 'UTF8'))" claims
+mutant "SQL-21 sensor credential not written" "$SQL16" "    insert into public.device_credentials(device_id, token_hash) values (sd.id, decode(s->>'token_hash', 'hex'))
+      on conflict (device_id) do update set token_hash = excluded.token_hash, created_at = now(), revoked_at = null;" "    null;" claims
+mutant "SQL-22 function left executable by everyone (revoke removed)" "$SQL16" "revoke all on function public.device_claim_sensors(text, text, text, text, text, jsonb) from public, anon, authenticated;" "select 1;" claims
+mutant "SQL-23 hub listed as its own sensor accepted" "$SQL16" "or (s->>'hw_id') = p_hw_id then" "then" claims
+mutant "SQL-24 duplicate sensor hw_id accepted" "$SQL16" "<> jsonb_array_length(p_sensors) then" "< 0 then" claims
+mutant "SQL-25 released sensor keeps the previous owner's plant link" "$SQL16" "plant_id = case when sd.owner_id = ct.user_id then plant_id else null end" "plant_id = plant_id" claims
+mutant "SQL-26 sensor re-claim does not rotate its credential" "$SQL16" "    insert into public.device_credentials(device_id, token_hash) values (sd.id, decode(s->>'token_hash', 'hex'))
+      on conflict (device_id) do update set token_hash = excluded.token_hash, created_at = now(), revoked_at = null;" "    insert into public.device_credentials(device_id, token_hash) values (sd.id, decode(s->>'token_hash', 'hex'))
+      on conflict (device_id) do nothing;" claims
 # idempotency (FR-D04)
 mutant "SQL-10 readings: duplicate ts overwrites and is counted as accepted" "$SQL13" "    on conflict (device_id, ts) do nothing
     returning plausible" "    on conflict (device_id, ts) do update set moisture_pct = excluded.moisture_pct
