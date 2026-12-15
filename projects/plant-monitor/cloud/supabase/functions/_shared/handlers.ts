@@ -68,7 +68,7 @@ export async function handleDeviceClaim(req: Request, deps: Deps): Promise<Respo
   // One token per sensor, generated and hashed here; the plaintext tokens never reach the database (ADR-004).
   const sensorTokens = sensorIds.map((hw) => ({ hw_id: hw, device_token: toHex(deps.randomBytes(32)) }));
   const sensorRows = await Promise.all(sensorTokens.map(async (s) => ({ hw_id: s.hw_id, token_hash: await sha256Hex(s.device_token) })));
-  // Contract for the pending SQL function (not in the repo yet, see the PR): one transaction, so a refusal of any sensor leaves the claim token unused.
+  // SQL function device_claim_sensors (migration 20261215000016): one transaction, so a refusal of any sensor leaves the claim token unused.
   const { data, error } = await deps.rpc("device_claim_sensors", {
     p_claim_hash: claimHash, p_token_hash: await sha256Hex(token), p_hw_id: b.hw_id, p_name: name, p_fw: b.fw, p_sensors: sensorRows,
   });
