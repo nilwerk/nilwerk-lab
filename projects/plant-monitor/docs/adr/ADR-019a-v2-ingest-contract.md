@@ -18,13 +18,13 @@ PR #303 accepts a V2 body (`schema_version`, `readings`, top-level `device_id`).
    - `forecast_h`: the hub's rule-based forecast, number 0 to 72, or `null` (ADR-019 decision 3). The app's forecast badge (PR #302) reads only this.
    - `model`, `cal`, `ota`, `events`: not sent by the hub in V2.
 3. **Samples.** `samples` holds 1 to 96 items per hub request (the server accepts the schema maximum of 192). Each item has:
-   - `ts` (required): the reading's time, unix s, from the hub's clock.
+   - `ts` (required): the reading's time, unix s. The sensor sets it at read time from the base the hub writes at first connection (`ts = base + seq × 900`, ADR-019 data flow step 1).
    - `moisture_pct`, `moisture_raw`, `temp_c`, `rh_pct`, `lux`, `vbat_mv`: the names in the schema. A reading the sensor did not send is `null`, never 0; an omitted key is stored as null.
-   - The sensor-to-hub NUS line (A-199) uses the same six names. The hub passes them through without renaming.
+   - The sensor-to-hub BLE reading JSON (A-199; no NUS, A-233 Done, decided by the Lead on Arsany's instruction, 14 Dec) uses the same six names as `hub-mqtt.md` section 3. The hub passes them through without renaming.
 4. **Identity and tokens (A-199).** One device token per sensor (ADR-004). The hub stores the sensor tokens in its NVS; the sensor never holds a cloud token. Each sensor is one `devices` row, and a token writes only its own device (existing rule).
-   - **Open (O-1, needs Arsany):** how a sensor gets its token. ADR-002 covers one claim per hub only. Hub posts (7.7 and 7.4) cannot run end to end until this is decided.
+   - **O-1 (principle decided, mechanism decided by A-232):** Sheet row A-202 (5 Dec, Arsany accepted all recommended): "O-1: each sensor gets its own token, issued at pairing through the existing claim flow (ADR-002)." A-232 (Done, Arsany 14 Dec, option a): the hub's `POST /device-claim` returns one token per sensor, as ADR-019 step 5 describes. The `/device-claim` schema change and the late-pairing case are open for the 7.7 PR.
 5. **Transport and errors.** HTTPS only, TLS 1.2+, pinned CA (ADR-004 addendum). Plain HTTP gets `426`. Errors: `401` token_invalid or token_revoked; `403` device_mismatch; `400` bad_request; `413` payload_too_large. A retry is safe: the idempotency key is (device, ts).
-6. **Not in this ADR.** The schema change (`sensor_id` as one optional property) and the `ingest_batch` change come in the 7.7 PR, after this ADR is accepted. They replace `validateHubV2` and the V2 text in `openapi.yaml` from PR #303.
+6. **Status of the change.** The schema change is done on main: `sensor_id` is one optional property in `device-report.schema.json` (line 14, pattern `^nw-[0-9a-f]{12}$`). The `ingest_batch` `device_mismatch` check is done in migration `20261205000013_ingest_sensor_id.sql`. Still in the 7.7 PR: replacing `validateHubV2` and the V2 text in `openapi.yaml` from PR #303, and the mechanism for the sensor token (O-1 in decision 4).
 
 ## Consequences
 - PR #301 (hub) and PR #303 (ingest) change their body to decision 2 and 3. PR #300 uses the names in decision 3.

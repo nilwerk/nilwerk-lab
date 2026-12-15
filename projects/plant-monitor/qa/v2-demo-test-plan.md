@@ -1,8 +1,8 @@
 # V2 demo test plan and bench steps (task 7.9)
 
-Author: Ines (QA & Test Engineer). Sprint V2-1, 7 to 11 Dec 2026. Gate: 7.11 on Fri 11 Dec.
+Author: Ines (QA & Test Engineer). Sprint V2-2, from 14 Dec 2026. Gate: 7.11, date set after the PCBA order (A-218).
 Status: plan only. Nothing has been run on hardware. Sensor and hub host logic is on `main` (checked at 7b783b3, 6 Dec 2026); the hub app, the sensor radio and the boards are not.
-Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-009 (in progress on `agent/architect/7.1`); where the two differ, the ADR wins once merged.
+Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-019 (Accepted 5 Dec 2026, amended for A-226 and A-232); where the two differ, the ADR wins.
 
 Words used here:
 - **Hub**: the ESP32-S3 board with a small touch screen (OLED). It sits at home, reads the sensors and sends data to the cloud.
@@ -81,7 +81,7 @@ Run on the PR head commit. Each PR states the command, the test count from the j
 ## 3. Bench sequence (for Arsany)
 
 Arsany runs these steps himself. Peter is not on V2.
-You need: hub and sensor boards (dev boards, or the first JLCPCB board if the owner has said go), one CR2032, a USB-C cable, a laptop with a serial console (115200 baud, fixed in firmware per A-215 (5)), a phone with a premium and a free test account (log-ins from your password manager, not from the repo), and the cloud view link from the Lead. Write the time and PASS or FAIL for each step. On any FAIL, take a photo of the OLED and save the serial log, then stop and follow the fail action.
+You need: hub and sensor boards (dev boards, or the first JLCPCB board if the owner has said go), one CR2032, a USB-C cable, a laptop with a serial console (hub: USB-Serial/JTAG, ttyACM, per A-220; sensor pair command: 115200 baud per A-215 (5)), a phone with a premium and a free test account (log-ins from your password manager, not from the repo), and the cloud view link from the Lead. Write the time and PASS or FAIL for each step. On any FAIL, take a photo of the OLED and save the serial log, then stop and follow the fail action.
 
 1. **Power the hub.** Plug in USB-C and wait 60 s. Expect: the OLED home screen shows Wi-Fi connected and cloud connected. The serial log has a "TLS" line with no error. [7.9: mismatch M4] If not: check the Wi-Fi settings in local config, reboot once. Still failing: stop, raise it to the Lead.
 2. **Pair by button.** With the sensor already running (do not hold the button while the battery goes in), hold SW1 for 3 s. SW1 is not a boot button: the netlist wires it between BTN and GND (`v2/sensor-pcb/netlist_intent.json:309-313`), and BTN connects to CH571F pin 17 (`:431`) and test point TP8 (`:405`) (A-215 (1)). Expect: "pair mode" in the sensor serial log [7.9: mismatch M1], and the sensor is listed on the hub within 30 s. If not: repeat once. Still failing: go to step 3 and note it as a FAIL.
@@ -96,12 +96,12 @@ You need: hub and sensor boards (dev boards, or the first JLCPCB board if the ow
 11. **Null shows as "no data".** In the cloud view, look at the gap from step 9. Expect: missing rows or NULL values, and "no data" on the OLED and on the phone for the same time. Any 0 in the gap: critical FAIL, stop the demo run.
 12. **Hub restart and 1 h soak.** Unplug the hub for 10 s, plug back in. Expect: online within 2 min and the sensor still listed, with no pairing. Then leave it running 1 h. Expect at least 54 of 60 readings in the cloud [90 %, proposed]. If below: record the count and tell the Lead.
 
-## 4. Gate rule for 7.11 (Fri 11 Dec)
+## 4. Gate rule for 7.11 (date set after the PCBA order, A-218)
 
 **"The demo works"** is said only when:
 - every **must-pass** criterion passes on the **same commit** for the 7.3, 7.4, 7.7 and 7.8 PRs, with the bench log from steps 1 to 12 (or the waived steps marked);
 - the host tests for the four PRs are green on that commit (section 2);
-- a dry run of steps 1 to 12 has been done by Wed 10 Dec [proposed].
+- a dry run of steps 1 to 12 has been done at least 2 working days before the gate [proposed].
 
 **Must pass, no waiver:** AC-01, AC-02, AC-04, AC-06, AC-07, AC-08, AC-09, AC-11, AC-13.
 

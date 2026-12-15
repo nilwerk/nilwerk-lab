@@ -11,12 +11,19 @@ Not verified on hardware: no bench run.
 **Not in this round:** the drivers listed above, the ESP-IDF TLS transport behind `ingest_transport_t`, and any flashing. Those need the dev board (Peter, work order).
 
 ## Modules (`src/`, headers in `include/`)
-- `hub_pairing`: paired sensor ids (max 8), bonded flag. A-191 is decided (ADR-019, Accepted 5 Dec 2026): sensor-to-hub BLE is NUS with bonded, encrypted pairing; the 6-digit passkey step is proposed within it.
+- `hub_pairing`: paired sensor ids (`nw-` strings, max 8; refused unless `nw-` plus 12 lower-case hex), bonded flag. A-191 (ADR-019, Accepted 5 Dec 2026) set bonded, encrypted sensor-to-hub BLE; A-233 (14 Dec) replaced NUS with an encrypted bonded read of the readings characteristic (no advertised id). The 6-digit passkey step is proposed within the bonded pairing.
 - `hub_poll`: poll scheduler, one slot per paired sensor, 60 s interval (`[proposed]`).
-- `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
+- `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `sensor_id`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
 - `hub_forecast`: rule-based dry-soon when moisture < 30 % (`[proposed]`, not calibrated).
 - `hub_ui_fsm`: touch screen states home, sensor list, pair mode.
-- `hub_ingest`: POST client; refuses non-`https://` URLs and missing or placeholder tokens.
+- `hub_ingest`: POST client; refuses non-`https://` URLs and missing or placeholder tokens. Maps HTTP status: 401 auth, 403 `device_mismatch`, 400/413/426 refused, 5xx and no answer retry.
+- `hub_port`: port interfaces for the BLE central, Wi-Fi, OLED, touch and SNTP clock (FR-D03, ADR-019 steps 4 and 5). Host tests pass fakes. **The ESP-IDF adapters are not written** (no ESP-IDF in the sandbox, no bench).
+- `hub_link`: parses the sensor's readings object, the hub-mqtt telemetry format (`interfaces/hub-mqtt.md` section 3): `v` = 1, `ts`, six reading fields. No `sensor_id` in the object. A null stays absent, never 0. Values are kept in hundredths.
+- `hub_sync`: one poll per paired sensor. (1) On the first connection the hub writes the sample clock base once (`base` = SNTP now; PR #365); a refused write is not retryable. (2) It reads the oldest unacknowledged sample over the bonded link and refuses any peer that is not the stored `sensor_id` (identity from the bond, since the object has no `sensor_id`). (3) It posts with the stored `sensor_id`. (4) It writes the ack only after the cloud returns 2xx. A refused or failed post is not acked. A `device_mismatch` is refused and not retried.
+- **Not met (ADR-019 decision 2 / step 5):** one token for all sensors. Per-sensor tokens need `/device-claim` per sensor, which is not built.
+
+## Host simulation (sensor and hub linked)
+`make -C projects/plant-monitor/v2/sim test`: mocked sensors, a fake UART, BLE link and cloud. Not QEMU. Not wired into CI yet.
 
 ## Build and test (host)
 ```
@@ -33,6 +40,6 @@ ctest --test-dir build-hub-host --output-on-failure
 ## Open questions for the Lead
 - Poll interval (60 s) and dry threshold (30 %) are `[proposed]`; neither is in V2.md.
 - Decided: the POST body follows `device-report.schema.json` (`v`, `samples`), one token per sensor.
-- Open: the approved per-sensor id has no field in the schema (`samples` and the top level are
-  `additionalProperties: false`). This round the id is not in the body; the token identifies the sensor.
-  Adding an id needs a schema change (ADR). Also, PR #303 (cloud) accepts the older `schema_version`/`readings` body and must match this shape.
+- Decided (A-203, ADR-019a decision 2): every hub post carries a top-level `sensor_id`, `nw-` plus 12 lower-case hex. The schema has it as an optional property (A-196); the encoder refuses a report without a valid one. The server requires it to equal the token's device `hw_id` (otherwise `403 device_mismatch`).
+- Decided (A-226 option a, ADR-019a decision 2): `hub_pairing` stores the sensor's `nw-` id as the pairing stores it. The hub reads it at pairing by an encrypted, bonded read (A-233); nothing is advertised. Future contract: the port layer passes the stored id into `hub_report_t.sensor_id`. `main.c` is still a stub, so no post sends it yet.
+- Open: PR #303 (cloud) accepts the older `schema_version`/`readings` body and must match this shape.

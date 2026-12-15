@@ -9,7 +9,8 @@
 #include <stddef.h>
 
 typedef struct {
-    /* Returns 0 on success, non-zero on failure. Must use TLS for url. */
+    /* Returns the HTTP status of the response (2xx = accepted), or a negative value when the
+     * request never got a response. Must use TLS for url. */
     int (*post)(void *ctx, const char *url, const char *bearer_token, const char *body,
                 size_t body_len);
     void *ctx;
@@ -26,7 +27,10 @@ typedef enum {
     INGEST_ERR_ARG,
     INGEST_ERR_INSECURE,  /* url is not https:// (plain HTTP is refused) */
     INGEST_ERR_NO_TOKEN,  /* token missing or still the REPLACE_ME placeholder */
-    INGEST_ERR_TRANSPORT, /* transport returned failure */
+    INGEST_ERR_TRANSPORT, /* no response, or 5xx: retry later */
+    INGEST_ERR_AUTH,      /* 401 token_invalid or token_revoked (ADR-019a decision 5) */
+    INGEST_ERR_DEVICE_MISMATCH, /* 403 device_mismatch: token's hw_id is not the body sensor_id */
+    INGEST_ERR_HTTP,      /* other non-2xx: 400, 413, 426 (ADR-019a decision 5), do not retry */
 } ingest_result_t;
 
 ingest_result_t ingest_init(ingest_client_t *c, const char *url, const char *token,

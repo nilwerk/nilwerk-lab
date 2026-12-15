@@ -1,5 +1,4 @@
 # V2 hub, ESP32-S3 (A-211). Target is also set by `idf.py set-target esp32s3`.
 CONFIG_IDF_TARGET="esp32s3"
-# Serial pair command at 115200 baud (A-215 item 5, HUB_PAIR_SERIAL_BAUD in include/hub_pairing.h).
-CONFIG_ESP_CONSOLE_UART_DEFAULT=y
-CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+# Dev kit console is the native USB-Serial/JTAG port (ttyACM), A-220. A UART baud does not apply to it.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
