@@ -56,13 +56,19 @@ sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t
                                    char *scratch, size_t scratch_cap) {
     if (!port || !client || !pairing || !fw || !scratch || scratch_cap == 0) return SYNC_ERR_ARG;
     const hub_sensor_t *e = pairing_get(pairing, slot);
-    if (!e || !port->ble.read_line || !port->ble.write_ack || !port->ble.write_base) return SYNC_ERR_ARG;
+    if (!e || !port->ble.read_line || !port->ble.write_ack || !port->ble.write_base || !port->ble.read_seq_now) return SYNC_ERR_ARG;
 
     /* ADR-019 step 1 (sample clock base): the hub writes the sample clock base once, at the first connection.
      * The sensor keeps it in flash and refuses any later write. */
     if (!e->base_set) {
-        uint32_t base = port->clock.unix_now ? port->clock.unix_now(port->clock.ctx) : 0u;
-        if (base < HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;
+        uint32_t now = port->clock.unix_now ? port->clock.unix_now(port->clock.ctx) : 0u;
+        if (now < HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;
+        uint32_t seq_now = 0u;
+        if (port->ble.read_seq_now(port->ble.ctx, e->sensor_id, &seq_now) != 0) return SYNC_ERR_LINK;
+        if (seq_now > 0xFFFFFFu) return SYNC_ERR_LINK;     /* out of range: the sensor's record is not usable */
+        uint64_t offset = (uint64_t)seq_now * 900u;        /* ADR formula: base = hub_now - seq_now * 900 */
+        if ((uint64_t)now < offset + HUB_UNIX_TS_MIN) return SYNC_ERR_NOT_SYNCED;
+        uint32_t base = (uint32_t)(now - offset);
         int w = port->ble.write_base(port->ble.ctx, e->sensor_id, base);
         if (w == 1) return SYNC_ERR_BASE_REFUSED;          /* not retryable: the sensor holds a base */
         if (w != 0) return SYNC_ERR_LINK;                   /* link error: base not set, try again */

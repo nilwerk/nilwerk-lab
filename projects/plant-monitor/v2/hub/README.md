@@ -22,6 +22,9 @@ Not verified on hardware: no bench run.
 - `hub_sync`: one poll per paired sensor. (1) On the first connection the hub writes the sample clock base once (`base` = SNTP now; PR #365); a refused write is not retryable. (2) It reads the oldest unacknowledged sample over the bonded link and refuses any peer that is not the stored `sensor_id` (identity from the bond, since the object has no `sensor_id`). (3) It posts with the stored `sensor_id`. (4) It writes the ack only after the cloud returns 2xx. A refused or failed post is not acked. A `device_mismatch` is refused and not retried.
 - **Not met (ADR-019 decision 2 / step 5):** one token for all sensors. Per-sensor tokens need `/device-claim` per sensor, which is not built.
 
+## Host simulation (sensor and hub linked)
+`make -C projects/plant-monitor/v2/sim test`: mocked sensors, a fake UART, BLE link and cloud. Not QEMU. Not wired into CI yet.
+
 ## Build and test (host)
 ```
 cmake -S projects/plant-monitor/v2/hub/test -B build-hub-host

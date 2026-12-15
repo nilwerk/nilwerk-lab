@@ -496,6 +496,8 @@ typedef struct {
     char peer[HUB_SENSOR_ID_BUF];   /* the device the bonded link is connected to */
     int base_writes;
     uint32_t base_val;
+    uint32_t seq_now;        /* the sensor's seq_now for the base handshake */
+    int seq_ret;             /* 0 ok, <0 link error */
     int base_ret;            /* 0 written, 1 refused (already set), <0 link error */
     int acks;
     uint32_t acked_ts;
@@ -514,6 +516,14 @@ static int fake_read_line(void *ctx, const char *sensor_id, char *buf, size_t ca
     if (strlen(b->line) + 1 > cap) return -1;
     strcpy(buf, b->line);
     return (int)strlen(b->line);
+}
+
+static int fake_read_seq_now(void *ctx, const char *sensor_id, uint32_t *seq_now) {
+    fake_ble_t *b = (fake_ble_t *)ctx;
+    (void)sensor_id;
+    if (b->seq_ret != 0) return b->seq_ret;
+    *seq_now = b->seq_now;
+    return 0;
 }
 
 static int fake_write_base(void *ctx, const char *sensor_id, uint32_t base) {
@@ -546,6 +556,7 @@ static void setup_port(hub_port_t *port, fake_ble_t *b, fake_clock_t *clk) {
     port->ble.read_line = fake_read_line;
     port->ble.write_ack = fake_write_ack;
     port->ble.write_base = fake_write_base;
+    port->ble.read_seq_now = fake_read_seq_now;
     port->ble.ctx = b;
     port->clock.unix_now = fake_unix_now;
     port->clock.ctx = clk;
@@ -704,6 +715,55 @@ static void test_sync_writes_base_once_at_first_connection(void)
     CHECK(pairing_is_base_set(&p, SYNC_SID));
     CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_OK);
     CHECK(ble.base_writes == 1);                         /* written once, not again */
+}
+
+/* Base formula (ADR-019 step 1): base = hub_now - seq_now * 900. With seq_now 2 at hub time T0+50, base is T0-1750. */
+static void test_sync_base_formula_uses_seq_now(void)
+{
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, SYNC_SID) == PAIR_OK);
+    int slot = pairing_slot_of(&p, SYNC_SID);
+    fake_ble_t ble = {0};
+    strcpy(ble.peer, SYNC_SID);
+    ble.seq_now = 2u;
+    fake_clock_t clk = { SYNC_TS + 50u };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 0;
+    fake_cloud_t cloud = {0};
+    ingest_client_t c;
+    setup_cloud_client(&c, &cloud, 200);
+    char scratch[512];
+    CHECK(hub_sync_poll_sensor(&port, &c, &p, slot, "0.1.0-dev", scratch, sizeof scratch) == SYNC_NO_DATA);
+    CHECK(ble.base_writes == 1 && ble.base_val == 1764998250u);
+
+    /* A hub clock too early for the formula: nothing written. */
+    hub_pairing_t q;
+    pairing_init(&q);
+    CHECK(pairing_add(&q, SYNC_SID) == PAIR_OK);
+    fake_ble_t b2 = {0};
+    strcpy(b2.peer, SYNC_SID);
+    b2.seq_now = 2u;
+    fake_clock_t c2 = { HUB_UNIX_TS_MIN + 100u };      /* now - 1800 is below the minimum */
+    hub_port_t p2;
+    setup_port(&p2, &b2, &c2);
+    CHECK(hub_sync_poll_sensor(&p2, &c, &q, pairing_slot_of(&q, SYNC_SID), "0.1.0-dev", scratch, sizeof scratch) == SYNC_ERR_NOT_SYNCED);
+    CHECK(b2.base_writes == 0);
+
+    /* A link error reading seq_now: retryable, base not set. */
+    hub_pairing_t r;
+    pairing_init(&r);
+    CHECK(pairing_add(&r, SYNC_SID) == PAIR_OK);
+    fake_ble_t b3 = {0};
+    strcpy(b3.peer, SYNC_SID);
+    b3.seq_ret = -1;
+    fake_clock_t c3 = { SYNC_TS };
+    hub_port_t p3;
+    setup_port(&p3, &b3, &c3);
+    sync_result_t rr = hub_sync_poll_sensor(&p3, &c, &r, pairing_slot_of(&r, SYNC_SID), "0.1.0-dev", scratch, sizeof scratch);
+    CHECK(rr == SYNC_ERR_LINK && sync_is_retryable(rr));
+    CHECK(!pairing_is_base_set(&r, SYNC_SID) && b3.base_writes == 0);
 }
 
 /* The sensor refuses a second base: not retryable, nothing is read or sent, and the store stays unset. */
@@ -998,6 +1058,7 @@ int main(void) {
     test_sync_base_refused_is_not_retried();
     test_sync_base_link_error_is_retryable();
     test_sync_base_needs_clock();
+    test_sync_base_formula_uses_seq_now();
 
     printf("hub host tests: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
