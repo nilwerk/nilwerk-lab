@@ -2,8 +2,6 @@
 idf_component_register(
     SRCS "main.c"
          "hub_nvs_tokens.c"
-         "../src/hub_claim.c"
-         "../src/hub_link.c"
          "../src/hub_sync.c"
          "../src/hub_forecast.c"
          "../src/hub_ingest.c"
