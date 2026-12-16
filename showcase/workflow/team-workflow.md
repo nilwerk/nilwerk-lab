@@ -71,4 +71,6 @@ The owner asked for posts that show the team's technical work in a fun way: grap
 - **The team learns:** after each sprint every agent turns its lessons into rules in its own playbook.
 - **QA runs the code itself:** on 10 Nov the QA agent re-ran an enclosure check against the newest board and found that part of it could not fail (a typed-in number), see the 10 Nov draft pack.
 - **Honest negatives are published:** a missed target (the first edge-AI model) and a check that has not run yet (circuit ERC) are reported as such, never hidden.
+- **Every finished piece of work goes through a pull request**, small enough to review: one task or one slice per PR, with what changed, what it touches and what needs the owner.
+- **Lean by rule (since 5 Dec 2026):** less text and one source per fact, stay in the assignment's scope, route around a blocker instead of waiting, and every run ends with one named change to how the agent works next time.
 - **Humans stay in charge** of money, orders, sign-offs and anything that leaves the company.
