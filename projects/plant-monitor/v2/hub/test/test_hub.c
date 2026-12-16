@@ -3,6 +3,9 @@
 #include <string.h>
 
 #include "hub_claim.h"
+#include "hub_claim_cmd.h"
+#include "hub_http_policy.h"
+#include "nw_ingest_ca.h"
 #include "hub_forecast.h"
 #include "hub_ingest.h"
 #include "hub_link.h"
@@ -1411,6 +1414,122 @@ static void test_sync_without_token_does_nothing(void) {
     CHECK(cloud.calls == 0);                                 /* no plaintext post with a real token */
 }
 
+
+/* ---- TLS policy in front of the ESP-IDF transport (A-192, A-193): TLS only, no header injection ---- */
+
+static void test_policy_url_https_only(void) {
+    CHECK(hub_url_https_ok("https://cloud.example/ingest"));
+    CHECK(hub_url_https_ok("https://cloud.example"));
+    const char *bad[] = {NULL, "", "http://cloud.example/x", "HTTP://cloud.example", "ftp://cloud.example", "https://",
+                         "https:///path", "https://cloud.example/a b", "https://cloud.example/\r\nX: y",
+                         "https://user@evil.example/x", "https://good.example@evil.example/", "https://REPLACE_ME.example/",
+                         "//cloud.example", "cloud.example", "https:/cloud.example", " https://cloud.example"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) CHECK(!hub_url_https_ok(bad[i]));
+    CHECK(hub_url_https_ok("https://cloud.example/path?mail=a@b"));   /* an @ after the host is not user info */
+}
+
+static void test_policy_pin_pem(void) {
+    CHECK(hub_pin_pem_ok(NW_INGEST_CA_PEM));                               /* the real v1 pin passes */
+    const char *bad[] = {NULL, "", "\n", "garbage", "-----BEGIN CERTIFICATE-----\n",               /* no end marker */
+                         "-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\n", " -----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----\n",
+                         "-----BEGIN PRIVATE KEY-----\nAA\n-----END PRIVATE KEY-----\n"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) CHECK(!hub_pin_pem_ok(bad[i]));
+    CHECK(hub_pin_pem_ok("-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----\n"));
+}
+
+static void test_policy_bearer_header(void) {
+    char h[96];
+    CHECK(hub_bearer_header(h, sizeof h, T_S1) == 7 + 64 && strncmp(h, "Bearer " T_S1, 71) == 0);
+    CHECK(hub_bearer_header(h, sizeof h, "tok123") == 13 && strcmp(h, "Bearer tok123") == 0);
+    const char *bad[] = {NULL, "", "REPLACE_ME", "a b", "a\r\nX-Evil: 1", "a\n", "tok\"x", "tok;x"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) CHECK(hub_bearer_header(h, sizeof h, bad[i]) == -1);
+    CHECK(hub_bearer_header(h, 10, "tok123") == -1 && h[0] == '\0');   /* does not fit: nothing half-written */
+    CHECK(hub_bearer_header(NULL, 10, "tok") == -1 && hub_bearer_header(h, 0, "tok") == -1);
+}
+
+static void test_policy_join_url(void) {
+    char u[64];
+    CHECK(hub_join_url(u, sizeof u, "https://h.example", "/ingest") > 0 && strcmp(u, "https://h.example/ingest") == 0);
+    CHECK(hub_join_url(u, sizeof u, "https://h.example/fn/v1//", "/device-claim") > 0 && strcmp(u, "https://h.example/fn/v1/device-claim") == 0);
+    CHECK(hub_join_url(u, sizeof u, "http://h.example", "/ingest") == -1);
+    CHECK(hub_join_url(u, sizeof u, "", "/ingest") == -1);
+    CHECK(hub_join_url(u, sizeof u, NULL, "/ingest") == -1);
+    CHECK(hub_join_url(u, sizeof u, "https://h.example", "ingest") == -1);
+    CHECK(hub_join_url(u, sizeof u, "https:////", "/x") == -1);
+    CHECK(hub_join_url(u, 12, "https://h.example", "/ingest") == -1 && u[0] == '\0');
+}
+
+/* ---- serial "claim <token>" command ---- */
+
+static void claim_ctx_of(hub_claim_ctx_t *c, claim_env_t *e, const char *base) {
+    c->transport = &e->tr;
+    c->store = &e->store;
+    c->base_url = base;
+    c->hub_hw_id = C_HUB;
+    c->fw = "0.3.1";
+    c->store_ready = true;
+}
+
+static void test_claim_cmd_claims_and_hides_token(void) {
+    claim_env_t e; hub_claim_ctx_t c; char reply[64];
+    claim_env(&e, kAnswerOk, 200);
+    claim_ctx_of(&c, &e, "https://cloud.example/fn/");
+    CHECK(hub_claim_cmd_is_claim("claim abc") && hub_claim_cmd_is_claim("  claim") && !hub_claim_cmd_is_claim("claimx") && !hub_claim_cmd_is_claim("pair"));
+    CHECK(hub_claim_cmd_handle(&c, &e.p, "claim k3J9_claim-token\r\n", e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_OK);
+    CHECK(strcmp(reply, "ok claimed 2 sensors") == 0);
+    CHECK(strcmp(e.cl.url, "https://cloud.example/fn/device-claim") == 0);
+    CHECK(strstr(e.cl.body, "\"claim_token\":\"k3J9_claim-token\"") != NULL);
+    CHECK(strstr(reply, "k3J9") == NULL);
+    CHECK(e.st.n == 3);
+}
+
+static void test_claim_cmd_store_not_ready(void) {
+    claim_env_t e; hub_claim_ctx_t c; char reply[64];
+    claim_env(&e, kAnswerOk, 200);
+    claim_ctx_of(&c, &e, "https://cloud.example");
+    c.store_ready = false;                                      /* hub_nvs_tokens_init failed */
+    CHECK(hub_claim_cmd_handle(&c, &e.p, "claim tok", e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_ERR_STORE);
+    CHECK(strcmp(reply, "err token_store_failed") == 0);
+    CHECK(e.cl.calls == 0 && e.st.n == 0);                      /* the claim token was not sent, so not spent */
+    memset(&c, 0, sizeof c);                                    /* default context is fail-closed */
+    c.transport = &e.tr; c.store = &e.store; c.base_url = "https://cloud.example"; c.hub_hw_id = C_HUB; c.fw = "0.3.1";
+    CHECK(hub_claim_cmd_handle(&c, &e.p, "claim tok", e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_ERR_STORE);
+    CHECK(e.cl.calls == 0);
+    c.store_ready = true;
+    CHECK(hub_claim_cmd_handle(&c, &e.p, "claim tok", e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_OK && e.cl.calls == 1);
+}
+
+static void test_claim_cmd_refusals(void) {
+    claim_env_t e; hub_claim_ctx_t c; char reply[64]; char longline[200];
+    claim_env(&e, kAnswerOk, 200);
+    claim_ctx_of(&c, &e, "https://cloud.example");
+    const char *badline[] = {"claim", "claim ", "claim    \n", "claim a\"b", "claim a b", "claimed x"};
+    for (size_t i = 0; i < sizeof badline / sizeof badline[0]; i++) {
+        CHECK(hub_claim_cmd_handle(&c, &e.p, badline[i], e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_ERR_ARG);
+        CHECK(strcmp(reply, "err bad_arguments") == 0);
+    }
+    memset(longline, 'a', sizeof longline - 1);
+    memcpy(longline, "claim ", 6);
+    longline[sizeof longline - 1] = '\0';
+    CHECK(hub_claim_cmd_handle(&c, &e.p, longline, e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_ERR_ARG);
+    claim_ctx_of(&c, &e, "http://cloud.example");               /* plain http base: refused, nothing posted */
+    CHECK(hub_claim_cmd_handle(&c, &e.p, "claim tok", e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_ERR_INSECURE);
+    CHECK(strcmp(reply, "err url_not_https") == 0);
+    claim_ctx_of(&c, &e, "");                                   /* not configured */
+    CHECK(hub_claim_cmd_handle(&c, &e.p, "claim tok", e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_ERR_INSECURE);
+    CHECK(hub_claim_cmd_handle(NULL, &e.p, "claim tok", e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_ERR_ARG);
+    CHECK(hub_claim_cmd_handle(&c, &e.p, "claim tok", e.resp, sizeof e.resp, reply, 10) == CLAIM_ERR_ARG);
+    CHECK(e.cl.calls == 0 && e.st.n == 0);
+    claim_env(&e, kAnswerOk, 401);
+    claim_ctx_of(&c, &e, "https://cloud.example");
+    CHECK(hub_claim_cmd_handle(&c, &e.p, "claim tok", e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_ERR_CLAIM_TOKEN);
+    CHECK(strcmp(reply, "err claim_token_invalid") == 0 && e.st.n == 0);
+    claim_env(&e, kAnswerOk, 409);
+    claim_ctx_of(&c, &e, "https://cloud.example");
+    CHECK(hub_claim_cmd_handle(&c, &e.p, "claim tok", e.resp, sizeof e.resp, reply, sizeof reply) == CLAIM_ERR_DEVICE_OWNED);
+    CHECK(strcmp(reply, "err device_owned") == 0);
+}
+
 int main(void) {
     test_pair_serial_baud_is_115200();
     test_pairing_add_and_remove();
@@ -1471,6 +1590,14 @@ int main(void) {
     test_claim_store_failure_is_reported();
     test_sync_uses_each_sensors_own_token();
     test_sync_without_token_does_nothing();
+
+    test_policy_url_https_only();
+    test_policy_pin_pem();
+    test_policy_bearer_header();
+    test_policy_join_url();
+    test_claim_cmd_claims_and_hides_token();
+    test_claim_cmd_refusals();
+    test_claim_cmd_store_not_ready();
 
     printf("hub host tests: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;

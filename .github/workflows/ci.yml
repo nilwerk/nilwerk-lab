@@ -741,13 +741,13 @@ jobs:
         # dropped hub_link.c, hub_sync.c, hub_port.h and hub_sync.h. This step fails on that.
         run: .github/scripts/check-hub-coverage.sh projects/plant-monitor/v2/hub
       - name: ESP-IDF build (esp32s3, V2 hub)
-        # Same pattern as job firmware (esp32c3). Proves the hub logic compiles for ESP32-S3; no hardware.
+        # Same pattern as job firmware (esp32c3). Proves the hub logic compiles for ESP32-S3; no hardware. TLS trust is the pinned CA only (ADR-004): the bundle must be off.
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v5.4
           target: esp32s3
           path: projects/plant-monitor/v2/hub
-          command: idf.py set-target esp32s3 && idf.py build && grep -q "^CONFIG_IDF_TARGET=\"esp32s3\"" sdkconfig && grep -q "^CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y" sdkconfig
+          command: idf.py set-target esp32s3 && idf.py build && grep -q "^CONFIG_IDF_TARGET=\"esp32s3\"" sdkconfig && grep -q "^CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y" sdkconfig && ! grep -q "^CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y" sdkconfig && grep -q "cert_pem = NW_INGEST_CA_PEM" main/hub_tls_transport.c && ! grep -q "crt_bundle" main/hub_tls_transport.c && ! grep -q "^CONFIG_ESP_TLS_INSECURE=y" sdkconfig && ! grep -q "^CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY=y" sdkconfig
 
   summary:
     name: Final status
