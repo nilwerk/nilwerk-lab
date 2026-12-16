@@ -72,6 +72,68 @@ test("NFR-06: handlers send only SHA-256 digests to the database, never plaintex
   assert.equal((await handleClaimToken(new Request("http://x/claim-token", { method: "POST" }), deps)).status, 401);
 });
 
+// 7.7 / ADR-019 step 5 (A-232 option a): the hub's claim also returns one token per sensor. No database: the RPC is stubbed.
+test("7.7 ADR-019 step 5: claim with sensors returns one token per sensor, only SHA-256 reaches the RPC, hub path unchanged without sensors", async () => {
+  const calls: { name: string; args: Record<string, any> }[] = [];
+  let draws = 0;   // every randomBytes call returns different bytes, as the real CSPRNG does
+  let next: unknown = { device_id: "11111111-1111-1111-1111-111111111111", server_time: 1, config: {} };
+  const stub: Deps = {
+    rpc: async (name, args) => { calls.push({ name, args }); return { data: next, error: null }; },
+    getUserId: async () => null, randomBytes: (n) => { draws++; return new Uint8Array(n).map((_, i) => (i * 37 + draws * 101 + 5) & 255); },
+    deleteUserPhotos: async () => null, deleteAuthUser: async () => null, signPhotoUrls: async () => ({ urls: {} }),
+  };
+  const claimReq = (body: unknown) => handleDeviceClaim(new Request("http://x/device-claim", { method: "POST", body: JSON.stringify(body) }), stub);
+  const hub = "nw-aaaaaaaaaaaa", s1 = "nw-111111111111", s2 = "nw-222222222222";
+
+  // no sensors: the existing device_claim call, no sensors in the response
+  let r = await claimReq({ hw_id: hub, claim_token: "CT", fw: "1" });
+  assert.equal(r.status, 200);
+  assert.equal(calls[0].name, "device_claim");
+  assert.equal((await r.json() as any).sensors, undefined);
+
+  // with sensors: device_claim_sensors, one token per sensor, in request order
+  next = { device_id: "11111111-1111-1111-1111-111111111111", server_time: 1, config: {}, sensor_devices: [] };
+  calls.length = 0;
+  r = await claimReq({ hw_id: hub, claim_token: "CT2", fw: "1", sensors: [s1, s2] });
+  assert.equal(r.status, 200);
+  const body = await r.json() as any;
+  assert.deepEqual(body.sensors.map((x: any) => x.hw_id), [s1, s2]);
+  for (const s of body.sensors) assert.match(s.device_token, /^[0-9a-f]{64}$/);
+  assert.notEqual(body.sensors[0].device_token, body.sensors[1].device_token);
+  assert.notEqual(body.sensors[0].device_token, body.device_token, "sensor token differs from the hub token");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].name, "device_claim_sensors");
+  const sent = calls[0].args.p_sensors as { hw_id: string; token_hash: string }[];
+  assert.deepEqual(sent.map((x) => x.hw_id), [s1, s2]);
+  assert.equal(sent[0].token_hash, await sha256Hex(body.sensors[0].device_token), "stored value is SHA-256 of the sensor token");
+  assert.equal(sent[1].token_hash, await sha256Hex(body.sensors[1].device_token));
+  assert.equal(calls[0].args.p_token_hash, await sha256Hex(body.device_token), "hub token stored as its SHA-256");
+  assert.ok(!JSON.stringify(calls[0].args).includes(body.sensors[0].device_token), "no plaintext sensor token in the RPC call");
+  assert.ok(!JSON.stringify(calls[0].args).includes(body.device_token), "no plaintext hub token in the RPC call");
+  assert.equal(calls[0].args.p_claim_hash, await sha256Hex("CT2"));
+
+  // refusals: 400 before any database call
+  const before = calls.length;
+  const bad: [string, unknown][] = [
+    ["empty list", { hw_id: hub, claim_token: "x", fw: "1", sensors: [] }],
+    ["17 sensors", { hw_id: hub, claim_token: "x", fw: "1", sensors: Array.from({ length: 17 }, (_, i) => `nw-${(i + 1).toString(16).padStart(12, "0")}`) }],
+    ["duplicate", { hw_id: hub, claim_token: "x", fw: "1", sensors: [s1, s1] }],
+    ["bad pattern", { hw_id: hub, claim_token: "x", fw: "1", sensors: ["nw-ZZZ"] }],
+    ["not an array", { hw_id: hub, claim_token: "x", fw: "1", sensors: s1 }],
+    ["hub listed as sensor", { hw_id: hub, claim_token: "x", fw: "1", sensors: [hub] }],
+  ];
+  for (const [name, b] of bad) assert.equal((await claimReq(b)).status, 400, name);
+  assert.equal(calls.length, before, "no RPC call for a refused body");
+
+  // a sensor owned by another user: whole claim refused, 409 device_owned
+  next = { error: "device_owned" };
+  r = await claimReq({ hw_id: hub, claim_token: "CT3", fw: "1", sensors: [s1] });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json() as any).error, "device_owned");
+  next = { error: "claim_token_invalid" };
+  assert.equal((await claimReq({ hw_id: hub, claim_token: "CT4", fw: "1", sensors: [s1] })).status, 401);
+});
+
 // ---------------------------------------------------------------- integration tests (local PostgreSQL)
 const url = process.env.NW_TEST_DB_URL;
 const db = url ? { skip: false } : { skip: "NW_TEST_DB_URL not set (run via cloud/test.sh)" };
