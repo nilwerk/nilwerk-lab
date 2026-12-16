@@ -46,7 +46,7 @@ Test types: **host** = runs on a computer, no hardware. **bench** = a person wit
 **AC-05 OLED touch changes the view**: removed from the 11 Dec run (A-215 (3)). The "tap anywhere" test is removed from the plan; the hub reacts only to named buttons (`v2/hub/include/hub_ui_fsm.h:17-19`), so a named-button test is not defined here.
 
 **AC-06 Every reading reaches the cloud over TLS** (cloud, plus bench log check)
-- Pass: each reading the hub shows is one cloud row with the same `device_id` and `seq` within 2 min. The hub log shows a TLS connection with certificate check on [7.9: mismatch M4, expected to fail on `main`: Wi-Fi is a stub, so no TLS connection is made].
+- Pass: each reading the hub shows is one cloud row with the same `device_id` and `seq` within 2 min. The hub log shows a TLS connection with certificate check on [7.9: mismatch M4, expected to fail on `main`: no reading is sent over TLS, because the poll loop and the Wi-Fi join are stubs (`hub/main/main.c:6-7`). The console `claim` command can start a TLS request through `hub_tls_claim_transport` (`hub/main/hub_tls_transport.c:83`) without Wi-Fi; that is a separate claim step, NOT RUN, not verified on hardware.]
 - Fail: a row missing after 2 min, or any plain (unencrypted) connection attempt.
 
 **AC-07 No duplicate or lost readings in a 1 h run** (cloud)
