@@ -5,13 +5,14 @@ This folder holds the pure-C logic and its host tests. No ESP-IDF, no board need
 
 ## ESP32-S3 ESP-IDF app (A-211)
 `CMakeLists.txt` and `main/` build the hub logic for `esp32s3` (`idf.py set-target esp32s3 && idf.py build`, CI job `hub-esp32s3`).
-Stubbed in `main/main.c`: BLE pairing, Wi-Fi and the TLS ingest transport, OLED and touch, SNTP, the serial pair handler.
+Wired in `main/main.c`: the serial `pair` console command (`hub_pair_cmd`, A-220). Stubbed: the BLE adapter (scan, bond, encrypted read), Wi-Fi and the TLS ingest transport, OLED and touch, SNTP.
 Not verified on hardware: no bench run.
 
 **Not in this round:** the drivers listed above, the ESP-IDF TLS transport behind `ingest_transport_t`, and any flashing. Those need the dev board (Peter, work order).
 
 ## Modules (`src/`, headers in `include/`)
 - `hub_pairing`: paired sensor ids (`nw-` strings, max 8; refused unless `nw-` plus 12 lower-case hex), bonded flag. A-191 (ADR-019, Accepted 5 Dec 2026) set bonded, encrypted sensor-to-hub BLE; A-233 (14 Dec) replaced NUS with an encrypted bonded read of the readings characteristic (no advertised id). The 6-digit passkey step is proposed within the bonded pairing.
+- `hub_pair_cmd`: the serial `pair` command (USB-Serial/JTAG console, A-220). It calls `ble.pair_read_id` (scan, bond, encrypted bonded read of the readings characteristic, A-226/A-233), refuses a link that is not encrypted and bonded, refuses an id that is not `nw-` + 12 lower-case hex (and drops that bond), and stores the sensor as bonded. Replies `ok nw-...` or `err <reason>`.
 - `hub_poll`: poll scheduler, one slot per paired sensor, 60 s interval (`[proposed]`).
 - `hub_reading_json`: report to JSON, `docs/interfaces/device-report.schema.json` (`v`, `sent_at`, `trigger`, `fw`, `sensor_id`, `samples` with `ts`); missing values are `null`, never 0; refused before SNTP sync (time below 2023-11-14).
 - `hub_forecast`: rule-based dry-soon when moisture < 30 % (`[proposed]`, not calibrated).
