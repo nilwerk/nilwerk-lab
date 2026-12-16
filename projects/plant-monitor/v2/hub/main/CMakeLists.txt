@@ -3,8 +3,10 @@ idf_component_register(
     SRCS "main.c"
          "../src/hub_forecast.c"
          "../src/hub_ingest.c"
+         "../src/hub_link.c"
          "../src/hub_pairing.c"
          "../src/hub_poll.c"
          "../src/hub_reading_json.c"
+         "../src/hub_sync.c"
          "../src/hub_ui_fsm.c"
     INCLUDE_DIRS "../include")
