@@ -1,6 +1,6 @@
 # V2 sensor PCBA: order checklist (7.5 order package, no order placed)
 
-Owner: Emil (PCB Designer). Updated 2026-12-15 (A-235 approval). Earlier text from 2026-12-06. Nothing is ordered, carted or paid. Ordering stays with Arsany (A-206: focus on the PCBA, delay accepted).
+Owner: Emil (PCB Designer). Updated 2026-12-16 (A-241: source order, element14 fallback, gate 7.11 order day). Earlier: 2026-12-15 (A-235 approval), 2026-12-06. Nothing is ordered, carted or paid. Ordering stays with Arsany (A-206: focus on the PCBA, delay accepted).
 
 Traceability: A-206 is the Needs Arsany sheet row (not in `team/reports/2026-12-05.md`). Report IDs in `team/reports/2026-12-05.md` cited here: A-198, A-201, A-202. FR/NFR: none cited. This order package closes no FR/NFR ID; NFR-09 (BOM at 1k pcs, `projects/plant-monitor/tests/acceptance-matrix.md`) stays open until the 1k-pcs pricing is done.
 
@@ -11,7 +11,14 @@ Traceability: A-206 is the Needs Arsany sheet row (not in `team/reports/2026-12-
 - Assembly side: two-sided, BT1 battery holder on the bottom (A-201). Two-sided needs the JLCPCB Standard PCBA tier. Source for the tier claims: `skills/vendor/jlcpcb/SKILL.md`, "Economic vs Standard Assembly" table (Economic: top only; Standard: top + bottom). JLCPCB's own site was NOT checked: tier and fee claims are **unverified** until the order form shows them. Cost sources disagree (open item 8).
 
 ## A-235 (15 Dec 2026): capacitor parts APPROVED by Arsany
-C2/C4 = Yageo CC0402MRX5R5BB225 (LCSC C106860); C3/C5/C9 = Murata GRM155R71C104KA88D (LCSC C71629). `bom_jlcpcb.csv` and `bom.csv` already carry them (since b55798e); no BOM change in this round. Sourcing evidence: `capacitor-sourcing-2026-12-15.md` (PR #368). Source rule: DigiKey, Mouser and LCSC only; the element14 question is unanswered, so no element14 stock is relied on. Re-checked 15 Dec: every one of the 21 BOM lines has an LCSC number; BOM = CPL = board (28 parts, 0 mismatches, `jlcpcb/check_bom_cpl.py`). LCSC live stock of C106860 and C71629 is still **unverified** (page shows no figure); the cart shows it on order day. The table rows below for C2/C4 and C3/C5/C9 describe the replaced originals (C12530, C1525), kept as history.
+C2/C4 = Yageo CC0402MRX5R5BB225 (LCSC C106860); C3/C5/C9 = Murata GRM155R71C104KA88D (LCSC C71629). `bom_jlcpcb.csv` and `bom.csv` already carry them (since b55798e); no BOM change in this round. Sourcing evidence: `capacitor-sourcing-2026-12-15.md` (PR #368). Source order: see A-241 below. Re-checked 15 Dec: every one of the 21 BOM lines has an LCSC number; BOM = CPL = board (28 parts, 0 mismatches, `jlcpcb/check_bom_cpl.py`). LCSC live stock of C106860 and C71629 is still **unverified** (page shows no figure); the cart shows it on order day. The table rows below for C2/C4 and C3/C5/C9 describe the replaced originals (C12530, C1525), kept as history.
+
+## A-241 (16 Dec 2026): source order, element14 fallback, gate 7.11 order day
+Owner answer: "accept all recommendations" (Arsany, 16 Dec). Doc only: no BOM, Gerber or CI change, nothing ordered, bought or sent.
+- **Source order** for every BOM line: 1. DigiKey, 2. Mouser, 3. LCSC (the BOM LCSC number), 4. element14 for C3/C5/C9 only (GRM155R71C104KA88D), and only when LCSC is out of stock on order day. No element14 fallback for C2/C4 (C106860) or any other line.
+- **LCSC stock of C71629: UNVERIFIED.** Not checked in this round (no LCSC lookup run here). Check it on order day in the LCSC cart.
+- **Order day for gate 7.11 (A-218):** the gate date is set from the day Arsany places the order. Emil's proposal: order day + about 10 to 16 days. **Lead time UNVERIFIED**: no DigiKey, Mouser, LCSC, element14 or JLCPCB lead time was read. No order day or gate date is set in this file.
+- `projects/plant-monitor/V2.md` still says gate 7.11 "Fri 11 Dec". That date is past and is superseded by this rule.
 
 ## A-198 change list (checked against main)
 | Item | State | Evidence |
@@ -64,7 +71,7 @@ Lifecycle: checked only where a distributor gives a label (Active, or "Discontin
 ## Order steps for Arsany (no step is done by the team; Emil orders nothing)
 1. Get the Gerber/drill ZIP: open the CI run of the latest head of PR #357 (job "JLCPCB export: ERC, DRC, Gerber ZIP, BOM/CPL check"), download artifact `pcb-export-jlcpcb`, file `jlcpcb/plant-buddy-jlcpcb-gerber.zip`. Order only if that job and "V2 sensor board ERC and DRC" are green. Open item 1 (zone refill in KiCad 10) is not covered by CI: if the zip shows empty GND pours, stop and tell Emil.
 2. jlcpcb.com > PCB + PCB Assembly. Upload the ZIP. Settings: 2 layers, 1.6 mm, panel by JLCPCB, **PCB quantity 5** (minimum for assembly per the vendor skill; use more only if you want spares), assembly side **both** (BT1 on the bottom), Standard tier, quantity of assembled boards 5. Tier and fee are unverified until the form shows them.
-3. Upload `bom_jlcpcb.csv` and `cpl_jlcpcb.csv`. Confirm the 21 lines match and every line shows stock. Watch C106860 and C71629 (LCSC stock unverified) and the lines marked NOT VERIFIED above. If a line is short, do not substitute: tell Emil.
+3. Upload `bom_jlcpcb.csv` and `cpl_jlcpcb.csv`. Confirm the 21 lines match and every line shows stock. Watch C106860 and C71629 (LCSC stock unverified) and the lines marked NOT VERIFIED above. If a line is short, do not substitute: tell Emil. Only exception: the A-241 element14 fallback for C3/C5/C9 when LCSC is out of stock.
 4. In the preview, check rotation, polarity and pin 1 on U1, SW1, Y1, U2, BT1. Fix rotation in the preview, not in the files.
 5. Pick shipping to Reutlingen (DHL or UPS express; the form shows price and days), review the quote, pay. Only Arsany does this.
 6. Send Emil the order day, so the 7.11 gate date can be set (A-218).
@@ -73,4 +80,4 @@ Lifecycle: checked only where a distributor gives a label (Active, or "Discontin
 - ERC/DRC and the Gerber export are produced only by CI; stored `erc.rpt`/`drc.json` (1 Dec) are stale. Status cited in PR #357 for the head SHA.
 - LCSC stock of C106860 and C71629, and of the NOT VERIFIED lines in the table above: not readable from here, shown only in the cart.
 - Zone refill (item 1), SW1 height (5), bottom fiducials (6), CPL origin and rotation table (7), tier fee (8), BT1 basic/extended (9) stay open as listed.
-- element14 question to Arsany unanswered: no element14 stock used.
+- Order day and lead time for gate 7.11: open until Arsany gives the order day (A-241, lead time UNVERIFIED).
