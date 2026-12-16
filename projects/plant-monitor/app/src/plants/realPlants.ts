@@ -27,9 +27,8 @@ export interface RealPlantsDeps {
 }
 
 /**
- * Name of the per-sensor id column in plant_status (A-196, ADR-019a amendment: Accepted, the API does not send it yet).
- * The one place that names it. toSummary reads it when present. It is NOT in detailCols yet, because
- * PostgREST rejects a select of a column the view does not have. The switch to the real field: add ",<SENSOR_ID_FIELD>" to detailCols.
+ * Name of the per-sensor id column in plant_status (A-196; A-223 option b: read by join, = devices.hw_id, for v1 devices too).
+ * Live since migration 20261212000014 (A-228), so it is in detailCols. The one place that names it.
  */
 export const SENSOR_ID_FIELD = 'sensor_id';
 
@@ -40,6 +39,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bad = (m: string) => new PlantsError('unknown', m);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+/** Malformed sensor_id (not a string, blank, over 64 chars = the schema maxLength) counts as absent: the row falls back to the device id. [assumption: lenient on the nw- pattern, v1 hw_id forms are not pinned] */
+const sensorIdOf = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' && v.length <= 64 ? v : null);
 
 /** plant_status row -> PlantSummary. A row without id, name or a valid location/soil is an error, never a half-filled plant. */
 export function toSummary(r: Record<string, unknown>): PlantSummary {
@@ -53,7 +54,7 @@ export function toSummary(r: Record<string, unknown>): PlantSummary {
     openAlerts: (Array.isArray(r.open_alerts) ? r.open_alerts : []).filter((k): k is AlertKind => typeof k === 'string' && ALERTS.includes(k)),
     dryThresholdPct: num(r.dry_threshold_pct) ?? 25, wetThresholdPct: num(r.wet_threshold_pct) ?? 85,
     forecastH: num(r.forecast_h),
-    sensorId: str(r[SENSOR_ID_FIELD]),
+    sensorId: sensorIdOf(r[SENSOR_ID_FIELD]),
     latest: ts ? { ts, moisturePct: num(r.moisture_pct), tempC: num(r.temp_c), rhPct: num(r.rh_pct), lux: num(r.lux), vbatMv: num(r.vbat_mv) } : null,
   };
 }
@@ -68,7 +69,7 @@ export function createRealPlants(d: RealPlantsDeps): PlantsService {
   const rest: RestDeps = { baseUrl: d.baseUrl, publishableKey: d.publishableKey, getAccessToken: d.getAccessToken, fetchImpl: d.fetchImpl };
   const now = () => (d.now ?? (() => new Date()))();
   const checkId = (id: string) => { if (!UUID.test(id)) throw new PlantsError('not_found'); };
-  const detailCols = 'plant_id,name,location_type,area,soil_type,device_id,device_name,last_seen_at,open_alerts,dry_threshold_pct,wet_threshold_pct,forecast_h,reading_ts,moisture_pct,temp_c,rh_pct,lux,vbat_mv';
+  const detailCols = 'plant_id,name,location_type,area,soil_type,device_id,device_name,last_seen_at,open_alerts,dry_threshold_pct,wet_threshold_pct,forecast_h,reading_ts,moisture_pct,temp_c,rh_pct,lux,vbat_mv,sensor_id';
   return {
     ...unconfiguredPlants(),
     async listPlants() {

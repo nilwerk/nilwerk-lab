@@ -30,6 +30,13 @@ describe('listPlants', () => {
     expect(url).toMatch(/^https:\/\/x\.supabase\.co\/rest\/v1\/plant_status\?/);
     expect(init.headers).toMatchObject({ Authorization: 'Bearer jwt', apikey: 'pub' });
   });
+  test('sensor_id (A-223/A-228): selected, mapped when present; absent (v1) or malformed -> null so the device id stays the key (FR-A06)', async () => {
+    const { svc, f } = mk(() => res(200, [row({ sensor_id: 'nw-5e0a1c3f9b27' }), row({ plant_id: U1, name: 'Fern' }), row({ plant_id: 'x1', name: 'A', sensor_id: 7 }), row({ plant_id: 'x2', name: 'B', sensor_id: '  ' }), row({ plant_id: 'x3', name: 'C', sensor_id: 'n'.repeat(65) }), row({ plant_id: 'x4', name: 'D', sensor_id: null })]));
+    const l = await svc.listPlants();
+    expect(l.map((p) => p.sensorId)).toEqual(['nw-5e0a1c3f9b27', null, null, null, null, null]);
+    expect(l[1].deviceId).toBe('d1');
+    expect(decodeURIComponent(String((f.mock.calls[0] as any[])[0]))).toMatch(/select=[^&]*,sensor_id(,|&|$)/);
+  });
   test('empty account -> empty list (not an error)', async () => { expect(await mk(() => res(200, [])).svc.listPlants()).toEqual([]); });
   test('more than 1000 plants are paged, no cap (FR-A02)', async () => {
     const page = (n: number, off: number) => Array.from({ length: n }, (_, i) => row({ plant_id: `00000000-0000-4000-8000-${String(off + i).padStart(12, '0')}`, name: `P${off + i}` }));

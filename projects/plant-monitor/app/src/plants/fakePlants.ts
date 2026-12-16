@@ -56,7 +56,7 @@ const FIXTURE_FORECAST_H: Record<string, number | null> = { 'p-basil': 30, 'p-ca
 export function sampleFixture(now: Date): { plants: PlantSummary[]; hourly: Record<string, HourlyPoint[]>; photos: Record<string, PlantPhoto[]> } {
   const ago = (min: number) => new Date(now.getTime() - min * 60000).toISOString();
   const mk = (id: string, name: string, locationType: PlantSummary['locationType'], area: string, soilType: PlantSummary['soilType'], dev: string | null, alerts: PlantSummary['openAlerts'], m: number | null, ageMin: number, vbat: number): PlantSummary => ({
-    id, name, locationType, area, soilType, deviceId: dev, deviceName: dev ? `NW-${dev}` : null, lastSeenAt: dev ? ago(ageMin) : null, openAlerts: alerts,
+    id, name, locationType, area, soilType, deviceId: dev, sensorId: dev && id !== 'p-orchid' ? `nw-${dev}${dev}` : null, deviceName: dev ? `NW-${dev}` : null, lastSeenAt: dev ? ago(ageMin) : null, openAlerts: alerts,
     dryThresholdPct: 25, wetThresholdPct: 85, forecastH: FIXTURE_FORECAST_H[id] ?? null,
     latest: dev && m !== null ? { ts: ago(ageMin), moisturePct: m, tempC: 21.4, rhPct: 48, lux: 1240, vbatMv: vbat } : null,
   });
