@@ -88,3 +88,5 @@ The 2026-11-17 items marked "not merged" and the two 2026-11-18 items live on th
 The 2026-11-08 item folders live on the PR branches until the PRs are merged (status as of 8 Nov 2026; recheck after merges).
 
 The 2026-11-10 item folders live on the PR branches (`origin/agent/pcb/4.P2-s2`, `agent/mechanical/4.E3-s2`, `agent/firmware/4.F2-s2`, `agent/cloud-ai/4.B2b`, `agent/fullstack/4.A3-main`) until the PRs are merged; they are listed here by PR, not copied (status as of 10 Nov 2026, 10:45 Berlin: #71, #72, #73, #75 merged; #74 draft, open; recheck after merges).
+
+Curation check, 16 Dec 2026 (Poppy, PR-2026-12-16, Berlin time 07:35): no item folder in `items/` is dated 2026-12-15 or 2026-12-16, so nothing new was indexed. Merged on `origin/main` on 15 Dec without a showcase item yet (candidates for a builder item in a later PR, each needs its own captured output): #362 app screenshots of the final UI (commit c64c9e7, web preview with demo data), #360 v2 sensor case. The workflow file `showcase/workflow/team-workflow.md` was compared with `team/TEAM.md` on the same day; see the PR description for the one difference left for the Lead.
