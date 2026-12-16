@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "hub_claim.h"
 #include "hub_forecast.h"
 #include "hub_ingest.h"
 #include "hub_link.h"
@@ -384,7 +385,7 @@ typedef struct {
     int calls;
     int fail;
     char url[128];
-    char token[64];
+    char token[80];
     size_t body_len;
     char body[512];
     int status;
@@ -567,7 +568,7 @@ typedef struct {
     int calls;
     int status;
     char body[512];
-    char token[64];
+    char token[80];
 } fake_cloud_t;
 
 static int fake_cloud_post(void *ctx, const char *url, const char *token, const char *body,
@@ -1141,6 +1142,275 @@ static void test_pair_cmd_refuses_other_lines(void) {
     CHECK(hub_pair_cmd_handle(&port, &p, "pair", reply, sizeof reply, NULL) == PCMD_ERR_NO_ADAPTER);
 }
 
+
+/* ---- claim client + per-sensor token store (ADR-019 step 5, A-232, openapi /device-claim with sensors) ---- */
+
+#define C_HUB  "nw-aabbccddee01"
+#define C_S1   "nw-0a1b2c3d4e5f"
+#define C_S2   "nw-0a1b2c3d4e60"
+#define C_URL  "https://cloud.example/device-claim"
+/* Obviously fake test tokens, 64 lower-case hex each. */
+#define H8_(c) c c c c c c c c
+#define TOK64(c) H8_(c) H8_(c) H8_(c) H8_(c) H8_(c) H8_(c) H8_(c) H8_(c)
+#define T_HUB TOK64("1")
+#define T_S1  TOK64("2")
+#define T_S2  TOK64("3")
+
+typedef struct {
+    char key[8][16];
+    char val[8][HUB_TOKEN_BUF];
+    int n;
+    int fail_after;     /* put fails once this many puts happened (-1 = never) */
+    int puts;
+} fake_store_t;
+
+static int fake_store_put(void *ctx, const char *hw_id, const char *token) {
+    fake_store_t *f = (fake_store_t *)ctx;
+    if (f->fail_after >= 0 && f->puts >= f->fail_after) return -1;
+    f->puts++;
+    for (int i = 0; i < f->n; i++)
+        if (strcmp(f->key[i], hw_id) == 0) { strcpy(f->val[i], token); return 0; }
+    if (f->n >= 8) return -1;
+    strcpy(f->key[f->n], hw_id);
+    strcpy(f->val[f->n], token);
+    f->n++;
+    return 0;
+}
+
+static int fake_store_get(void *ctx, const char *hw_id, char *out, size_t cap) {
+    fake_store_t *f = (fake_store_t *)ctx;
+    for (int i = 0; i < f->n; i++)
+        if (strcmp(f->key[i], hw_id) == 0) {
+            if (strlen(f->val[i]) + 1 > cap) return -1;
+            strcpy(out, f->val[i]);
+            return 0;
+        }
+    return -1;
+}
+
+typedef struct {
+    int calls;
+    int status;
+    const char *answer;
+    size_t answer_len_override; /* 0 = strlen(answer) */
+    char url[96];
+    char body[HUB_CLAIM_BODY_MAX];
+} fake_claim_t;
+
+static int fake_claim_post(void *ctx, const char *url, const char *body, size_t body_len,
+                           char *resp, size_t resp_cap, size_t *resp_len) {
+    fake_claim_t *f = (fake_claim_t *)ctx;
+    f->calls++;
+    snprintf(f->url, sizeof f->url, "%s", url);
+    snprintf(f->body, sizeof f->body, "%.*s", (int)body_len, body);
+    size_t n = f->answer_len_override ? f->answer_len_override : (f->answer ? strlen(f->answer) : 0);
+    if (n > resp_cap) n = resp_cap;
+    if (f->answer) memcpy(resp, f->answer, n < strlen(f->answer) ? n : strlen(f->answer));
+    *resp_len = n;
+    return f->status;
+}
+
+static const char kAnswerOk[] =
+    "{\"device_id\":\"11111111-2222-3333-4444-555555555555\",\"device_token\":\"" T_HUB "\","
+    "\"server_time\":1765000000,\"config\":{\"interval_s\":900,\"note\":\"a } and ] and \\\" inside\"},"
+    "\"sensors\":[{\"hw_id\":\"" C_S2 "\",\"device_token\":\"" T_S2 "\"},"
+    "{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"}]}";
+
+typedef struct {
+    hub_pairing_t p;
+    fake_store_t st;
+    fake_claim_t cl;
+    hub_token_store_t store;
+    claim_transport_t tr;
+    char resp[1024];
+} claim_env_t;
+
+static void claim_env(claim_env_t *e, const char *answer, int status) {
+    memset(e, 0, sizeof *e);
+    pairing_init(&e->p);
+    CHECK(pairing_add(&e->p, C_S1) == PAIR_OK);
+    CHECK(pairing_add(&e->p, C_S2) == PAIR_OK);
+    e->st.fail_after = -1;
+    e->cl.status = status;
+    e->cl.answer = answer;
+    e->store.put = fake_store_put;
+    e->store.get = fake_store_get;
+    e->store.ctx = &e->st;
+    e->tr.post = fake_claim_post;
+    e->tr.ctx = &e->cl;
+}
+
+static claim_result_t claim_go(claim_env_t *e) {
+    return hub_claim_run(&e->tr, &e->store, C_URL, C_HUB, "k3J9_claim-token", "0.3.1", &e->p, e->resp, sizeof e->resp);
+}
+
+static void test_claim_one_call_stores_one_token_per_sensor(void) {
+    claim_env_t e;
+    char t[HUB_TOKEN_BUF];
+    claim_env(&e, kAnswerOk, 200);
+    CHECK(claim_go(&e) == CLAIM_OK);
+    CHECK(e.cl.calls == 1);                                        /* A-232: ONE call for all sensors */
+    CHECK(strcmp(e.cl.url, C_URL) == 0);
+    CHECK(strcmp(e.cl.body, "{\"hw_id\":\"" C_HUB "\",\"claim_token\":\"k3J9_claim-token\",\"fw\":\"0.3.1\","
+                            "\"sensors\":[\"" C_S1 "\",\"" C_S2 "\"]}") == 0);
+    CHECK(fake_store_get(&e.st, C_S1, t, sizeof t) == 0 && strcmp(t, T_S1) == 0);
+    CHECK(fake_store_get(&e.st, C_S2, t, sizeof t) == 0 && strcmp(t, T_S2) == 0);   /* answer order differs from request */
+    CHECK(fake_store_get(&e.st, C_HUB, t, sizeof t) == 0 && strcmp(t, T_HUB) == 0);
+    CHECK(strcmp(fake_store_get(&e.st, C_S1, t, sizeof t) == 0 ? t : "", T_S2) != 0); /* never the other sensor's token */
+    CHECK(e.resp[0] == '\0');                                      /* the answer buffer is wiped */
+}
+
+static void test_claim_refuses_before_any_call(void) {
+    claim_env_t e;
+    claim_env(&e, kAnswerOk, 200);
+    CHECK(hub_claim_run(&e.tr, &e.store, "http://cloud.example/device-claim", C_HUB, "tok", "0.3.1", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_INSECURE);
+    CHECK(hub_claim_run(&e.tr, &e.store, "https://", C_HUB, "tok", "0.3.1", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_INSECURE);
+    CHECK(hub_claim_run(&e.tr, &e.store, NULL, C_HUB, "tok", "0.3.1", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_INSECURE);
+    CHECK(hub_claim_run(&e.tr, &e.store, C_URL, "hub-1", "tok", "0.3.1", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_ARG);
+    CHECK(hub_claim_run(&e.tr, &e.store, C_URL, C_HUB, "", "0.3.1", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_ARG);
+    CHECK(hub_claim_run(&e.tr, &e.store, C_URL, C_HUB, "a\"b", "0.3.1", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_ARG);   /* no JSON injection */
+    CHECK(hub_claim_run(&e.tr, &e.store, C_URL, C_HUB, "tok", "0.3.1\",\"x", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_ARG);
+    CHECK(hub_claim_run(&e.tr, &e.store, C_URL, C_HUB, "tok", "0123456789012345678901234567890123", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_ARG);
+    CHECK(hub_claim_run(&e.tr, &e.store, C_URL, C_S1, "tok", "0.3.1", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_ARG);  /* hub id is a paired sensor */
+    CHECK(hub_claim_run(&e.tr, &e.store, C_URL, C_HUB, "tok", "0.3.1", &e.p, e.resp, 16) == CLAIM_ERR_ARG);
+    CHECK(hub_claim_run(NULL, &e.store, C_URL, C_HUB, "tok", "0.3.1", &e.p, e.resp, sizeof e.resp) == CLAIM_ERR_ARG);
+    hub_pairing_t none;
+    pairing_init(&none);
+    CHECK(hub_claim_run(&e.tr, &e.store, C_URL, C_HUB, "tok", "0.3.1", &none, e.resp, sizeof e.resp) == CLAIM_ERR_NO_SENSORS);
+    CHECK(e.cl.calls == 0 && e.st.n == 0);
+}
+
+static void test_claim_status_mapping_stores_nothing(void) {
+    static const struct { int status; claim_result_t want; } cases[] = {
+        {-1, CLAIM_ERR_TRANSPORT}, {500, CLAIM_ERR_TRANSPORT}, {503, CLAIM_ERR_TRANSPORT},
+        {401, CLAIM_ERR_CLAIM_TOKEN}, {409, CLAIM_ERR_DEVICE_OWNED},
+        {400, CLAIM_ERR_REJECTED}, {413, CLAIM_ERR_REJECTED}, {429, CLAIM_ERR_REJECTED}, {204, CLAIM_ERR_REJECTED},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        claim_env_t e;
+        claim_env(&e, kAnswerOk, cases[i].status);   /* a good body with a bad status must not be used */
+        CHECK(claim_go(&e) == cases[i].want);
+        CHECK(e.st.n == 0);
+    }
+}
+
+/* The answer is checked as a whole before anything is stored: no partial store. */
+static void test_claim_bad_answers_store_nothing(void) {
+    const char *bad[] = {
+        "",                                                                                         /* empty */
+        "not json",
+        "{\"device_token\":\"" T_HUB "\"}",                                                          /* no sensors */
+        "{\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"},{\"hw_id\":\"" C_S2 "\",\"device_token\":\"" T_S2 "\"}]}", /* no hub token */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"}]}",   /* one sensor missing */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"},{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S2 "\"}]}", /* same sensor twice */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"},{\"hw_id\":\"nw-ffffffffffff\",\"device_token\":\"" T_S2 "\"}]}", /* unknown sensor */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"},{\"hw_id\":\"" C_S2 "\",\"device_token\":\"" T_S1 "\"}]}", /* shared sensor token */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_HUB "\"},{\"hw_id\":\"" C_S2 "\",\"device_token\":\"" T_S2 "\"}]}", /* sensor token = hub token */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"},{\"hw_id\":\"" C_S2 "\",\"device_token\":\"ABCDEF" TOK64("2") "\"}]}", /* long, upper case */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"},{\"hw_id\":\"" C_S2 "\",\"device_token\":\"short\"}]}",
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"},{\"hw_id\":\"" C_S2 "\"}]}", /* token missing */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"},{\"hw_id\":\"" C_S2 "\",\"device_token\":\"" T_S2 "\"}]} x", /* trailing text */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"},{\"hw_id\":\"" C_S2 "\",\"device_token\":\"" T_S2 "\"}",       /* truncated */
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[]}",
+        "{\"device_token\":\"" T_HUB "\",\"sensors\":[{\"hw_id\":\"" C_S1 "\",\"device_token\":\"" T_S1 "\"}],\"sensors\":[{\"hw_id\":\"" C_S2 "\",\"device_token\":\"" T_S2 "\"}]}", /* duplicate key */
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        claim_env_t e;
+        claim_env(&e, bad[i], 200);
+        claim_result_t r = claim_go(&e);
+        if (r != CLAIM_ERR_BAD_RESPONSE) fprintf(stderr, "bad answer %zu gave %d\n", i, (int)r);
+        CHECK(r == CLAIM_ERR_BAD_RESPONSE);
+        CHECK(e.st.n == 0 && e.st.puts == 0);
+    }
+    claim_env_t e;
+    claim_env(&e, kAnswerOk, 200);
+    e.cl.answer_len_override = sizeof e.resp + 50u;      /* the transport claims more than the buffer */
+    CHECK(claim_go(&e) == CLAIM_ERR_BAD_RESPONSE && e.st.n == 0);
+}
+
+static void test_claim_store_failure_is_reported(void) {
+    claim_env_t e;
+    claim_env(&e, kAnswerOk, 200);
+    e.st.fail_after = 2;                                 /* the third put fails */
+    CHECK(claim_go(&e) == CLAIM_ERR_STORE);
+    CHECK(e.resp[0] == '\0');
+    claim_env(&e, kAnswerOk, 200);
+    e.st.fail_after = 0;
+    CHECK(claim_go(&e) == CLAIM_ERR_STORE);
+}
+
+static void test_token_format(void) {
+    CHECK(hub_token_ok(T_HUB));
+    CHECK(!hub_token_ok(NULL) && !hub_token_ok("") && !hub_token_ok("abc"));
+    CHECK(!hub_token_ok(TOK64("A")));
+    CHECK(!hub_token_ok(TOK64("g")));
+    CHECK(!hub_token_ok(T_HUB "0"));
+}
+
+/* ADR-019 step 5, A-232: each sensor's post uses that sensor's own token. */
+static void test_sync_uses_each_sensors_own_token(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, C_S1) == PAIR_OK);
+    CHECK(pairing_add(&p, C_S2) == PAIR_OK);
+    CHECK(pairing_set_base_set(&p, C_S1, true) == PAIR_OK);
+    CHECK(pairing_set_base_set(&p, C_S2, true) == PAIR_OK);
+    fake_store_t st = {0};
+    st.fail_after = -1;
+    CHECK(fake_store_put(&st, C_S1, T_S1) == 0);
+    CHECK(fake_store_put(&st, C_S2, T_S2) == 0);
+    hub_token_store_t store = { fake_store_put, fake_store_get, &st };
+    fake_ble_t ble = {0};
+    fake_clock_t clk = { SYNC_TS + 5u };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 1;
+    strcpy(ble.line, LINE_OK);
+    fake_cloud_t cloud = {0};
+    cloud.status = 200;
+    ingest_transport_t tr = { fake_cloud_post, &cloud };
+    char scratch[512];
+
+    strcpy(ble.peer, C_S1);
+    CHECK(hub_sync_poll_sensor_tok(&port, &store, SYNC_URL, tr, &p, pairing_slot_of(&p, C_S1), "0.1.0", scratch, sizeof scratch) == SYNC_OK);
+    CHECK(strcmp(cloud.token, T_S1) == 0 && strstr(cloud.body, "\"sensor_id\":\"" C_S1 "\"") != NULL);
+    strcpy(ble.peer, C_S2);
+    CHECK(hub_sync_poll_sensor_tok(&port, &store, SYNC_URL, tr, &p, pairing_slot_of(&p, C_S2), "0.1.0", scratch, sizeof scratch) == SYNC_OK);
+    CHECK(strcmp(cloud.token, T_S2) == 0 && strstr(cloud.body, "\"sensor_id\":\"" C_S2 "\"") != NULL);
+    CHECK(cloud.calls == 2 && ble.acks == 2);
+}
+
+/* A sensor without its own token is not polled: nothing is read, posted or acked. */
+static void test_sync_without_token_does_nothing(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, C_S1) == PAIR_OK);
+    CHECK(pairing_add(&p, C_S2) == PAIR_OK);
+    fake_store_t st = {0};
+    st.fail_after = -1;
+    CHECK(fake_store_put(&st, C_S1, T_S1) == 0);          /* S2 was paired after the claim (V2.1: re-claim) */
+    hub_token_store_t store = { fake_store_put, fake_store_get, &st };
+    fake_ble_t ble = {0};
+    fake_clock_t clk = { SYNC_TS + 5u };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 1;
+    strcpy(ble.line, LINE_OK);
+    strcpy(ble.peer, C_S2);
+    fake_cloud_t cloud = {0};
+    cloud.status = 200;
+    ingest_transport_t tr = { fake_cloud_post, &cloud };
+    char scratch[512];
+    sync_result_t r = hub_sync_poll_sensor_tok(&port, &store, SYNC_URL, tr, &p, pairing_slot_of(&p, C_S2), "0.1.0", scratch, sizeof scratch);
+    CHECK(r == SYNC_ERR_NO_TOKEN && !sync_is_retryable(r));
+    CHECK(ble.reads == 0 && ble.base_writes == 0 && cloud.calls == 0 && ble.acks == 0);
+    CHECK(fake_store_put(&st, C_S2, "not-a-token") == 0);   /* a damaged stored token is also refused */
+    CHECK(hub_sync_poll_sensor_tok(&port, &store, SYNC_URL, tr, &p, pairing_slot_of(&p, C_S2), "0.1.0", scratch, sizeof scratch) == SYNC_ERR_NO_TOKEN);
+    CHECK(cloud.calls == 0);
+    CHECK(hub_sync_poll_sensor_tok(&port, &store, "http://x/ingest", tr, &p, pairing_slot_of(&p, C_S1), "0.1.0", scratch, sizeof scratch) == SYNC_ERR_REJECTED);
+    CHECK(cloud.calls == 0);                                 /* no plaintext post with a real token */
+}
+
 int main(void) {
     test_pair_serial_baud_is_115200();
     test_pairing_add_and_remove();
@@ -1192,6 +1462,15 @@ int main(void) {
     test_pair_cmd_timeout_and_link_error();
     test_pair_cmd_full_drops_bond();
     test_pair_cmd_refuses_other_lines();
+
+    test_token_format();
+    test_claim_one_call_stores_one_token_per_sensor();
+    test_claim_refuses_before_any_call();
+    test_claim_status_mapping_stores_nothing();
+    test_claim_bad_answers_store_nothing();
+    test_claim_store_failure_is_reported();
+    test_sync_uses_each_sensors_own_token();
+    test_sync_without_token_does_nothing();
 
     printf("hub host tests: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;

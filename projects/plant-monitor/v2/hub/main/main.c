@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hub_nvs_tokens.h"
 #include "hub_pair_cmd.h"
 #include "hub_pairing.h"
 #include "hub_port.h"
@@ -27,6 +28,7 @@ void app_main(void)
     static hub_pairing_t pairing;
     hub_port_t port;
     pairing_init(&pairing);
+    if (hub_nvs_tokens_init() != ESP_OK) ESP_LOGE(TAG, "NVS init failed: no per-sensor tokens");
     memset(&port, 0, sizeof port);
     port.ble.pair_read_id = stub_pair_read_id;
 

@@ -4,6 +4,7 @@
 
 #include <string.h>
 
+#include "hub_claim.h"
 #include "hub_link.h"
 #include "hub_sensor_id.h"
 
@@ -46,11 +47,9 @@ sync_result_t hub_sync_post_batch(const ingest_client_t *client, const char *sen
     return map_ingest(ingest_post(client, scratch, (size_t)len));
 }
 
-/* TODO(ADR-019 decision 2 and step 5, ADR-019a decision 4, A-232 option a): ONE token for all sensors.
- * Per-sensor tokens must come from POST /device-claim, which returns one device_token per sensor's hw_id.
- * The cloud route on main takes one hw_id and returns one token (cloud/supabase/functions/_shared/handlers.ts,
- * handleDeviceClaim), so per-sensor tokens are NOT met in this round. No endpoint is invented here.
- * A second sensor on this token gets 403 device_mismatch. */
+/* hub_sync_poll_sensor posts with the token inside `client`. Per-sensor tokens (ADR-019 step 5, A-232):
+ * hub_claim_run stores one token per sensor from POST /device-claim, and hub_sync_poll_sensor_tok below
+ * takes each sensor's own token from the store. A shared token gets 403 device_mismatch for the second sensor. */
 sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t *client,
                                    hub_pairing_t *pairing, int slot, const char *fw,
                                    char *scratch, size_t scratch_cap) {
@@ -99,4 +98,25 @@ sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t
     /* Ack-after-ingest: only a 2xx from the cloud lets the sensor drop this sample. */
     if (port->ble.write_ack(port->ble.ctx, e->sensor_id, ts) != 0) return SYNC_ERR_LINK;
     return SYNC_OK;
+}
+
+sync_result_t hub_sync_poll_sensor_tok(const hub_port_t *port, const hub_token_store_t *store,
+                                       const char *url, ingest_transport_t transport,
+                                       hub_pairing_t *pairing, int slot, const char *fw,
+                                       char *scratch, size_t scratch_cap) {
+    if (!port || !store || !store->get || !pairing || !url) return SYNC_ERR_ARG;
+    const hub_sensor_t *e = pairing_get(pairing, slot);
+    if (!e) return SYNC_ERR_ARG;
+    char tok[HUB_TOKEN_BUF];
+    memset(tok, 0, sizeof tok);
+    if (store->get(store->ctx, e->sensor_id, tok, sizeof tok) != 0 || !hub_token_ok(tok)) {
+        memset(tok, 0, sizeof tok);
+        return SYNC_ERR_NO_TOKEN;                           /* this sensor's token, never another's */
+    }
+    ingest_client_t client;
+    ingest_result_t ir = ingest_init(&client, url, tok, transport);
+    sync_result_t r = (ir == INGEST_OK) ? hub_sync_poll_sensor(port, &client, pairing, slot, fw, scratch, scratch_cap)
+                                         : map_ingest(ir);
+    memset(tok, 0, sizeof tok);
+    return r;
 }
