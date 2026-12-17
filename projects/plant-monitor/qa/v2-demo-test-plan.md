@@ -14,7 +14,7 @@ Words used here:
 - **[proposed]**: a value this plan suggests. The owner has not confirmed it.
 - **[7.9: mismatch Mn]**: the bench step is expected to FAIL on today's `main` until the gap is closed. It is a work item, not a plan error. Gaps (state of `main` at e5aa10e, 15 Dec 2026):
   - **M1** no sensor app calls the pair reader or prints "pair mode": `uart_pair_poll` is called only from `sensor/test/test_sensor.c` and `sim/sim.c`, and `pairing_button_down` and `pairing_button_up` (the 3 s hold) are called only from `sensor/test/test_sensor.c`; `sim/sim.c` drives the serial path, not the button. The sensor has no app `main` (the only `main` is the test runner, `test_sensor.c:1007`).
-  - **M4** the hub has no Wi-Fi join and no OLED driver: `hub/main/main.c:6-7` (the STUBBED comment) lists both as STUBBED. The TLS transport exists (`hub/main/hub_tls_transport.c`). The console `claim` command reaches its claim transport without Wi-Fi (`hub_tls_claim_transport`, `hub/main/main.c` `.transport = &hub_tls_claim_transport`, called through `hub_claim_cmd_handle` at `main.c:96`), so a claim is not blocked by the Wi-Fi stub; the Wi-Fi join stays a stub for the reading path. The OLED port only mirrors each row to the serial console as `[oled] <row>: <text>`, which is not the screen. The comment at `hub/include/hub_ingest.h:3` still says the TLS transport is not written; that comment is stale.
+  - **M4** the hub has no Wi-Fi join and no OLED driver: `hub/main/main.c:6-7` (the STUBBED comment) lists both as STUBBED. The TLS transport exists (`hub/main/hub_tls_transport.c`). The console `claim` command reaches its claim transport without Wi-Fi (`hub_tls_claim_transport`, `hub/main/main.c` `.transport = &hub_tls_claim_transport`, called through `hub_claim_cmd_handle` at `main.c:96`), whether a claim works with Wi-Fi down is **NOT VERIFIED**: the Wi-Fi join is a stub (`hub/main/main.c:6-7`), so nothing run so far has given the board a network path for the TLS request. The OLED port only mirrors each row to the serial console as `[oled] <row>: <text>`, which is not the screen. The comment at `hub/include/hub_ingest.h:3` still says the TLS transport is not written; that comment is stale.
   - **M5** no hub code shows an "updated x s ago" text.
   - **M7** no hub code logs "publish failed".
   - **M8** no hub code marks a sensor "offline", and no sensor log line shows a restart.
@@ -27,53 +27,53 @@ Test types: **host** = runs on a computer, no hardware. **bench** = a person wit
 
 **Status: bench and cloud criteria are NOT RUN** (16 Dec 2026). No hardware log, cloud row or phone test exists. Host criteria are verified only by the PR runs named in section 2.
 
-**AC-01 Sensor pairs by a 3 s button hold** (bench)
+**AC-01 Sensor pairs by a 3 s button hold** (bench) · Req: FR-D03
 - Pass: holding SW1 for 3 s puts the sensor in pair mode (serial log line "pair mode") [7.9: mismatch M1, expected to fail on `main`: no log line exists, only comments], and the hub lists it within 30 s. A 1 s press does not start pairing.
 - Fail: no pair-mode line, or no listing within 30 s, or a 1 s press starts pairing.
 
-**AC-02 Sensor pairs by a serial command** (bench)
+**AC-02 Sensor pairs by a serial command** (bench) · Req: FR-D03
 - Pass: the command `pair` (any case in code, comment on `pairing_serial_line` in `v2/sensor/src/pairing.h:47-49`, parser `pairing_serial_line` in `pairing.c`) typed in the sensor serial console gives "pair mode" [7.9: mismatch M1, expected to fail on `main`: the parser is called only by tests and the sim], and the hub lists the sensor within 30 s.
 - Fail: no reply within 5 s, or no listing within 30 s.
 
-**AC-03 Paired sensor stays paired after a hub restart** (bench)
+**AC-03 Paired sensor stays paired after a hub restart** (bench) · Req: FR-D03
 - Pass: after a hub power cycle, the sensor is online again within 2 min with no new pairing.
 - Fail: the sensor has to be paired again.
 
-**AC-04 Hub shows readings on the OLED** (bench)
+**AC-04 Hub shows readings on the OLED** (bench) · Req: none in repo (OLED display ID not found)
 - Pass: the OLED shows soil moisture (%), light and temperature (°C), each with "updated x s ago" [7.9: mismatch M4 and M5, expected to fail on `main`: no OLED screen output and no "updated" text exist. The `[oled] <row>: <text>` serial lines do not count as a PASS]. The values match the sensor's serial log for the same sequence number (`seq`). Temperature may differ by at most 1 °C [proposed].
 - Fail: a value is blank, or shows 0 where the sensor sent a reading, or differs from the serial log beyond the tolerance.
 
-**AC-05 OLED touch changes the view**: removed from the 11 Dec run (A-215 (3)). The "tap anywhere" test is removed from the plan; the hub reacts only to named buttons (`v2/hub/include/hub_ui_fsm.h:17-19`), so a named-button test is not defined here.
+**AC-05 OLED touch changes the view**: removed from the 11 Dec run (A-215 (3)). The "tap anywhere" test is removed from the plan; the hub reacts only to named buttons (`v2/hub/include/hub_ui_fsm.h:17-19`), so a named-button test is not defined here. · Req: none in repo (criterion removed).
 
-**AC-06 Every reading reaches the cloud over TLS** (cloud, plus bench log check)
-- Pass: each reading the hub shows is one cloud row with the same `device_id` and `seq` within 2 min. The hub log shows a TLS connection with certificate check on [7.9: mismatch M4, expected to fail on `main`: no reading is sent over TLS, because the poll loop and the Wi-Fi join are stubs (`hub/main/main.c:6-7`). The console `claim` command can start a TLS request through `hub_tls_claim_transport` (`hub/main/hub_tls_transport.c:83`) without Wi-Fi; that is a separate claim step, NOT RUN, not verified on hardware.]
+**AC-06 Every reading reaches the cloud over TLS** (cloud, plus bench log check) · Req: NFR-06, NFR-07
+- Pass: each reading the hub shows is one cloud row with the same `device_id` and `seq` within 2 min. The hub log shows a TLS connection with certificate check on [7.9: mismatch M4, expected to fail on `main`: no reading is sent over TLS, because the poll loop and the Wi-Fi join are stubs (`hub/main/main.c:6-7`). The console `claim` command can start a TLS request through `hub_tls_claim_transport` (`hub/main/hub_tls_transport.c:83`) without Wi-Fi is **NOT VERIFIED**: the Wi-Fi join is a stub (`hub/main/main.c:6-7`) and nothing has run on a board. This is a separate claim step, NOT RUN.]
 - Fail: a row missing after 2 min, or any plain (unencrypted) connection attempt.
 
-**AC-07 No duplicate or lost readings in a 1 h run** (cloud)
+**AC-07 No duplicate or lost readings in a 1 h run** (cloud) · Req: FR-D04
 - Pass: each (`device_id`, `seq`) pair appears once, and at least 90 % of expected samples arrive in 1 h [proposed]. Expected: 60, one per minute (hub poll interval, `v2/hub/include/hub_poll.h:13`).
 - Fail: any duplicate, or below 90 %.
 
-**AC-08 The cloud refuses a post with no or a wrong device token** (cloud)
+**AC-08 The cloud refuses a post with no or a wrong device token** (cloud) · Req: NFR-06, NFR-07
 - Pass: the request gets 401 or 403, and no row is written.
 - Fail: any row is written.
 
-**AC-09 Null shows as "no data", never 0** (host, and bench step 11)
+**AC-09 Null shows as "no data", never 0** (host, and bench step 11) · Req: FR-D01
 - Pass: a null reading shows "no data" on the OLED and in the app, and is stored as NULL in the cloud. No 0 appears in any of the three.
 - Fail: any 0 in place of a missing reading.
 
-**AC-10 Sensor loses power and recovers** (bench, plus cloud check)
+**AC-10 Sensor loses power and recovers** (bench, plus cloud check) · Req: FR-D04
 - Pass: within 5 min of power loss the hub shows the sensor as offline, not as live values [7.9: mismatch M8, expected to fail on `main`: no "offline" state exists in hub code]. After a new coin cell, it is online within 2 min, with no pairing. Rows for the gap are missing or NULL, not 0.
 - Fail: old values shown as live, no recovery within 10 min, or 0 values in the gap.
 
-**AC-11 Premium view in the app, for premium accounts only** (bench on a phone, plus host gate test)
+**AC-11 Premium view in the app, for premium accounts only** (bench on a phone, plus host gate test) · Req: FR-P04, FR-P01, NFR-06
 - Pass: a premium test account sees the premium view, and its latest value matches the OLED. A free test account sees no premium data.
 - Fail: a free account sees premium data (stop and tell Arsany at once), or the premium view is empty while the cloud has rows.
 
-**AC-12 Rule-based forecast on the hub** (host)
+**AC-12 Rule-based forecast on the hub** (host) · Req: FR-E01
 - Pass: each rule in the 7.4 rule list gives the expected output for a fixture written by hand (not produced by the code under test).
 - Fail: any rule gives a different output.
 
-**AC-13 No secrets in the repo** (host)
+**AC-13 No secrets in the repo** (host) · Req: NFR-06
 - Pass: a search of the PR diff finds no Wi-Fi password, cloud key or device token. The hub reads them from local config.
 - Fail: any hit.
 
