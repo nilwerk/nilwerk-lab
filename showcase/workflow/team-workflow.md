@@ -8,8 +8,8 @@ engineer (the owner) and supported by a human hardware tester. This page is safe
 | Who | Does |
 |---|---|
 | Nora · Lead / PM | Plans each day, assigns work, reports progress |
-| Theo · System Architect | Designs the system, reviews every code change against the requirements |
-| Ines · QA & Test | Tests every code change, passes nothing without evidence |
+| Theo · System Architect | Designs the system, reviews every pull request against the requirements |
+| Ines · QA & Test | Tests every pull request or deliverable, passes nothing without evidence |
 | Kai · Pipeline / DevOps | Keeps the automated build and checks green |
 | Mira · Firmware + Edge AI | Device firmware and on-device machine learning |
 | Leo · Full-stack | Mobile app and backend |
@@ -66,7 +66,7 @@ The owner asked for posts that show the team's technical work in a fun way: grap
 
 ## What makes it trustworthy
 
-- **Nothing is "done" without evidence:** architecture approval, QA pass, green pipeline, and a human merge (documentation-only changes get no architect verdict).
+- **Nothing is "done" without evidence:** architecture approval, QA pass, green pipeline, and a human merge (or a deliverable that needs no merge).
 - **Every agent measures its time** for every task, so estimates for customers are based on real data.
 - **The team learns:** after each sprint every agent turns its lessons into rules in its own playbook.
 - **QA runs the code itself:** on 10 Nov the QA agent re-ran an enclosure check against the newest board and found that part of it could not fail (a typed-in number), see the 10 Nov draft pack.
