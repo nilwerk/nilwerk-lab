@@ -45,7 +45,7 @@ Test types: **host** = runs on a computer, no hardware. **bench** = a person wit
 
 **AC-05 OLED touch changes the view**: removed from the 11 Dec run (A-215 (3)). The "tap anywhere" test is removed from the plan; the hub reacts only to named buttons (`v2/hub/include/hub_ui_fsm.h:17-19`), so a named-button test is not defined here. · Req: none in repo (criterion removed).
 
-**AC-06 Every reading reaches the cloud over TLS** (cloud, plus bench log check) · Req: NFR-06, NFR-07
+**AC-06 Every reading reaches the cloud over TLS** (cloud, plus bench log check) · Req: NFR-06
 - Pass: each reading the hub shows is one cloud row with the same `device_id` and `seq` within 2 min. The hub log shows a TLS connection with certificate check on [7.9: mismatch M4, expected to fail on `main`: no reading is sent over TLS, because the poll loop and the Wi-Fi join are stubs (`hub/main/main.c:6-7`). The console `claim` command can start a TLS request through `hub_tls_claim_transport` (`hub/main/hub_tls_transport.c:83`) without Wi-Fi is **NOT VERIFIED**: the Wi-Fi join is a stub (`hub/main/main.c:6-7`) and nothing has run on a board. This is a separate claim step, NOT RUN.]
 - Fail: a row missing after 2 min, or any plain (unencrypted) connection attempt.
 
@@ -53,11 +53,11 @@ Test types: **host** = runs on a computer, no hardware. **bench** = a person wit
 - Pass: each (`device_id`, `seq`) pair appears once, and at least 90 % of expected samples arrive in 1 h [proposed]. Expected: 60, one per minute (hub poll interval, `v2/hub/include/hub_poll.h:13`).
 - Fail: any duplicate, or below 90 %.
 
-**AC-08 The cloud refuses a post with no or a wrong device token** (cloud) · Req: NFR-06, NFR-07
+**AC-08 The cloud refuses a post with no or a wrong device token** (cloud) · Req: NFR-06
 - Pass: the request gets 401 or 403, and no row is written.
 - Fail: any row is written.
 
-**AC-09 Null shows as "no data", never 0** (host, and bench step 11) · Req: FR-D01
+**AC-09 Null shows as "no data", never 0** (host, and bench step 11) · Req: FR-D01 (null rule per ADR-019 and V2.md:36)
 - Pass: a null reading shows "no data" on the OLED and in the app, and is stored as NULL in the cloud. No 0 appears in any of the three.
 - Fail: any 0 in place of a missing reading.
 
