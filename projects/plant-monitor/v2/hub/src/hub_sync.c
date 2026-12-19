@@ -6,6 +6,7 @@
 
 #include "hub_claim.h"
 #include "hub_link.h"
+#include "hub_poll.h"
 #include "hub_sensor_id.h"
 
 bool sync_is_retryable(sync_result_t r) {
@@ -119,4 +120,25 @@ sync_result_t hub_sync_poll_sensor_tok(const hub_port_t *port, const hub_token_s
                                          : map_ingest(ir);
     memset(tok, 0, sizeof tok);
     return r;
+}
+
+/* Enables a paired slot (its first poll is due at once) and disables a freed one. */
+static void poll_sync_slots(hub_poll_t *poll, const hub_pairing_t *pairing, uint32_t now) {
+    for (int i = 0; i < (int)HUB_MAX_SENSORS; i++) {
+        const bool paired = pairing_get(pairing, i) != NULL;
+        if (paired && !poll->enabled[i]) poll_enable(poll, i, now);
+        else if (!paired) poll_disable(poll, i);
+    }
+}
+
+int hub_sync_poll_tick(hub_poll_t *poll, const hub_port_t *port, const hub_token_store_t *store, const char *url,
+                       ingest_transport_t transport, hub_pairing_t *pairing, uint32_t now, const char *fw,
+                       char *scratch, size_t scratch_cap, sync_result_t *out) {
+    if (!poll || !pairing || !out) return -1;
+    poll_sync_slots(poll, pairing, now);
+    const int slot = poll_next_due(poll, now);
+    if (slot < 0) return -1;
+    *out = hub_sync_poll_sensor_tok(port, store, url, transport, pairing, slot, fw, scratch, scratch_cap);
+    poll_mark_polled(poll, slot, now);
+    return slot;
 }

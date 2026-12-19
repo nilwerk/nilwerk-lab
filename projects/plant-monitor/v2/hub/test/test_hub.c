@@ -1417,16 +1417,11 @@ static void test_sync_without_token_does_nothing(void) {
 
 /* ---- poll slots (V2 plan 7.4, A-242): one poll per 60 s slot; a failed poll waits for the next slot ---- */
 
-/* One pass of the hub loop's poll step (main.c, poll_tick): the scheduler picks the due slot, the real
- * token-keyed sync poll runs, and the slot is marked polled whatever the answer. Returns the slot, or -1 when none is due. */
+/* One pass of the hub loop's poll step: the real hub_sync_poll_tick (hub_sync.c, also called by main.c). */
 static int poll_step(hub_poll_t *s, hub_pairing_t *p, const hub_port_t *port, const hub_token_store_t *store,
                      ingest_transport_t tr, uint32_t now, sync_result_t *out) {
     char scratch[512];
-    int slot = poll_next_due(s, now);
-    if (slot < 0) return -1;
-    *out = hub_sync_poll_sensor_tok(port, store, SYNC_URL, tr, p, slot, "0.1.0", scratch, sizeof scratch);
-    poll_mark_polled(s, slot, now);
-    return slot;
+    return hub_sync_poll_tick(s, port, store, SYNC_URL, tr, p, now, "0.1.0", scratch, sizeof scratch, out);
 }
 
 static void test_poll_slot_and_retry_at_next_slot(void) {
