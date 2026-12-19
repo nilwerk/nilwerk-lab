@@ -1415,6 +1415,86 @@ static void test_sync_without_token_does_nothing(void) {
     CHECK(cloud.calls == 0);                                 /* no plaintext post with a real token */
 }
 
+/* ---- poll slots (V2 plan 7.4, A-242): one poll per 60 s slot; a failed poll waits for the next slot ---- */
+
+/* One pass of the hub loop's poll step (main.c, poll_tick): the scheduler picks the due slot, the real
+ * token-keyed sync poll runs, and the slot is marked polled whatever the answer. Returns the slot, or -1 when none is due. */
+static int poll_step(hub_poll_t *s, hub_pairing_t *p, const hub_port_t *port, const hub_token_store_t *store,
+                     ingest_transport_t tr, uint32_t now, sync_result_t *out) {
+    char scratch[512];
+    int slot = poll_next_due(s, now);
+    if (slot < 0) return -1;
+    *out = hub_sync_poll_sensor_tok(port, store, SYNC_URL, tr, p, slot, "0.1.0", scratch, sizeof scratch);
+    poll_mark_polled(s, slot, now);
+    return slot;
+}
+
+static void test_poll_slot_and_retry_at_next_slot(void) {
+    hub_pairing_t p;
+    pairing_init(&p);
+    CHECK(pairing_add(&p, C_S1) == PAIR_OK);
+    CHECK(pairing_set_base_set(&p, C_S1, true) == PAIR_OK);
+    const int slot = pairing_slot_of(&p, C_S1);
+    fake_store_t st = {0};
+    st.fail_after = -1;
+    CHECK(fake_store_put(&st, C_S1, T_S1) == 0);
+    hub_token_store_t store = { fake_store_put, fake_store_get, &st };
+    fake_ble_t ble = {0};
+    fake_clock_t clk = { SYNC_TS + 5u };
+    hub_port_t port;
+    setup_port(&port, &ble, &clk);
+    ble.ret = 1;
+    strcpy(ble.line, LINE_OK);
+    strcpy(ble.peer, C_S1);
+    fake_cloud_t cloud = {0};
+    cloud.status = 200;
+    ingest_transport_t tr = { fake_cloud_post, &cloud };
+    hub_poll_t s;
+    poll_init(&s);
+    sync_result_t r = SYNC_ERR_ARG;
+    const uint32_t T = 1000u;
+    poll_enable(&s, slot, T);                                       /* first poll due at once */
+
+    /* Slot 0: poll, post, ack. */
+    CHECK(poll_step(&s, &p, &port, &store, tr, T, &r) == slot && r == SYNC_OK);
+    CHECK(cloud.calls == 1 && ble.acks == 1);
+    /* Inside the 60 s slot nothing is polled. */
+    for (uint32_t t = T + 1000u; t < T + HUB_POLL_INTERVAL_MS; t += 1000u)
+        CHECK(poll_step(&s, &p, &port, &store, tr, t, &r) == -1);
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + HUB_POLL_INTERVAL_MS - 1u, &r) == -1);
+    CHECK(ble.reads == 1 && cloud.calls == 1);
+    /* Slot 1, exactly 60 s later: poll again. */
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + HUB_POLL_INTERVAL_MS, &r) == slot && r == SYNC_OK);
+    CHECK(cloud.calls == 2 && ble.acks == 2 && ble.reads == 2);
+
+    /* Slot 2: no sample in range. Failed, so the next poll is the next slot, not right away. */
+    ble.ret = 0;
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + 2u * HUB_POLL_INTERVAL_MS, &r) == slot && r == SYNC_NO_DATA);
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + 2u * HUB_POLL_INTERVAL_MS + 1u, &r) == -1);
+    CHECK(ble.reads == 3 && ble.acks == 2);
+    /* Slot 3: link error on the read. Next slot again. */
+    ble.ret = -1;
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + 3u * HUB_POLL_INTERVAL_MS, &r) == slot && r == SYNC_ERR_LINK);
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + 3u * HUB_POLL_INTERVAL_MS + 1u, &r) == -1);
+    CHECK(ble.reads == 4);
+    /* Slot 4: clock not synced (SNTP stub at 0). Next slot again. */
+    ble.ret = 1;
+    clk.now = 0u;
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + 4u * HUB_POLL_INTERVAL_MS, &r) == slot && r == SYNC_ERR_NOT_SYNCED);
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + 4u * HUB_POLL_INTERVAL_MS + 1u, &r) == -1);
+    CHECK(cloud.calls == 2);                                        /* nothing posted while the clock is unset */
+    /* Slot 5: no response from the cloud (Wi-Fi down looks like this to the sync). Next slot again. */
+    clk.now = SYNC_TS + 5u + 5u * HUB_POLL_INTERVAL_MS / 1000u;
+    cloud.status = -1;
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + 5u * HUB_POLL_INTERVAL_MS, &r) == slot && r == SYNC_ERR_RETRY);
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + 5u * HUB_POLL_INTERVAL_MS + 1u, &r) == -1);
+    CHECK(ble.acks == 2 && cloud.calls == 3);                       /* the sample stays on the sensor: no ack */
+    /* Slot 6: everything works again; the sample from slot 5 is posted and acked. */
+    cloud.status = 200;
+    CHECK(poll_step(&s, &p, &port, &store, tr, T + 6u * HUB_POLL_INTERVAL_MS, &r) == slot && r == SYNC_OK);
+    CHECK(ble.acks == 3 && cloud.calls == 4);
+}
+
 
 /* ---- TLS policy in front of the ESP-IDF transport (A-192, A-193): TLS only, no header injection ---- */
 
@@ -1719,6 +1799,7 @@ int main(void) {
     test_claim_store_failure_is_reported();
     test_sync_uses_each_sensors_own_token();
     test_sync_without_token_does_nothing();
+    test_poll_slot_and_retry_at_next_slot();
 
     test_policy_url_https_only();
     test_policy_pin_pem();
