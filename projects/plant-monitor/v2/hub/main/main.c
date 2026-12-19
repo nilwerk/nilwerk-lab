@@ -5,9 +5,10 @@
  * written, so the port mirrors each row to the console as "[oled] <row>: <text>".
  * STUBBED (not wired): the BLE adapter (scan, bond, encrypted read), Wi-Fi join, the OLED driver and touch,
  * SNTP. The poll step (V2 plan 7.4, A-242) runs in the loop: each paired sensor is polled once per 60 s slot,
- * and a failed poll waits for the next slot. The loop waits at most 100 ms for console input before the poll step
- * runs again, so an idle console does not stop polling (needs non-blocking select on stdin; unverified on the board).
- * Its BLE and clock ports are still stubs, so it polls no sensor on the device yet. */
+ * and a failed poll waits for the next slot. Each loop pass, select() waits at most 100 ms for the first byte of
+ * console input, then the poll step runs again. fgets() still blocks until a newline arrives, so a half-typed line
+ * stops the poll step on the board until Enter is pressed. NOT VERIFIED: board behaviour, and select() on stdin
+ * under the ESP-IDF console VFS. The BLE and clock ports are still stubs, so no sensor is polled on the device yet. */
 #include <stdio.h>
 #include <string.h>
 #include <sys/select.h>
