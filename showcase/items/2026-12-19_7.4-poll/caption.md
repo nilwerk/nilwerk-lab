@@ -3,7 +3,7 @@
 **What it shows.** The hub's main loop now runs the poll scheduler: each paired sensor is polled once per 60-second slot, and a failed poll (no sample, link error, clock not set, no response) waits for the next slot instead of retrying at once. A host test proves this with the real sync code.
 
 **Task:** 7.4 (hub firmware, poll loop). **Persona:** Firmware + Edge AI agent. **PR:** opened by the Lead.
-**Agent minutes:** about 9 (measured from launch to this caption; the Agent Log holds the final figure).
+**Agent minutes:** about 3 (measured from launch to this caption; the Agent Log holds the final figure).
 **Human estimate:** 2.5 h for an experienced embedded engineer without AI (own judgement: wire the scheduler into the loop, write the slot and retry test, prove it catches an immediate retry, check the ESP-IDF file).
 
 **Images.** None. The result is host test output and a code change, so there is no picture to show.
