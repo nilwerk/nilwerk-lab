@@ -4,20 +4,29 @@
  * The status view (hub_ui_view, driven by hub_ui_fsm) draws through an OLED port. The display driver is not
  * written, so the port mirrors each row to the console as "[oled] <row>: <text>".
  * STUBBED (not wired): the BLE adapter (scan, bond, encrypted read), Wi-Fi join, the OLED driver and touch,
- * SNTP, and the poll loop that would call hub_sync_poll_sensor_tok. */
+ * SNTP. The poll step (V2 plan 7.4, A-242) runs in the loop: each paired sensor is polled once per 60 s slot,
+ * and a failed poll waits for the next slot. Each loop pass, select() waits at most 100 ms for the first byte of
+ * console input, then the poll step runs again. fgets() still blocks until a newline arrives, so a half-typed line
+ * stops the poll step on the board until Enter is pressed. NOT VERIFIED: board behaviour, and select() on stdin
+ * under the ESP-IDF console VFS. The BLE and clock ports are still stubs, so no sensor is polled on the device yet. */
 #include <stdio.h>
 #include <string.h>
+#include <sys/select.h>
+#include <unistd.h>
 
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hub_claim_cmd.h"
+#include "hub_http_policy.h"
 #include "hub_nvs_tokens.h"
 #include "hub_pair_cmd.h"
 #include "hub_pairing.h"
+#include "hub_poll.h"
 #include "hub_port.h"
 #include "hub_sensor_id.h"
+#include "hub_sync.h"
 #include "hub_tls_transport.h"
 #include "hub_ui_view.h"
 
@@ -49,8 +58,12 @@ void app_main(void)
 {
     static hub_pairing_t pairing;
     static char resp[1024];
+    static hub_poll_t poll;
+    static char poll_scratch[1024];
+    static const char *const fw_version = "0.1.0-dev";
     hub_port_t port;
     pairing_init(&pairing);
+    poll_init(&poll);
     memset(&port, 0, sizeof port);
     port.ble.pair_read_id = stub_pair_read_id;
     const bool nvs_ok = (hub_nvs_tokens_init() == ESP_OK);
@@ -72,6 +85,13 @@ void app_main(void)
         .store_ready = nvs_ok,
     };
 
+    /* The sync posts to <base>/ingest. An empty or non-https base leaves ingest_url empty, and nothing is posted. */
+    char ingest_url[160] = "";
+    if (hub_join_url(ingest_url, sizeof ingest_url, CONFIG_HUB_CLOUD_BASE_URL, "/ingest") < 0) {
+        ingest_url[0] = '\0';
+        ESP_LOGE(TAG, "cloud base URL is not https: no sensor polls");
+    }
+
     const hub_oled_port_t oled = { console_show_line, NULL };
     hub_view_model_t view = { .pairing = &pairing };        /* wifi_up, clock_synced: stubs, so false */
     ui_state_t ui = UI_HOME;
@@ -82,6 +102,20 @@ void app_main(void)
     char line[HUB_CLAIM_CMD_MAX_LINE + 4u];
     char reply[64];
     for (;;) {
+        /* Poll step (V2 plan 7.4, A-242): the due slot is polled, and a failed poll waits for the next slot. */
+        if (ingest_url[0] != '\0') {
+            sync_result_t poll_r;
+            (void)hub_sync_poll_tick(&poll, &port, &hub_nvs_token_store, ingest_url, hub_tls_ingest_transport, &pairing,
+                                     pdTICKS_TO_MS(xTaskGetTickCount()), fw_version, poll_scratch, sizeof poll_scratch, &poll_r);
+        }
+        /* Bounded wait for console input (100 ms), so the poll step above runs even when the console is idle. */
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(STDIN_FILENO, &rfds);
+        struct timeval wait = { 0, 100000 };
+        const int ready = select(STDIN_FILENO + 1, &rfds, NULL, NULL, &wait);
+        if (ready < 0) vTaskDelay(pdMS_TO_TICKS(100));
+        if (ready <= 0) continue;
         if (fgets(line, sizeof line, stdin) == NULL) {
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;

@@ -10,6 +10,7 @@
 #include "hub_claim.h"
 #include "hub_ingest.h"
 #include "hub_pairing.h"
+#include "hub_poll.h"
 #include "hub_port.h"
 #include "hub_reading_json.h"
 
@@ -20,14 +21,16 @@ typedef enum {
     SYNC_ERR_LINK,       /* malformed line, bad ts, or the ack write failed (the sample is read again) */
     SYNC_ERR_NOT_SYNCED, /* SNTP clock not set: the encoder refuses, samples stay buffered */
     SYNC_ERR_RETRY,      /* transport or 5xx: keep the batch and retry */
-    SYNC_ERR_REJECTED,   /* 400, 413, 426: the request is refused, a retry repeats it */
-    SYNC_ERR_AUTH,       /* 401 token_invalid or token_revoked: do not retry with this token */
-    SYNC_ERR_DEVICE_MISMATCH, /* 403 device_mismatch: the token is not this sensor's. Do not retry */
+    SYNC_ERR_REJECTED,   /* 400, 413, 426: the request is refused; the poll loop still retries at the next slot (A-242) */
+    SYNC_ERR_AUTH,       /* 401 token_invalid or token_revoked: not retryable by sync_is_retryable; the poll loop still retries at the next slot (A-242) */
+    SYNC_ERR_DEVICE_MISMATCH, /* 403 device_mismatch: the token is not this sensor's; not retryable by sync_is_retryable; the poll loop still retries at the next slot (A-242) */
     SYNC_ERR_BASE_REFUSED, /* the sensor already holds a base and refuses a new one: needs a factory reset */
-    SYNC_ERR_NO_TOKEN     /* no per-sensor token in the store (not claimed yet, or paired after the claim). Do not retry */
+    SYNC_ERR_NO_TOKEN     /* no per-sensor token in the store (not claimed yet, or paired after the claim); the poll loop still retries at the next slot (A-242) */
 } sync_result_t;
 
-/* A failure that a retry can fix. Auth and mismatch are not retryable. */
+/* Classifies a failure as one a retry can fix (NO_DATA, LINK, NOT_SYNCED, RETRY). This is a classification only:
+ * the poll loop (hub_sync_poll_tick) retries every failed poll at the next 60 s slot, as A-242 requires, whatever
+ * this returns. Product decision on the non-retryable classes is recorded for Arsany. */
 bool sync_is_retryable(sync_result_t r);
 
 /* Encodes one batch for one sensor and posts it. sensor_id is required and goes on the body (ADR-019a decision 2).
@@ -42,6 +45,14 @@ sync_result_t hub_sync_post_batch(const ingest_client_t *client, const char *sen
 sync_result_t hub_sync_poll_sensor(const hub_port_t *port, const ingest_client_t *client,
                                    hub_pairing_t *pairing, int slot, const char *fw,
                                    char *scratch, size_t scratch_cap);
+
+/* Poll step of the hub loop (V2 plan 7.4, A-242, FR-D03, ADR-019 steps 4 and 5). Enables paired slots and disables
+ * freed ones, then polls the due slot with hub_sync_poll_sensor_tok and marks it polled whatever the answer. A failed
+ * poll therefore waits for the next HUB_POLL_INTERVAL_MS slot (60 s), never retries at once. Returns the slot polled,
+ * or -1 when none was due; *out is the poll result. */
+int hub_sync_poll_tick(hub_poll_t *poll, const hub_port_t *port, const hub_token_store_t *store, const char *url,
+                       ingest_transport_t transport, hub_pairing_t *pairing, uint32_t now, const char *fw,
+                       char *scratch, size_t scratch_cap, sync_result_t *out);
 
 /* Same as hub_sync_poll_sensor, but the bearer is this sensor's own token from the store, keyed by its
  * hw_id (ADR-019 step 5, A-232). A sensor without a stored token is not polled: nothing is read, posted

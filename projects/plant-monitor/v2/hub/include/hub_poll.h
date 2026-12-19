@@ -9,7 +9,7 @@
 
 #include "hub_pairing.h"
 
-/* [proposed] each paired sensor is polled once a minute. Not in V2.md; Lead to confirm. */
+/* Each paired sensor is polled once a minute (accepted by Arsany 19 Dec, A-242). A failed poll retries at the next slot. */
 #define HUB_POLL_INTERVAL_MS 60000u
 
 typedef struct {
