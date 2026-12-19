@@ -1,8 +1,8 @@
 # V2 demo test plan and bench steps (task 7.9)
 
 Author: Ines (QA & Test Engineer). Sprint V2-2, from 14 Dec 2026. Gate: 7.11, date set after the PCBA order (A-218).
-Status: plan only. Nothing has been run on hardware. Sensor and hub host logic is on `main` (repo claims re-checked at 862f40e, 15 Dec 2026); the hub app, the sensor radio and the boards are not.
-Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-019 (Accepted 5 Dec 2026, amended for A-226 and A-232); where the two differ, the ADR wins.
+Status: plan only. Nothing has been run on hardware. Sensor and hub host logic is on `main` (repo claims re-checked at 6f141d2, 16 Dec 2026); the hub app, the sensor radio and the boards are not.
+Source: `projects/plant-monitor/V2.md` (demo scope, owner direction 5 Dec). The demo decision is in ADR-019 (Accepted 5 Dec 2026, amended for A-226, A-232 and A-233); where the two differ, the ADR wins.
 
 Words used here:
 - **Hub**: the ESP32-S3 board with a small touch screen (OLED). It sits at home, reads the sensors and sends data to the cloud.
@@ -13,8 +13,8 @@ Words used here:
 - **TLS**: an encrypted connection (https-style).
 - **[proposed]**: a value this plan suggests. The owner has not confirmed it.
 - **[7.9: mismatch Mn]**: the bench step is expected to FAIL on today's `main` until the gap is closed. It is a work item, not a plan error. Gaps (state of `main` at e5aa10e, 15 Dec 2026):
-  - **M1** no sensor app calls the pair reader or prints "pair mode": `uart_pair_poll` is called only from `sensor/test/test_sensor.c` and `sim/sim.c`, and the sensor has no app `main` (the only `main` is the test runner, `test_sensor.c:1007`).
-  - **M4** the hub has no Wi-Fi, TLS or OLED output: `hub/main/main.c:2-3` (the STUBBED comment) lists them as STUBBED, and `hub/include/hub_ingest.h:3` says the TLS transport is not written.
+  - **M1** no sensor app calls the pair reader or prints "pair mode": `uart_pair_poll` is called only from `sensor/test/test_sensor.c` and `sim/sim.c`, and `pairing_button_down` and `pairing_button_up` (the 3 s hold) are called only from `sensor/test/test_sensor.c`; `sim/sim.c` drives the serial path, not the button. The sensor has no app `main` (the only `main` is the test runner, `test_sensor.c:1007`).
+  - **M4** the hub has no Wi-Fi join and no OLED driver: `hub/main/main.c:6-7` (the STUBBED comment) lists both as STUBBED. The TLS transport exists (`hub/main/hub_tls_transport.c`). The console `claim` command reaches its claim transport without Wi-Fi (`hub_tls_claim_transport`, `hub/main/main.c` `.transport = &hub_tls_claim_transport`, called through `hub_claim_cmd_handle` at `main.c:96`), whether a claim works with Wi-Fi down is **NOT VERIFIED**: the Wi-Fi join is a stub (`hub/main/main.c:6-7`), so nothing run so far has given the board a network path for the TLS request. The OLED port only mirrors each row to the serial console as `[oled] <row>: <text>`, which is not the screen. The comment at `hub/include/hub_ingest.h:3` still says the TLS transport is not written; that comment is stale.
   - **M5** no hub code shows an "updated x s ago" text.
   - **M7** no hub code logs "publish failed".
   - **M8** no hub code marks a sensor "offline", and no sensor log line shows a restart.
@@ -25,53 +25,55 @@ Words used here:
 
 Test types: **host** = runs on a computer, no hardware. **bench** = a person with the real boards. **cloud** = checks the cloud database or API.
 
-**AC-01 Sensor pairs by a 3 s button hold** (bench)
+**Status: bench and cloud criteria are NOT RUN** (16 Dec 2026). No hardware log, cloud row or phone test exists. Host criteria are verified only by the PR runs named in section 2.
+
+**AC-01 Sensor pairs by a 3 s button hold** (bench) · Req: FR-D03
 - Pass: holding SW1 for 3 s puts the sensor in pair mode (serial log line "pair mode") [7.9: mismatch M1, expected to fail on `main`: no log line exists, only comments], and the hub lists it within 30 s. A 1 s press does not start pairing.
 - Fail: no pair-mode line, or no listing within 30 s, or a 1 s press starts pairing.
 
-**AC-02 Sensor pairs by a serial command** (bench)
+**AC-02 Sensor pairs by a serial command** (bench) · Req: FR-D03
 - Pass: the command `pair` (any case in code, comment on `pairing_serial_line` in `v2/sensor/src/pairing.h:47-49`, parser `pairing_serial_line` in `pairing.c`) typed in the sensor serial console gives "pair mode" [7.9: mismatch M1, expected to fail on `main`: the parser is called only by tests and the sim], and the hub lists the sensor within 30 s.
 - Fail: no reply within 5 s, or no listing within 30 s.
 
-**AC-03 Paired sensor stays paired after a hub restart** (bench)
+**AC-03 Paired sensor stays paired after a hub restart** (bench) · Req: FR-D03
 - Pass: after a hub power cycle, the sensor is online again within 2 min with no new pairing.
 - Fail: the sensor has to be paired again.
 
-**AC-04 Hub shows readings on the OLED** (bench)
-- Pass: the OLED shows soil moisture (%), light and temperature (°C), each with "updated x s ago" [7.9: mismatch M4 and M5, expected to fail on `main`: no OLED output and no "updated" text exist]. The values match the sensor's serial log for the same sequence number (`seq`). Temperature may differ by at most 1 °C [proposed].
+**AC-04 Hub shows readings on the OLED** (bench) · Req: none in repo (OLED display ID not found)
+- Pass: the OLED shows soil moisture (%), light and temperature (°C), each with "updated x s ago" [7.9: mismatch M4 and M5, expected to fail on `main`: no OLED screen output and no "updated" text exist. The `[oled] <row>: <text>` serial lines do not count as a PASS]. The values match the sensor's serial log for the same sequence number (`seq`). Temperature may differ by at most 1 °C [proposed].
 - Fail: a value is blank, or shows 0 where the sensor sent a reading, or differs from the serial log beyond the tolerance.
 
-**AC-05 OLED touch changes the view**: removed from the 11 Dec run (A-215 (3)). The "tap anywhere" test is removed from the plan; the hub reacts only to named buttons (`v2/hub/include/hub_ui_fsm.h:17-19`), so a named-button test is not defined here.
+**AC-05 OLED touch changes the view**: removed from the 11 Dec run (A-215 (3)). The "tap anywhere" test is removed from the plan; the hub reacts only to named buttons (`v2/hub/include/hub_ui_fsm.h:17-19`), so a named-button test is not defined here. · Req: none in repo (criterion removed).
 
-**AC-06 Every reading reaches the cloud over TLS** (cloud, plus bench log check)
-- Pass: each reading the hub shows is one cloud row with the same `device_id` and `seq` within 2 min. The hub log shows a TLS connection with certificate check on [7.9: mismatch M4, expected to fail on `main`: the TLS transport is not written].
+**AC-06 Every reading reaches the cloud over TLS** (cloud, plus bench log check) · Req: NFR-06
+- Pass: each reading the hub shows is one cloud row with the same `device_id` and `seq` within 2 min. The hub log shows a TLS connection with certificate check on [7.9: mismatch M4, expected to fail on `main`: no reading is sent over TLS, because the poll loop and the Wi-Fi join are stubs (`hub/main/main.c:6-7`). The console `claim` command can start a TLS request through `hub_tls_claim_transport` (`hub/main/hub_tls_transport.c:83`) without Wi-Fi is **NOT VERIFIED**: the Wi-Fi join is a stub (`hub/main/main.c:6-7`) and nothing has run on a board. This is a separate claim step, NOT RUN.]
 - Fail: a row missing after 2 min, or any plain (unencrypted) connection attempt.
 
-**AC-07 No duplicate or lost readings in a 1 h run** (cloud)
+**AC-07 No duplicate or lost readings in a 1 h run** (cloud) · Req: FR-D04
 - Pass: each (`device_id`, `seq`) pair appears once, and at least 90 % of expected samples arrive in 1 h [proposed]. Expected: 60, one per minute (hub poll interval, `v2/hub/include/hub_poll.h:13`).
 - Fail: any duplicate, or below 90 %.
 
-**AC-08 The cloud refuses a post with no or a wrong device token** (cloud)
+**AC-08 The cloud refuses a post with no or a wrong device token** (cloud) · Req: NFR-06
 - Pass: the request gets 401 or 403, and no row is written.
 - Fail: any row is written.
 
-**AC-09 Null shows as "no data", never 0** (host, and bench step 11)
+**AC-09 Null shows as "no data", never 0** (host, and bench step 11) · Req: FR-D01 (null rule per ADR-019 and V2.md:36)
 - Pass: a null reading shows "no data" on the OLED and in the app, and is stored as NULL in the cloud. No 0 appears in any of the three.
 - Fail: any 0 in place of a missing reading.
 
-**AC-10 Sensor loses power and recovers** (bench, plus cloud check)
+**AC-10 Sensor loses power and recovers** (bench, plus cloud check) · Req: FR-D04
 - Pass: within 5 min of power loss the hub shows the sensor as offline, not as live values [7.9: mismatch M8, expected to fail on `main`: no "offline" state exists in hub code]. After a new coin cell, it is online within 2 min, with no pairing. Rows for the gap are missing or NULL, not 0.
 - Fail: old values shown as live, no recovery within 10 min, or 0 values in the gap.
 
-**AC-11 Premium view in the app, for premium accounts only** (bench on a phone, plus host gate test)
+**AC-11 Premium view in the app, for premium accounts only** (bench on a phone, plus host gate test) · Req: FR-P04, FR-P01, NFR-06
 - Pass: a premium test account sees the premium view, and its latest value matches the OLED. A free test account sees no premium data.
 - Fail: a free account sees premium data (stop and tell Arsany at once), or the premium view is empty while the cloud has rows.
 
-**AC-12 Rule-based forecast on the hub** (host)
+**AC-12 Rule-based forecast on the hub** (host) · Req: FR-E01
 - Pass: each rule in the 7.4 rule list gives the expected output for a fixture written by hand (not produced by the code under test).
 - Fail: any rule gives a different output.
 
-**AC-13 No secrets in the repo** (host)
+**AC-13 No secrets in the repo** (host) · Req: NFR-06
 - Pass: a search of the PR diff finds no Wi-Fi password, cloud key or device token. The hub reads them from local config.
 - Fail: any hit.
 
@@ -89,12 +91,15 @@ Run on the PR head commit. Each PR states the command, the test count from the j
 ## 3. Bench sequence (for Arsany)
 
 Arsany runs these steps himself. Peter is not on V2.
+
+**Status of steps 1 to 12: NOT RUN** (16 Dec 2026). No step has been run on hardware, so no step has a result. A mismatch note says what is expected on `main` today, not what happened.
+
 You need: hub and sensor boards (dev boards, or the first JLCPCB board if the owner has said go), one CR2032, a USB-C cable, a laptop with a serial console (hub: USB-Serial/JTAG, ttyACM, per A-220; sensor pair command: 115200 baud per A-215 (5), set by `uart_pair_init` via `PAIR_SERIAL_BAUD`, `sensor/src/pairing.h:19`; the hub console has no baud to set), a phone with a premium and a free test account (log-ins from your password manager, not from the repo), and the cloud view link from the Lead. Write the time and PASS or FAIL for each step. On any FAIL, take a photo of the OLED and save the serial log, then stop and follow the fail action.
 
-1. **Power the hub.** Plug in USB-C and wait 60 s. Expect: the OLED home screen shows Wi-Fi connected and cloud connected. The serial log has a "TLS" line with no error. [7.9: mismatch M4, expected to FAIL on `main`: Wi-Fi, OLED and TLS are stubs in `hub/main/main.c:2-3` (the STUBBED comment); today the hub logs only "hub start: N sensors paired, pair serial command at 115200 baud" (`ESP_LOGI` in `app_main`, `main.c:16-17`)] If not: check the Wi-Fi settings in local config, reboot once. Still failing: stop, raise it to the Lead.
-2. **Pair by button.** With the sensor already running (do not hold the button while the battery goes in), hold SW1 for 3 s. SW1 is not a boot button: the netlist wires it between BTN and GND (`v2/sensor-pcb/netlist_intent.json:309-314`), and BTN connects to CH571F pin 17 (`:431`) and test point TP8 (`:405`) (A-215 (1)). Expect: "pair mode" in the sensor serial log [7.9: mismatch M1, expected to FAIL on `main`: no log line exists, and the button hold is read only in tests], and the sensor is listed on the hub within 30 s. If not: repeat once. Still failing: go to step 3 and note it as a FAIL.
+1. **Power the hub.** Plug in USB-C and wait 60 s. Expect: the OLED home screen shows Wi-Fi connected and cloud connected. The serial log has a "TLS" line with no error. [7.9: mismatch M4, expected to FAIL on `main`: the Wi-Fi join and the OLED driver are stubs (`hub/main/main.c:6-7`), so no TLS connection is made; today the hub logs only "hub start: N sensors paired; console commands: pair, claim <token>" (`ESP_LOGI` in `app_main`, `main.c:80`)] If not: check the Wi-Fi settings in local config, reboot once. Still failing: stop, raise it to the Lead.
+2. **Pair by button.** With the sensor already running (do not hold the button while the battery goes in), hold SW1 for 3 s. SW1 is not a boot button: the netlist wires it between BTN and GND (`v2/sensor-pcb/netlist_intent.json:309-314`), and BTN connects to CH571F pin 17 (`:431`) and test point TP8 (`:405`) (A-215 (1)). Expect: "pair mode" in the sensor serial log [7.9: mismatch M1, expected to FAIL on `main`: no log line exists, and `pairing_button_down` and `pairing_button_up` (the hold) have no caller outside `sensor/test/test_sensor.c`], and the sensor is listed on the hub within 30 s. If not: repeat once. Still failing: go to step 3 and note it as a FAIL.
 3. **Pair by serial command.** Use a sensor that is not yet paired: "forget sensor" is not in the 11 Dec demo (V2.1, A-215 (2)). In the sensor serial console, type `pair` and press Enter. Expect: "pair mode" in the log [7.9: mismatch M1, expected to FAIL on `main`: `uart_pair_poll` has no caller outside tests and the sim], and the sensor is listed within 30 s. If not: stop and record the FAIL. Pairing by serial is required for the demo.
-4. **Readings on the OLED.** Wait up to 60 s for the first reading. Expect: moisture (%), light and temperature are shown, each "updated" under 60 s ago [7.9: mismatch M4 and M5, expected to FAIL on `main`: no OLED output, no "updated" text]. Note the `seq` number and compare with the serial log: the same `seq` shows the same values (temperature within 1 °C). If not: a blank or 0 where the sensor sent a number is a FAIL. Stop.
+4. **Readings on the OLED.** Wait up to 60 s for the first reading. Expect: moisture (%), light and temperature are shown, each "updated" under 60 s ago [7.9: mismatch M4 and M5, expected to FAIL on `main`: no OLED screen output, no "updated" text. The `[oled] <row>: <text>` serial lines do not count as a PASS]. Note the `seq` number and compare with the serial log: the same `seq` shows the same values (temperature within 1 °C). If not: a blank or 0 where the sensor sent a number is a FAIL. Stop.
 5. **Touch.** Not in the 11 Dec run: the plan has no touch test (AC-05 removed, A-215 (3)). Skip to step 6.
 6. **Data arrives in the cloud.** Open the cloud view. Expect: within 2 min a row with the same `device_id` (the ID on the sensor label) and the same `seq` as the OLED. Over 10 min, the `seq` values have no duplicates. If not: check the hub log for "publish failed" [7.9: mismatch M7] or TLS errors, then stop.
 7. **Premium view, premium account.** Log in on the phone with the premium account, open the plant, open the premium view. Expect: a chart whose latest value matches the OLED. If not: stop and record the FAIL.
