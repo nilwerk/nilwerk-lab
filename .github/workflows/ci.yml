@@ -491,15 +491,23 @@ jobs:
           for b in *.kicad_pcb; do
             kicad-cli pcb drc --severity-error --exit-code-violations -o out/reports/drc.rpt "$b" || { cat out/reports/drc.rpt; exit 1; }
           done
-      - name: JLCPCB export (Gerber, drill, CPL, panel, schematic PDF and BOM)
+      - name: No board yet, so the JLCPCB export, zips and verify are skipped
+        if: hashFiles('projects/plant-monitor/pcb/plant-monitor.kicad_pcb') == ''
+        shell: bash
+        run: |
+          echo "::notice::No plant-monitor.kicad_pcb yet: JLCPCB export, zips and verify skipped (ERC ran)."
+      - name: JLCPCB export (Gerber, drill, CPL, panel, STEP, schematic PDF and BOM)
+        if: hashFiles('projects/plant-monitor/pcb/plant-monitor.kicad_pcb') != ''
         working-directory: projects/plant-monitor/pcb
         shell: bash
         run: bash gerber/build_gerber.sh "$(pwd)" "$(pwd)/out" "$(pwd)/work"
       - name: JLCPCB zips and SHA256SUMS (renamed, fixed timestamps)
+        if: hashFiles('projects/plant-monitor/pcb/plant-monitor.kicad_pcb') != ''
         working-directory: projects/plant-monitor/pcb
         shell: bash
         run: python3 -I gerber/package_jlc.py "$(pwd)/work/raw" "$(pwd)/out"
       - name: Verify the zips against the board (gerbonara and pcb-tools, not KiCad)
+        if: hashFiles('projects/plant-monitor/pcb/plant-monitor.kicad_pcb') != ''
         working-directory: projects/plant-monitor/pcb
         shell: bash
         run: |

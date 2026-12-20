@@ -8,7 +8,7 @@
 
 **Images.** None. The result is a workflow change and a CI artifact list, so there is no picture to show.
 
-**Verified.** CI run 50655362872 (pull_request run on head `efce9da`): job `pcb` passed, and the artifact `pcb-jlc` holds both zips, `SHA256SUMS` (both OK), `verify-report.txt` (ALL CHECKS PASS, 0 FAIL), the panel board, DRC reports, CPL, schematic PDF, BOM and `NOT-FOR-ORDER.txt`. The workflow YAML parses.
+**Verified.** The CI run and head SHA for the current PR head are in the PR #396 body (Evidence section), not repeated here, so this caption does not go stale on each push. Those are the only run IDs to trust for this PR.
 
 **Not verified.**
 - `kicad-cli` is not in the agent sandbox; the export ran only in CI.
