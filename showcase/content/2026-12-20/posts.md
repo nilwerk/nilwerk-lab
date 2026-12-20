@@ -20,11 +20,11 @@ Ground rules for this pack: every future feature is labelled **planned**, never 
 
 Our plant monitor has started to beat.
 
-Short version: the hub now keeps its own rhythm.
+Short version: the hub's rhythm is written and tested in software.
 
-The hub is the small box that will sit in the home and gather readings from every sensor in the garden pots. This week its steady rhythm went in: the hub now checks in with each sensor on a regular beat, and when a check-in misses, it simply tries again at the next beat. Nothing dramatic. But it is the moment a pile of parts starts to behave like one product, and we are proud of it.
+The hub is the small box that will sit in the home and gather readings from every sensor in the garden pots. This week its steady rhythm was written and tested in software: the plan is for the hub to check in with each sensor on a regular beat, and a missed check-in is retried at the next beat. Nothing dramatic. But it is the moment a pile of parts starts to behave like one product, and we are proud of it.
 
-Where we are, plainly: the software for the hub passes our automated checks on every change, and its build for the chip it will run on has passed in our pipeline. The next big step is the first run on real hardware, and we are looking forward to it. Nothing has run on a board yet.
+Where we are, plainly: the software for the hub passes our automated checks on every change, and its build for the chip it will run on has passed in our pipeline. The rhythm has not yet run on real hardware. The next big step is the first run on a board, and we are looking forward to it.
 
 Where it is going (planned, not built): one hub in the home, a few sensors around the house, and an app that tells you the one thing you need to know about your plants today.
 
@@ -38,18 +38,19 @@ AI agents, led and reviewed by humans.
 - Builder caption `showcase/items/2026-12-19_7.4-poll/caption.md` says "ESP-IDF build has not been run". That is out of date now: the CI build passed on main. Caption owner to update. The post does not use the caption's test count.
 - Not claimed: any hardware or board behaviour; that sensors are polled on a device (`projects/plant-monitor/v2/hub/main/main.c` header: BLE adapter, Wi-Fi join, clock and OLED are stubs, so no sensor is polled on the device yet); console read still blocks on a partial line (same header).
 - "Passes our automated checks on every change": true for the CI jobs above on main. Re-read before approval.
+- Lead review fixes applied (20 Dec): (1) the hub rhythm is now described as written and tested in software, not yet run on hardware (no sensor polled on the device: stubs in `main.c`); (2) the sensor-board export is described as draft manufacturing files; per the Lead's review, the board is still being routed, is marked not for ordering, and the export job's review is open.
 
 ---
 
 ## 2. LinkedIn, English
 
-**Every change to the sensor board now builds its own factory files.**
+**Every change to the sensor board now builds its own draft manufacturing files.**
 
 The sensor board is the small board that will sit in the soil and listen to the plant. Designing it is one job. Getting it ready for a factory is another, and it is easy to get wrong.
 
-So we automated the second job. Every time the board design changes, our pipeline now checks the electronic design for errors, checks the board layout for errors, builds the files a manufacturer needs, and cross-checks the parts list against the placement list. The last run on 19 December passed.
+So we automated the second job. Every time the board design changes, our pipeline now checks the electronic design for errors, checks the board layout for errors, builds draft manufacturing files, and cross-checks the parts list against the placement list. The last run on 19 December passed.
 
-No board has been made or tested yet. That is the next chapter, and it is planned, not built.
+The board is still being routed and is not yet for ordering. No board has been made or tested yet. That is the next chapter, and it is planned, not built.
 
 Follow the build. We show the next step as it happens.
 
@@ -86,7 +87,7 @@ Why it could work: the app screens already exist. Sixteen screens from the web m
 | Hub rhythm merged | measured | main commit 865d467 in main history (merge of the 7.4 poll-loop PR) | 19 Dec 2026, main head 0282596 |
 | Hub host tests pass | measured | CI check "V2 host tests (sensor, hub …)" on main head | 20 Dec 2026 |
 | Hub build for the chip passes | measured | CI check "V2 hub ESP-IDF build (esp32s3)" on main head | 20 Dec 2026 |
-| Automated factory files on every change | measured | `pcb-export.yml` run 50500214904 success; check "V2 sensor board ERC and DRC (errors only)" success | 19–20 Dec 2026 |
+| Automated draft manufacturing files on every change | measured | `pcb-export.yml` run 50500214904 success; check "V2 sensor board ERC and DRC (errors only)" success | 19–20 Dec 2026 |
 | Nothing tested on a board | not run (caveat) | hub `main.c` header; caption `2026-12-19_7.4-poll` "Not verified" section | 20 Dec 2026 |
 | Future features | planned (no claim) | this pack; not in code | — |
 | "Sixteen screens" | measured (mock) | `projects/plant-monitor/app/screenshots/2026-12-14/` | 14 Dec 2026 |
