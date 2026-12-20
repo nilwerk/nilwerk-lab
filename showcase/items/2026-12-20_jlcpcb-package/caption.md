@@ -8,7 +8,7 @@
 
 **Images.** None. The result is a workflow change and a CI artifact list, so there is no picture to show.
 
-**Verified.** The CI run and head SHA for the current PR head are in the PR #396 body (Evidence section), not repeated here, so this caption does not go stale on each push. Those are the only run IDs to trust for this PR.
+**Verified.** CI run 50675906121 (job `pcb` success, artifact `pcb-jlc`: both zips and `SHA256SUMS` OK, verify ALL CHECKS PASS, 0 FAIL).
 
 **Not verified.**
 - `kicad-cli` is not in the agent sandbox; the export ran only in CI.
