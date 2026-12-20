@@ -2,8 +2,8 @@
 """Pack the KiCad 9 export of build_gerber.sh into the JLCPCB file set (board and 2-up panel).
 
 Usage: python3 -I package_jlc.py <raw-dir> <this-dir>
-  <raw-dir>  the /out directory of build_gerber.sh (board/ and panel/ subfolders)
-  <this-dir> the gerber/ folder: writes the two zips and SHA256SUMS here
+  <raw-dir>  the work/raw folder of build_gerber.sh (board/ and panel/ subfolders)
+  <this-dir> the output folder ($O): writes the two zips and SHA256SUMS here
 The names follow the EasyEDA/JLCPCB convention (Gerber_TopLayer.GTL ... Drill_NPTH_Through.DRL), checked by
 verify_gerber.py. The gbrjob's Path entries are renamed with the same map, so the job file matches the zip.
 Deterministic zips (fixed 1980 timestamps). Nothing is uploaded. Emil (PCB Designer).
