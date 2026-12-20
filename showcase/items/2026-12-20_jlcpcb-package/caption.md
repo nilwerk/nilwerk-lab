@@ -8,7 +8,7 @@
 
 **Images.** None. The result is a workflow change and a CI artifact list, so there is no picture to show.
 
-**Verified.** CI run 50654795284 (workflow_dispatch on the branch): job `pcb` passed, and the artifact `pcb-jlc` holds both zips, `SHA256SUMS` (both OK), `verify-report.txt` (ALL CHECKS PASS, 0 FAIL), the panel board, DRC reports, CPL, schematic PDF, BOM and `NOT-FOR-ORDER.txt`. The workflow YAML parses.
+**Verified.** CI run 50655362872 (pull_request run on head `efce9da`): job `pcb` passed, and the artifact `pcb-jlc` holds both zips, `SHA256SUMS` (both OK), `verify-report.txt` (ALL CHECKS PASS, 0 FAIL), the panel board, DRC reports, CPL, schematic PDF, BOM and `NOT-FOR-ORDER.txt`. The workflow YAML parses.
 
 **Not verified.**
 - `kicad-cli` is not in the agent sandbox; the export ran only in CI.
