@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" font-family="Helvetica, Arial, sans-serif">
+<rect width="1080" height="1350" fill="#f6f4ef"/>
+<text x="60" y="110" font-size="34" font-weight="700" fill="#15181d">How the hub moves a reading to the cloud</text>
+<text x="60" y="158" font-size="26" fill="#15181d">Planned design, one sensor shown. Not yet tested on hardware.</text>
+<rect x="60" y="210" width="960" height="250" rx="18" fill="#ffffff" stroke="#15181d" stroke-width="3"/>
+<text x="100" y="260" font-size="30" font-weight="700" fill="#15181d">Sensor in the pot</text>
+<text x="100" y="305" font-size="24" fill="#15181d">Takes a reading every 15 minutes</text>
+<text x="100" y="345" font-size="24" fill="#15181d">Keeps readings safe until the hub collects them</text>
+<text x="100" y="385" font-size="24" fill="#15181d">Never connects to the internet itself</text>
+<path d="M540 460 L540 540" stroke="#0f7a5c" stroke-width="6" fill="none"/>
+<polygon points="520,535 560,535 540,575" fill="#0f7a5c"/>
+<text x="580" y="505" font-size="24" fill="#0f7a5c" font-weight="700">Short-range link, encrypted and paired</text>
+<rect x="60" y="580" width="960" height="250" rx="18" fill="#0f1e18"/>
+<text x="100" y="630" font-size="30" font-weight="700" fill="#f6f4ef">Hub on the shelf</text>
+<text x="100" y="675" font-size="24" fill="#f6f4ef">Collects each sensor's readings</text>
+<text x="100" y="715" font-size="24" fill="#f6f4ef">Shows a simple status on its small screen</text>
+<text x="100" y="755" font-size="24" fill="#f6f4ef">Works out a short forecast from the rules</text>
+<path d="M540 830 L540 910" stroke="#0f7a5c" stroke-width="6" fill="none"/>
+<polygon points="520,905 560,905 540,945" fill="#0f7a5c"/>
+<text x="580" y="875" font-size="24" fill="#0f7a5c" font-weight="700">Secure connection to the cloud</text>
+<rect x="60" y="950" width="960" height="200" rx="18" fill="#ffffff" stroke="#15181d" stroke-width="3"/>
+<text x="100" y="1000" font-size="30" font-weight="700" fill="#15181d">Cloud and your phone</text>
+<text x="100" y="1045" font-size="24" fill="#15181d">Each sensor has its own key, so one leak never opens them all</text>
+<text x="100" y="1085" font-size="24" fill="#15181d">The app shows your plants, today and over time</text>
+<text x="60" y="1220" font-size="24" fill="#15181d">For engineers: design view from the decided V2 design. Hub and sensor run only on bench boards, not yet tested.</text>
+<text x="60" y="1260" font-size="24" fill="#15181d">AI agents, led and reviewed by humans.</text>
+</svg>

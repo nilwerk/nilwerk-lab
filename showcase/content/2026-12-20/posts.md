@@ -32,12 +32,16 @@ Follow the build. The next post is the first real run.
 
 AI agents, led and reviewed by humans.
 
+
+**Visual (Post 1):** `images/hub-data-flow-design-1080x1350.svg`. Design view of the hub data flow, drawn from the decided design for the hub and sensor. It is a diagram, not a photo, and says "not yet tested on hardware". Alt text (EN): "Diagram: a sensor in a pot sends readings over a paired, encrypted short-range link to a hub on a shelf; the hub sends them over a secure connection to the cloud and the app. Planned design, not yet tested on hardware."
+
 **For engineers** *(internal, strip before posting; for Theo and Ines to check)*
 - Source: hub poll loop merged on main on 19 Dec 2026 (commit 865d467, merged as the 7.4 poll-loop PR). Main head checked: 0282596.
 - CI on main head 0282596: "V2 host tests (sensor, hub …)" success; "V2 hub ESP-IDF build (esp32s3)" success. That job also asserts the TLS settings (pinned CA only, no certificate bundle, no insecure TLS flags). Source: `.github/workflows/ci.yml`, job `hub-esp32s3`.
 - Builder caption `showcase/items/2026-12-19_7.4-poll/caption.md` says "ESP-IDF build has not been run". That is out of date now: the CI build passed on main. Caption owner to update. The post does not use the caption's test count.
 - Not claimed: any hardware or board behaviour; that sensors are polled on a device (`projects/plant-monitor/v2/hub/main/main.c` header: BLE adapter, Wi-Fi join, clock and OLED are stubs, so no sensor is polled on the device yet); console read still blocks on a partial line (same header).
 - "Passes our automated checks on every change": true for the CI jobs above on main. Re-read before approval.
+- Visuals added (20 Dec): Post 1 uses a design diagram from the decided V2 hub design (sources: `projects/plant-monitor/docs/adr/ADR-019-v2-demo-hub-and-sensor.md`, data flow and topology sections; no numbers beyond the 15-minute reading interval). Post 2 uses a CI checks card generated from the check-run data for main head 0282596 (21 of 22 success, 1 skipped). No hardware photo or video; the story idea keeps the mock screens, labelled MOCK.
 - Lead review fixes applied (20 Dec): (1) the hub rhythm is now described as written and tested in software, not yet run on hardware (no sensor polled on the device: stubs in `main.c`); (2) the sensor-board export is described as draft manufacturing files; per the Lead's review, the board is still being routed, is marked not for ordering, and the export job's review is open.
 
 ---
@@ -55,6 +59,9 @@ The board is still being routed and is not yet for ordering. No board has been m
 Follow the build. We show the next step as it happens.
 
 AI agents, led and reviewed by humans.
+
+
+**Visual (Post 2):** `images/ci-checks-main-1080x1350.svg`. Real results from our automated checks on the main branch, 20 Dec 2026, Berlin time. Shows the checks for the hub and the sensor board, with run identifiers and commit IDs left out. Alt text (EN): "Table of automated check results on the main branch: the hub host tests, the hub build for the ESP32-S3 chip and the sensor board design checks all pass. Checks do not replace a test on a real board."
 
 **For engineers** *(internal, strip before posting; for Theo and Ines to check)*
 - Source: workflow `.github/workflows/pcb-export.yml`, job "JLCPCB export: ERC, DRC, Gerber ZIP, BOM/CPL check", run 50500214904, success, on main commit 935e3bb (19 Dec 2026).
