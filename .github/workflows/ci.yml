@@ -504,6 +504,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The kicad image has no ensurepip: install the venv package first (job runs as root).
+          apt-get update -qq && apt-get install -y -qq python3-venv >/dev/null
           python3 -m venv work/verify-venv
           work/verify-venv/bin/pip install -q gerbonara==1.5.0 pcb-tools==0.1.6
           # The verifier takes the folder with the zips and panel/, and the folder with the .kicad_pcb files.
