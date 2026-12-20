@@ -461,11 +461,14 @@ jobs:
     needs: detect
     if: needs.detect.outputs.pcb == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container:
       image: kicad/kicad:9.0
       # The kicad image runs as a non-root user (uid 1000) that cannot write the runner's
       # /__w/_temp files, so actions/checkout fails with EACCES. Run as root instead.
       options: --user root
+    # JLCPCB export path, one chain: ERC/DRC gates -> build_gerber.sh (exports) -> package_jlc.py (zips)
+    # -> verify_gerber.py (independent check). Output: artifact pcb-jlc, folder projects/plant-monitor/pcb/out.
     steps:
       - uses: actions/checkout@v4
       - name: Layout checks (antenna keep-out, antenna-to-cell distance, via-in-pad; check_layout.py exits 1 on any FAIL)
@@ -475,30 +478,43 @@ jobs:
           set -e
           [ -f plant-monitor.kicad_pcb ] || { echo "No .kicad_pcb yet: layout checks skipped"; exit 0; }
           python3 -I check_layout.py
-      - name: ERC / DRC and fabrication exports
+      - name: ERC and DRC gates (errors only, exit on any violation)
         working-directory: projects/plant-monitor/pcb
         shell: bash
         run: |
           set -e
           shopt -s nullglob
-          mkdir -p out
+          mkdir -p out/reports
           # A project file exists (detect gate), so a schematic must too: fail loudly instead of skipping ERC.
           ls *.kicad_sch >/dev/null || { echo "::error::no .kicad_sch next to the .kicad_pro, ERC cannot run"; exit 1; }
-          [ -n "$(echo *.kicad_pcb)" ] || echo "No .kicad_pcb yet: DRC and board exports skipped (ERC and schematic exports still run)."
-          for s in *.kicad_sch; do kicad-cli sch erc --severity-error --exit-code-violations -o out/erc.rpt "$s" || { cat out/erc.rpt; exit 1; }; break; done
+          for s in *.kicad_sch; do kicad-cli sch erc --severity-error --exit-code-violations -o out/reports/erc.rpt "$s" || { cat out/reports/erc.rpt; exit 1; }; break; done
           for b in *.kicad_pcb; do
-            kicad-cli pcb drc --severity-error --exit-code-violations -o out/drc.rpt "$b" || { cat out/drc.rpt; exit 1; }
-            kicad-cli pcb export gerbers -o out/gerbers/ "$b"
-            kicad-cli pcb export drill -o out/gerbers/ "$b"
-            kicad-cli pcb export pos --format csv --units mm -o out/cpl.csv "$b"
-            kicad-cli pcb export step -o out/board.step "$b" || true
+            kicad-cli pcb drc --severity-error --exit-code-violations -o out/reports/drc.rpt "$b" || { cat out/reports/drc.rpt; exit 1; }
           done
-          for s in *.kicad_sch; do kicad-cli sch export pdf -o out/schematic.pdf "$s"; kicad-cli sch export bom -o out/bom.csv "$s"; break; done
+      - name: JLCPCB export (Gerber, drill, CPL, panel, schematic PDF and BOM)
+        working-directory: projects/plant-monitor/pcb
+        shell: bash
+        run: bash gerber/build_gerber.sh "$(pwd)" "$(pwd)/out" "$(pwd)/work"
+      - name: JLCPCB zips and SHA256SUMS (renamed, fixed timestamps)
+        working-directory: projects/plant-monitor/pcb
+        shell: bash
+        run: python3 -I gerber/package_jlc.py "$(pwd)/work/raw" "$(pwd)/out"
+      - name: Verify the zips against the board (gerbonara and pcb-tools, not KiCad)
+        working-directory: projects/plant-monitor/pcb
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv work/verify-venv
+          work/verify-venv/bin/pip install -q gerbonara==1.5.0 pcb-tools==0.1.6
+          # The verifier takes the folder with the zips and panel/, and the folder with the .kicad_pcb files.
+          work/verify-venv/bin/python -I gerber/verify_gerber.py "$(pwd)/out" "$(pwd)" > out/verify-report.txt || { cat out/verify-report.txt; exit 1; }
+          tail -1 out/verify-report.txt
       - uses: actions/upload-artifact@v4
-        if: always()   # keep erc.rpt / drc.rpt when ERC or DRC fails
+        if: always()   # keep the reports when a gate or check fails
         with:
-          name: pcb-fab
+          name: pcb-jlc
           path: projects/plant-monitor/pcb/out
+          if-no-files-found: ignore
 
   sim:
     needs: detect

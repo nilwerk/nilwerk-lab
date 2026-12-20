@@ -17,7 +17,7 @@ Emil (PCB Designer). Built 2026-11-12 from the 4.P2 head `3e6370f` (PR #80 + PR 
 | `plant-monitor-jlc-panel-2up.zip` | **NOT FOR ORDER.** 2-up panel, 83.0 x 79.0 mm, same 15 files (`panel/plant-monitor-panel.kicad_pcb`). **No breakaway tabs or mouse bites** (open point 2). Hold until the panel is regenerated: PR #90 (panel tabs) is merged, but these zips pre-date it, so the zip panel still has no tabs. |
 | `NOT-FOR-ORDER.txt` | One-line warning kept next to the zips (they are not renamed, so the hashes hold). |
 | `SHA256SUMS` | Hashes of both zips. |
-| `build_gerber.sh` | The KiCad 9 export, run in `kicad/kicad:9.0` (the image of CI job `pcb`). DRC exactly as CI, then the exports. |
+| `build_gerber.sh` | Export step 1 of 3, run by CI job `pcb` (`kicad/kicad:9.0`): panel board, Gerber, drill, CPL, schematic PDF and BOM, DRC reports. Arguments `<pcb-dir> <out-dir> <work-dir>` (absolute), no Docker. |
 | `make_panel.py` | Builds `panel/plant-monitor-panel.kicad_pcb` from the board file and the panel geometry in `../jlcpcb/panel.py` (same numbers as the DXF). Copies the board's `.kicad_pro` so the panel uses the same DRC rules. |
 | `package_jlc.py` | Renames the KiCad output to the JLCPCB names and writes the zips (fixed timestamps, so the zips are reproducible). |
 | `verify_gerber.py` | Independent check of the two zips against the PCB files. Output: `verify-report.txt`. |
@@ -102,13 +102,16 @@ The 117 unconnected items are the open routing (not a reading error): the board 
 
 Status 2026-11-14: PR #84 and PR #90 are merged (#90 = `d3522f7`, ancestor of this branch). The zips in this folder are **not regenerated**: they are still built from `3e6370f`. Do not claim C2 is done until the steps below have run and the new hashes are in `SHA256SUMS`.
 
-From the repository root, this is the one command (it needs Docker with the `kicad/kicad:9.0` image, which is the CI `pcb` job image, and the host Python 3):
+CI job `pcb` runs this chain on every PR that touches the board, and uploads it as artifact `pcb-jlc`. To run it locally you need `kicad-cli` 9.0.x (no Docker):
 
 ```
-G=projects/plant-monitor/pcb/gerber; RAW=$(mktemp -d) && python3 -I $G/make_panel.py projects/plant-monitor/pcb/plant-monitor.kicad_pcb projects/plant-monitor/pcb/jlcpcb $G/panel/plant-monitor-panel.kicad_pcb && docker run --rm --user root -v "$PWD":/work -v "$RAW":/out -w /work/projects/plant-monitor/pcb/gerber kicad/kicad:9.0 bash build_gerber.sh && python3 -I $G/package_jlc.py "$RAW" $G && (cd $G && sha256sum -c SHA256SUMS)
+B=$PWD/projects/plant-monitor/pcb; O=$(mktemp -d); W=$(mktemp -d)
+bash $B/gerber/build_gerber.sh $B $O $W && python3 -I $B/gerber/package_jlc.py $W/raw $O && python3 -m venv $W/venv && $W/venv/bin/pip install -q gerbonara==1.5.0 pcb-tools==0.1.6 && $W/venv/bin/python -I $B/gerber/verify_gerber.py $O $B > $O/verify-report.txt && echo "$O"
 ```
 
-- `make_panel.py` builds the panel board from the board file and `jlcpcb/panel.py`; `build_gerber.sh` runs the CI DRC and the KiCad 9 export into `$RAW` (outside the repo); `package_jlc.py` writes both zips **and `SHA256SUMS`** into this folder (the hashes are not edited by hand). The last `sha256sum -c` checks the new hashes.
+The output folder `$O` holds both zips, `SHA256SUMS`, `verify-report.txt`, `NOT-FOR-ORDER.txt`, `panel/`, `reports/`. Nothing is written into this folder any more; the committed zips here are not regenerated.
+
+- `make_panel.py` (called by `build_gerber.sh`) builds the panel board from the board file and `jlcpcb/panel.py`; `build_gerber.sh` runs the CI DRC and the KiCad 9 export into `$RAW` (outside the repo); `package_jlc.py` writes both zips **and `SHA256SUMS`** into this folder (the hashes are not edited by hand). The last `sha256sum -c` checks the new hashes.
 - Then run the verifier in a scratch venv (`gerbonara==1.5.0`, `pcb-tools==0.1.6`; not installed in the repo): `<venv>/bin/python -I $G/verify_gerber.py $G projects/plant-monitor/pcb > $G/verify-report.txt` from the repository root. Expect 0 FAIL.
 - Update the table above (object counts, outline and drill counts) from the new run, and the "Built ... from" line at the top.
 - Check the `.gbrjob` `Revision` field (open point 6) before any release.
