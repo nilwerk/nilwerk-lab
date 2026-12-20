@@ -8,9 +8,9 @@
 
 **Images.** None. The result is a workflow change and a CI artifact list, so there is no picture to show.
 
-**Verified.** The workflow YAML parses. The export script's argument guard works, and the panel generator runs without KiCad.
+**Verified.** CI run 50654795284 (branch `agent/devops/jlcpcb-package`, commit `20bf1b6`, workflow_dispatch): job `pcb` passed, and the artifact `pcb-jlc` holds both zips, `SHA256SUMS` (both OK), `verify-report.txt` (ALL CHECKS PASS, 0 FAIL), the panel board, DRC reports, CPL, schematic PDF, BOM and `NOT-FOR-ORDER.txt`. The workflow YAML parses.
 
 **Not verified.**
-- `kicad-cli` is not in the agent sandbox, so the export and DRC steps have not run locally. The CI run on the PR is the proof.
+- `kicad-cli` is not in the agent sandbox; the export ran only in CI.
 - The JLCPCB uploader has not been opened, so the zip names are not checked against it.
 - The board is not routed (117 unconnected items at all severities), so the package is not fab-ready and not for order.
