@@ -30,24 +30,24 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 6. **Keep needs-Arsany and procurement content out of `showcase/`.** Needs-Arsany rows, decision IDs, prices, offers, lead-tracker data and order facts stay out of publishable folders. Hand them to the Lead as text in the result.
    *Why:* TEAM.md §13 and the public-text rule.
    *Source:* Theo's review of the Agent Diary PR (8 Nov); TEAM.md §13.
-7. **Write no public statement about a real human that Arsany or the tester did not do on record.** No invented words, quotes, reactions, pronouns, feelings or private life. Use role names and "they".
-   *Why:* hard rule from the owner; fiction is for AI agents only.
-   *Source:* Theo PR #48 (quote); Theo C6 and Ines QA on 17 Nov pack; owner direction 17 Nov.
-8. **Label any persona speech as "persona voice".** Never make it a verbatim log line, and never put words in a real human's mouth.
-   *Why:* invented quotes were the mistake Theo caught in the day-5 pack.
-   *Source:* Theo PR #48.
+7. **Write no public statement about a real human that Arsany or the tester did not do on record.** No invented words, quotes, reactions, pronouns, feelings or private life. Use role names and "they". Label any persona speech as "persona voice", never as a verbatim log line.
+   *Why:* hard rule from the owner; invented quotes were the mistake caught in the day-5 pack.
+   *Source:* TEAM.md §5; Theo PR #48 (quote); Theo C6 and Ines QA on 17 Nov pack; owner direction 17 Nov.
+8. **Public posts describe vision and progress in plain language; development status never blocks the story.** Say where the product is going and what the team has done. Keep the honest status in the "For engineers" block and the claim-check.
+   *Why:* the owner wants confident, forward-looking posts; a status list reads as a dead end to a public audience.
+   *Source:* Arsany via Nora, 20 Dec 2026 (content pack course correction); `showcase/content/2026-12-20/posts.md`.
 
 ### B. Evidence and claim-checks
 
-9. **Build a claim-check row before the text.** Every number, date, name and status gets a row: claim, type (measured / calculated / simulated / estimated / decision), source (CI run, QA comment id, file, Agent Log date), as-of time. No row, no sentence.
-   *Why:* unsourced sentences are caught late; the check-first order caught most S3 corrections.
-   *Source:* brand kit §6b; PR #33 reviews; #131 C1–C8.
+9. **Build a claim-check row before the text.** Every number, date, name and status gets a row: claim, type (measured / calculated / simulated / estimated / decision), source (CI run, QA comment id, file, Agent Log date), as-of time. No row, no sentence. Cite the exact comment or run that says the thing; a neighbouring one can carry the wrong verdict.
+   *Why:* unsourced sentences are caught late; the check-first order caught most S3 corrections; a wrong neighbour cites the wrong verdict.
+   *Source:* brand kit §6b; PR #33 reviews; #131 C1–C8; Theo's review of PR #40.
 10. **Take numbers from the CI run or the QA comment, never from a PR body or a doc.** Cite the run number or comment id. When sources differ, the measured run wins and the difference is noted in the claim-check.
     *Why:* PR body and docs said 67 + 62 mutants; the CI run said 66 + 61 (0 survived).
     *Source:* 19 Nov report, #138 CI run 7002274114; Poppy 19 Nov claim-check S1.
-11. **Say "merged", "on main" or "live" only after `git merge-base --is-ancestor <sha> origin/main` succeeds.** A PR's branch can absorb a fix that never reaches main.
-    *Why:* #117 went into the #114 branch after #114 landed, so it never reached main; the same happened to the 4.B2c path guard (#134).
-    *Source:* 19 Nov report (Lead lesson).
+11. **Say "merged", "on main" or "live" only after `git merge-base --is-ancestor <sha> origin/main` succeeds.** A PR's branch can absorb a fix that never reaches main. Read public facts with `git show origin/main:<path>`, not from a local branch that may be ahead.
+    *Why:* #117 went into the #114 branch after #114 landed, so it never reached main; the same happened to the 4.B2c path guard (#134); a local copy can carry edits that are not merged.
+    *Source:* 19 Nov report (Lead lesson); `git show origin/main:` check, 5 Dec 2026.
 12. **A release is not evidence of files. Check the release's assets list and its workflow run before writing "released with files" or "downloadable".**
     *Check:* `gh api repos/nilwerk/nilwerk-lab/releases/tags/<tag> --jq '.assets | length'` must print a number above 0 before any "with files" wording.
     *Why:* v1.0.0 showed 0 assets, and the job that attached them had failed on 2 Dec.
@@ -55,22 +55,22 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 13. **Check the PR state before any fix round.** If the PR already merged, the fix goes into a new PR, and the post text says which version is live.
     *Why:* #127 merged before Poppy's fixes went in, so the fixes missed main.
     *Source:* 19 Nov report.
-14. **Date every state claim and recount on the day of posting.** "Not built", "not run", "open", "on main" and every count carry an "as of <date, time Berlin>" label, and are re-read against current main and CI before a post is approved.
-    *Why:* CI status and counts move within a day; "not built for the target" went stale after #120, and stale claims are the most common S3 correction.
-    *Source:* Theo C4/C8 on PR #127; PR #40; 18 Nov as-of fix (8990e82); 19 Nov lesson.
+14. **Date every state claim and recount on the day of posting.** "Not built", "not run", "open", "on main" and every count carry an "as of <date, time Berlin>" label, and are re-read against current main and CI before a post is approved. Use "snapshot" for any card with an as-of time, quote the rounded value with its exact one, never reuse an old simulated figure once a newer calculation exists, and grep for "PR open" / "PR offen" before a post.
+    *Why:* CI status and counts move within a day; "not built for the target" went stale after #120, and stale claims are the most common S3 correction; "PR open" went out as of 8 Nov in the Agent Diary.
+    *Source:* Theo C4/C8 on PR #127; PR #40; 18 Nov as-of fix (8990e82); 19 Nov lesson; grep of `showcase/content/diary/posts.md`, 5 Dec 2026.
 15. **Before writing "not compiled", "not built" or "not run", search the CI jobs on the head and on the release tag, and cite the run.**
     *Check:* `gh api repos/nilwerk/nilwerk-lab/actions/runs/<run>/jobs --jq '.jobs[] | "\(.name) \(.conclusion)"'` on the head run and the tag run; a success on the build job means "not compiled" is wrong.
     *Why:* a checklist said "not compiled here" while the firmware build had passed on cf8b7bc.
     *Source:* PR #290 Ines finding 2 (run 46978652745, job "Firmware (v1 image)", success); 3 Dec report lesson.
-16. **Use "snapshot" for any card with an as-of time; quote the rounded value with its exact one.** Example: "7.13 mm, rounded to 7.2".
-    *Why:* "live" overstated a point-in-time read.
-    *Source:* Theo's review of PR #40.
+16. **Label every future feature "planned", never "built" or "live".** Vision posts may describe what the product will do, but each such line carries the word "planned" or "next", and no feature is shown as working until a deploy or test artifact exists.
+    *Why:* a confident vision post must never read as a shipped feature; readers take unlabelled future tense as fact.
+    *Source:* brand kit §5 and §6b.2; `roles/pr-social.md`; Arsany via Nora, 20 Dec 2026.
 17. **When sources conflict, the latest primary source wins, and the conflict goes in the claim-check.** Gate and waiver claims: check the Quality Gates tab and the latest Needs Arsany answer, not the morning report. Build and test numbers: the latest CI run or QA comment. Cite the row or comment that says the thing.
     *Why:* the 2 Dec report called the live TLS check a v1 gate, while the gate tab waived it under A-182; the 3 Dec draft followed the morning state and QA found it contradicted.
     *Source:* PR #290 Theo (blocking 2, item 5) and Ines finding 1 (3 Dec); Ines on #121; 19 Nov claim-check; 3 Dec report lesson.
-18. **Cite the comment that says the thing.** A claim-check cell names the exact comment or run, not a neighbouring one.
-    *Why:* a wrong neighbour cites the wrong verdict.
-    *Source:* Theo's review of PR #40.
+18. **No hardware claims before a real test.** Never write "works on a board", "tested on hardware", "flashed" or "measured on the device" until a bench artifact exists. Say "nothing has run on a board yet" where the reader would otherwise assume it.
+    *Why:* no bench run has passed yet; a hardware word in a post is the most costly error we can make.
+    *Source:* TEAM.md §5 ("never invent results"); brand kit §6b.3; S4 bench status (27 Nov report).
 19. **Write what is not verified in the caption itself**, not in a comment: "not run on hardware", "tests on a PC only", "no board, no real Bluetooth handshake".
     *Why:* readers see the caveat only where they read the claim.
     *Source:* brand kit §6b.3; 18 Nov C22 caption.
@@ -86,9 +86,9 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 23. **Time numbers come in two labelled kinds.** Agent minutes are measured: quote them from the Agent Log or the harness, and say what is excluded. Human-equivalent hours are always "about N h (estimated)", never a ratio like "X times faster".
     *Why:* avoids a false speed claim; the agents' own clocks read short.
     *Source:* TEAM.md §10; 19 Nov report note.
-24. **Never repeat an old simulated figure once a newer calculation exists.** Check the figure against the latest calc before reuse.
-    *Why:* the old figure is outdated.
-    *Source:* Theo's review of PR #40.
+24. **No company names in our posts, and no references to other companies beyond the brand kit's rules.** A study of another company informs tone and structure only; it is never named in a post.
+    *Why:* a comparison or a mention reads as an endorsement or a claim about someone else; the public text is about us.
+    *Source:* Arsany via Nora, 20 Dec 2026; `roles/pr-social.md` (no logos of other companies, rule 49).
 25. **Check canon facts against the daily reports before reuse.** The origin story comes only from `showcase/stories/origin/README.md`.
     *Why:* one canon keeps posts consistent; canon and reports can differ.
     *Source:* origin pack 5 Nov; Theo PR #40.
@@ -209,9 +209,6 @@ Living skill file for this role (TEAM.md §8). Rules are short and imperative, m
 59. **Cite the full repo path in every claim-check row.** A short path such as `cloud/DUPLICATE-4.B2.md` does not resolve from the repo root when the file sits under a project folder; write `projects/plant-monitor/cloud/DUPLICATE-4.B2.md`. Check each path with `ls` or `git ls-files` before the row is ticked.
     *Why:* a reader who follows a short path finds nothing and cannot check the claim.
     *Source:* claim-check rows 18 and 35, `diary_data.py` and `company/calendar.md` row 14 fixed 5 Dec 2026 (path check).
-60. **Before any post, grep for "PR open", "pull request open" and "PR offen" in the text and the status badges, and re-check each hit against the current PR state.** Every hit gets an "as of" date or is changed to the current state.
-    *Why:* the Agent Diary carried "PR open" as of 8 Nov in several places; a PR that merged later would have gone out as open.
-    *Source:* grep of `showcase/content/diary/posts.md` and `diary_data.py`, 5 Dec 2026; rule 14.
-61. **Read public facts from `origin/main` with `git show origin/main:<path>` when the local branch is ahead of or differs from it.** The local copy can carry edits that are not merged, and a claim checked against it may not be true on main.
-    *Why:* the claim would describe a state readers cannot see yet.
-    *Source:* `git show origin/main:projects/plant-monitor/cloud/DUPLICATE-4.B2.md` check, 5 Dec 2026; rule 11.
+60. **Study references for tone and structure, never copy them.** Reviewing how established brands present themselves (advertising, product showcase, team, community, posting rhythm) is allowed. Copy no text, images, colours or branding, and name no reference company in a post. Record only the idea taken, in the draft's plan notes.
+    *Why:* good tone and structure travel; wording, look and brand do not, and copying them is a claim-and-IP risk (UWG §5, copyright).
+    *Source:* Arsany via Nora, 20 Dec 2026 (reference review); rule 49 (own visuals and text only).
