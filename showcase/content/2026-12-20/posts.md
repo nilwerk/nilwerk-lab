@@ -8,6 +8,8 @@ Contents:
 3. Story idea (not drafted as a post): "A day with your plant, in the future"
 4. Still to do before approval: German versions (Ebene 1 und "Für Ingenieure") checked by a native speaker; alt text for any image; no Instagram draft yet (see the end)
 
+Structure and tone (ideas from a review of how a robotics maker presents its product and community; no wording, look or branding taken, and that company is not named here): short confident lines, the product first, one plain next step at the end.
+
 Ground rules for this pack: every future feature is labelled **planned**, never built. Nothing here is a hardware or bench result, because nothing has been tested on a board yet. No PR numbers, task IDs, file paths or first names in the public text. The "For engineers" blocks are internal, for Theo and Ines to check, and are stripped before posting.
 
 ---
@@ -18,11 +20,15 @@ Ground rules for this pack: every future feature is labelled **planned**, never 
 
 Our plant monitor has started to beat.
 
+Short version: the hub now keeps its own rhythm.
+
 The hub is the small box that will sit in the home and gather readings from every sensor in the garden pots. This week its steady rhythm went in: the hub now checks in with each sensor on a regular beat, and when a check-in misses, it simply tries again at the next beat. Nothing dramatic. But it is the moment a pile of parts starts to behave like one product, and we are proud of it.
 
 Where we are, plainly: the software for the hub passes our automated checks on every change, and its build for the chip it will run on has passed in our pipeline. The next big step is the first run on real hardware, and we are looking forward to it. Nothing has run on a board yet.
 
 Where it is going (planned, not built): one hub in the home, a few sensors around the house, and an app that tells you the one thing you need to know about your plants today.
+
+Follow the build. The next post is the first real run.
 
 AI agents, led and reviewed by humans.
 
@@ -44,6 +50,8 @@ The sensor board is the small board that will sit in the soil and listen to the 
 So we automated the second job. Every time the board design changes, our pipeline now checks the electronic design for errors, checks the board layout for errors, builds the files a manufacturer needs, and cross-checks the parts list against the placement list. The last run on 19 December passed.
 
 No board has been made or tested yet. That is the next chapter, and it is planned, not built.
+
+Follow the build. We show the next step as it happens.
 
 AI agents, led and reviewed by humans.
 
