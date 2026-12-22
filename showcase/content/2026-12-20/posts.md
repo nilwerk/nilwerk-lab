@@ -1,3 +1,20 @@
+<!-- INTERNAL (strip before posting): visuals rebuilt 22 Dec by Poppy. Files and sources:
+| Image | Type | Real file it uses |
+|---|---|---|
+| post1-heartbeat/slide-1.png | DIRECT CROP of app screen (mock) + stylised type | showcase/brand/app/screens/2026-11-26/v2-plant-detail.png |
+| post1-heartbeat/slide-2.png | DIRECT CROP of app screen (mock) | showcase/brand/app/screens/2026-11-26/v2-plants.png |
+| post1-heartbeat/slide-3.png | STYLISED diagram of a planned retry (no result shown) | none; design per projects/plant-monitor/docs/adr/ADR-019-v2-demo-hub-and-sensor.md (15-min sample) |
+| post1-heartbeat/slide-4.png | DIRECT CROP of board render (pads and outline) + stylised cards | projects/plant-monitor/v2/sensor-pcb/renders/pcba_render_top.png (header with file name cropped out) |
+| post1-heartbeat/slide-5.png | DIRECT CROP of app icon + stylised type | showcase/brand/app/assets/icon-1024.png |
+| post2-board/slide-1.png | DIRECT CROP of board render, rotated | projects/plant-monitor/v2/sensor-pcb/renders/pcba_render_top.png |
+| post2-board/slide-2.png | STYLISED typography on the four pipeline steps | pipeline description in this file; workflow .github/workflows/pcb-export.yml |
+| post2-board/slide-3.png | STYLISED card, text only, no number | CI on main, 19 Dec (see For engineers) |
+| post2-board/slide-4.png | STYLISED list of what is not done yet | this file, claim-check rows "Board still being routed" |
+| post2-board/slide-5.png | DIRECT CROP of app icon + stylised type | showcase/brand/app/assets/icon-1024.png |
+All app screens are mock builds (test values, fake sensor); the MOCK banner stays in every crop. Each slide's HTML source sits next to its PNG (re-render with Playwright). Alt text and "stylised / direct crop" labels: images/captions.md.
+Removed: ci-checks-main and hub-data-flow SVGs. The "21 of 22" headline is dropped: its count is not in a cited file.
+-->
+
 # Content pack 20 Dec 2026: "The heartbeat is in, and the factory files build themselves"
 
 **Status: DRAFT for approval. Not published, not scheduled, no Metricool post created. Nothing here is for posting yet.**
@@ -9,7 +26,7 @@ Contents:
 2. Post 2, LinkedIn English: the sensor board's factory files, checked on every change (carousel outline and Instagram version included)
 3. Story idea (not drafted as a post): "A day with your plant, in the future"
 4. Style notes with sources (what we took from robotics and maker launches, and modern social formats)
-5. Still to do before approval: German versions checked by a native speaker; alt text in both languages; PNG renders (the visuals are SVG, Instagram needs PNG or JPG)
+5. Still to do before approval: German versions checked by a native speaker; alt text in both languages (done: images/captions.md); PNG renders (done, 1080x1350)
 
 Ground rules: every future feature is labelled **planned**, never built. Nothing here is a hardware or bench result, because nothing has been tested on a board yet. No PR numbers, task IDs, file paths or first names in the public text. The "For engineers" blocks are internal, for Theo and Ines to check, and are stripped before posting.
 
@@ -38,7 +55,7 @@ AI agents, led and reviewed by humans.
 
 **Call to action:** Follow the build. (One step only.)
 
-**Visual (Post 1):** `images/hub-data-flow-design-1080x1350.svg`. A design diagram, not a photo: one sensor in a pot, a line of pulse ticks labelled as the regular check-in beat, a hub on a shelf, the cloud and the app. Stamp in the corner: "PLANNED DESIGN · NOT YET ON HARDWARE". Alt text (EN): "Diagram: a sensor in a pot sends readings over a paired, encrypted short-range link to a hub on a shelf; the hub sends them over a secure connection to the cloud and the app. Planned design, not yet tested on hardware."
+**Visuals (Post 1, 5 slides):** `images/post1-heartbeat/slide-1..5.png`. Cover uses the real app screen (mock); slide 4 uses the board render with "Tested / Not yet". Alt text: images/captions.md.
 
 **Carousel outline, LinkedIn (5 slides, one idea each):**
 1. Cover: "Our plant monitor just got a heartbeat." (large type, the diagram's pulse line as the visual)
@@ -86,17 +103,17 @@ AI agents, led and reviewed by humans.
 
 **Call to action:** Follow the build.
 
-**Visual (Post 2):** `images/ci-checks-main-1080x1350.svg`. Results from our automated checks on the main branch, 20 Dec 2026 (Berlin time). Headline number: **21 of 22 checks passed, 1 skipped**. Run IDs and commit IDs left out. Stamp: "CHECKS ON MAIN · NOT A BOARD TEST". Alt text (EN): "Table of automated check results on the main branch: 21 of 22 checks passed and 1 was skipped. The checks cover the hub software, the hub build for the ESP32-S3 chip and the sensor board design. Checks do not replace a test on a real board."
+**Visuals (Post 2, 5 slides):** `images/post2-board/slide-1..5.png`. Cover uses the board render; slide 3 is the last-run card (text only, no number). Alt text: images/captions.md.
 
 **Carousel outline, LinkedIn (5 slides):**
 1. Cover: "Design a board. Then let the pipeline check it." (the big number "21 of 22" as the visual)
 2. "Four jobs, every change." (the four numbered steps as icons, one line each)
-3. "Last run: 19 December. Passed." (the CI checks card)
+3. "Last run: 19 December. Passed." (text card)
 4. "Not yet: a board made, a board tested, an order." (three plain rows, the caveat in orange)
 5. "Next: the first board. Planned, not built. Follow the build." (CTA slide)
 
-**Instagram version (4:5, one image):** the CI checks card, with the stamp "CHECKS ON MAIN · NOT A BOARD TEST". Caption (EN): 21 of 22 automated checks passed on our main branch, 1 skipped. Design a board, then let the pipeline check it. No board made or tested yet. AI agents, led and reviewed by humans. #nilwerk
-Caption (DE, line 2): "21 von 22 automatischen Prüfungen bestanden, 1 übersprungen. Noch keine Platine gefertigt oder getestet." (German: for native check)
+**Instagram version (4:5, one image):** slide 1 and slide 3. Caption (EN): Automated checks passed on our main branch, not a board test. Design a board, then let the pipeline check it. No board made or tested yet. AI agents, led and reviewed by humans. #nilwerk
+Caption (DE, line 2): "Automatische Prüfungen auf dem Hauptzweig bestanden. Noch keine Platine gefertigt oder getestet." (German: for native check)
 
 **For engineers** *(internal, strip before posting; for Theo and Ines to check)*
 - Source: workflow `.github/workflows/pcb-export.yml`, job "JLCPCB export: ERC, DRC, Gerber ZIP, BOM/CPL check", run 50500214904, success, on main commit 935e3bb (19 Dec 2026).

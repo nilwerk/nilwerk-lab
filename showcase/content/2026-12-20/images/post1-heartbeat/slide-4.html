@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<title>Heartbeat, slide 4</title>
+<style>
+:root{--bg:#101317;--surface:#181c22;--ink:#ecebe7;--muted:#a2a7af;--line:#2a3038;--accent:#3fc79a;--accent-ink:#0c1512;--accent-soft:#16302a;--warn:#e58a4f}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{width:1080px;height:1350px;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;position:relative}
+.h{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-0.03em}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:24px;letter-spacing:.06em;text-transform:uppercase}
+.top{position:absolute;left:64px;right:64px;top:56px;display:flex;justify-content:space-between;align-items:center;z-index:5}
+.brand{display:flex;align-items:center;gap:16px;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:38px;letter-spacing:-0.03em}
+.brand img{width:60px;height:60px;border-radius:16px}
+.brand b{color:var(--accent);font-weight:700}
+.count{color:var(--muted)}
+.hook{position:absolute;left:60px;top:150px;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:230px;line-height:.85;letter-spacing:-0.05em;color:var(--accent);z-index:3}
+.head{position:absolute;left:64px;right:64px;top:430px;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:84px;line-height:1.02;letter-spacing:-0.03em;z-index:3}
+.body{position:absolute;left:64px;width:640px;top:800px;font-size:34px;line-height:1.38;color:var(--muted);z-index:3}
+.foot{position:absolute;left:64px;right:64px;bottom:56px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);z-index:5}
+.chip{display:inline-block;border:2px solid currentColor;border-radius:999px;padding:8px 18px;white-space:nowrap}
+.chip.a{color:var(--accent)} .chip.w{color:var(--warn)}
+.frame{position:absolute;border-radius:36px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.55);border:2px solid var(--line)}
+.frame img{display:block;width:100%;height:auto}
+.caption{position:absolute;color:var(--muted)}
+
+.phone{left:470px;top:640px;width:520px;transform:rotate(-6deg);z-index:2}
+.beat{position:absolute;left:64px;right:64px;top:930px;height:260px;z-index:3}
+.beat .lbl{position:absolute;top:0;left:0}
+.tick{position:absolute;width:6px;background:var(--accent);top:70px;height:120px;border-radius:3px}
+.tick.miss{background:none;border:4px dashed var(--warn);width:40px;left:-17px}
+</style></head><body>
+
+ <div class="top"><div class="brand"><img src="../../../../brand/app/assets/icon-1024.png" alt="">nil<b>werk</b></div><div class="mono count">4 / 5</div></div>
+ <div class="hook" style="font-size:200px">TESTED?</div>
+ <div class="head" style="top:460px;font-size:76px">Tested: the software and the chip build. Not yet: real hardware.</div>
+ <div style="position:absolute;left:64px;right:64px;top:720px;display:flex;gap:28px;z-index:3">
+   <div style="flex:1;background:var(--surface);border-radius:28px;padding:28px;border:2px solid var(--accent)">
+     <div class="mono" style="color:var(--accent)">Tested</div>
+     <div style="font-size:34px;margin-top:18px;line-height:1.35">Software checks pass on every change.</div>
+     <div style="font-size:34px;margin-top:14px;line-height:1.35">The chip build passes in our pipeline.</div>
+   </div>
+   <div style="flex:1;background:var(--surface);border-radius:28px;padding:28px;border:2px solid var(--warn)">
+     <div class="mono" style="color:var(--warn)">Not yet</div>
+     <div style="font-size:34px;margin-top:18px;line-height:1.35">Not run on a board.</div>
+     <div style="font-size:34px;margin-top:14px;line-height:1.35">No sensor read by the device yet.</div>
+   </div>
+ </div>
+ <div class="frame" style="left:600px;top:1000px;width:416px;height:300px;transform:rotate(3deg);z-index:2;background:#fff"><img src="../../../../../projects/plant-monitor/v2/sensor-pcb/renders/pcba_render_top.png" alt="" style="margin-top:-60px;width:416px;clip-path:inset(6% 0 0 0)"></div>
+ <div class="foot" style="z-index:6"><span class="chip w">Render, not a photo</span><span></span></div>
+</body></html>
