@@ -39,7 +39,7 @@ Test types: **host** = runs on a computer, no hardware. **bench** = a person wit
 - Pass: after a hub power cycle, the sensor is online again within 2 min with no new pairing.
 - Fail: the sensor has to be paired again.
 
-**AC-04 Hub shows readings on the OLED** (bench) · Req: none in repo for the OLED screen (FR-D01 covers the five values in reports, not the display) · Needs Arsany item (open) (A-252): which requirement ID covers the OLED display
+**AC-04 Hub shows readings on the OLED** (bench) · Req: FR-D11 (V2 OLED display, `tests/acceptance-matrix.md`)
 - Pass: the OLED shows soil moisture (%), light and temperature (°C), each with "updated x s ago" [7.9: mismatch M4 and M5, expected to fail on `main`: no OLED screen output and no "updated" text exist. The `[oled] <row>: <text>` serial lines do not count as a PASS]. The values match the sensor's serial log for the same sequence number (`seq`). Temperature may differ by at most 1 °C [proposed].
 - Fail: a value is blank, or shows 0 where the sensor sent a reading, or differs from the serial log beyond the tolerance.
 
@@ -69,7 +69,7 @@ Test types: **host** = runs on a computer, no hardware. **bench** = a person wit
 - Pass: a premium test account sees the premium view, and its latest value matches the OLED. A free test account sees no premium data.
 - Fail: a free account sees premium data (stop and tell Arsany at once), or the premium view is empty while the cloud has rows.
 
-**AC-12 Rule-based forecast on the hub** (host) · Req: none in repo for the rule-based forecast (ADR-019 line 21: "No ML model runs in the demo (A-195). FR-E01 to FR-E04 are not built for V2."; the ML requirement is FR-E01 "Thirst forecast on device", acceptance-matrix.md line 39) · Needs Arsany item (open) (A-253): which requirement ID covers the rule-based forecast
+**AC-12 Rule-based forecast on the hub** (host) · Req: FR-E05 (V2 rule-based forecast, `tests/acceptance-matrix.md`; ADR-019 line 21: "No ML model runs in the demo (A-195). FR-E01 to FR-E04 are not built for V2.")
 - Pass: each rule in the 7.4 rule list gives the expected output for a fixture written by hand (not produced by the code under test).
 - Fail: any rule gives a different output.
 
