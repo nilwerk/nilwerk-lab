@@ -1,43 +1,34 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=1080">
-<title>Board, slide 1</title>
-<style>
-:root{--bg:#101317;--surface:#181c22;--ink:#ecebe7;--muted:#a2a7af;--line:#2a3038;--accent:#3fc79a;--accent-ink:#0c1512;--accent-soft:#16302a;--warn:#e58a4f}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){}}
-*{box-sizing:border-box}
-html,body{margin:0;padding:0}
-body{width:1080px;height:1350px;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;position:relative}
-.h{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-0.03em}
-.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:24px;letter-spacing:.06em;text-transform:uppercase}
-.top{position:absolute;left:64px;right:64px;top:56px;display:flex;justify-content:space-between;align-items:center;z-index:5}
-.brand{display:flex;align-items:center;gap:16px;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:38px;letter-spacing:-0.03em}
-.brand img{width:60px;height:60px;border-radius:16px}
-.brand b{color:var(--accent);font-weight:700}
-.count{color:var(--muted)}
-.hook{position:absolute;left:60px;top:150px;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:230px;line-height:.85;letter-spacing:-0.05em;color:var(--accent);z-index:3}
-.head{position:absolute;left:64px;right:64px;top:430px;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:84px;line-height:1.02;letter-spacing:-0.03em;z-index:3}
-.body{position:absolute;left:64px;width:640px;top:800px;font-size:34px;line-height:1.38;color:var(--muted);z-index:3}
-.foot{position:absolute;left:64px;right:64px;bottom:56px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);z-index:5}
-.chip{display:inline-block;border:2px solid currentColor;border-radius:999px;padding:8px 18px;white-space:nowrap}
-.chip.a{color:var(--accent)} .chip.w{color:var(--warn)}
-.frame{position:absolute;border-radius:36px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.55);border:2px solid var(--line)}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1080"><title>Slide 1</title><style>
+@font-face{font-family:"Space Grotesk";src:url("../../../../brand/web/fonts/space-grotesk-latin-700-normal.woff2") format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"Inter";src:url("../../../../brand/web/fonts/inter-latin-400-normal.woff2") format("woff2");font-weight:400;font-display:block}
+@font-face{font-family:"Inter";src:url("../../../../brand/web/fonts/inter-latin-600-normal.woff2") format("woff2");font-weight:600;font-display:block}
+@font-face{font-family:"JetBrains Mono";src:url("../../../../brand/web/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");font-weight:400;font-display:block}
+@font-face{font-family:"JetBrains Mono";src:url("../../../../brand/web/fonts/jetbrains-mono-latin-600-normal.woff2") format("woff2");font-weight:600;font-display:block}
+:root{--nw-bg:#f6f4ef;--nw-surface:#ffffff;--nw-ink:#15181d;--nw-muted:#5b616b;--nw-line:#e2ded5;--nw-accent:#0f7a5c;--nw-accent-ink:#ffffff;--nw-accent-soft:#e3f2ec;--nw-warn:#b4541a;--nw-trace:#c9c2b3}
+.dark{--nw-bg:#101317;--nw-surface:#181c22;--nw-ink:#ecebe7;--nw-muted:#a2a7af;--nw-line:#2a3038;--nw-accent:#3fc79a;--nw-accent-ink:#0c1512;--nw-accent-soft:#16302a;--nw-warn:#e58a4f;--nw-trace:#2f363f}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{width:1080px;height:1350px;background:var(--nw-bg);color:var(--nw-ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;position:relative}
+.disp{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-0.03em}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:24px;letter-spacing:.04em;text-transform:uppercase}
+.acc{color:var(--nw-accent)} .wrn{color:var(--nw-warn)} .mut{color:var(--nw-muted)}
+.top{position:absolute;left:72px;right:72px;top:64px;display:flex;justify-content:space-between;align-items:center;z-index:5}
+.brand{display:flex;align-items:center;gap:16px;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:40px;letter-spacing:-0.03em}
+.brand img{width:64px;height:64px}
+.brand b{color:var(--nw-accent);font-weight:700}
+.head{position:absolute;left:72px;right:72px;top:250px;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:88px;line-height:1.02;letter-spacing:-0.03em;z-index:3}
+.body{position:absolute;left:72px;right:72px;font-size:34px;line-height:1.38;color:var(--nw-muted);z-index:3}
+.foot{position:absolute;left:72px;right:72px;bottom:64px;display:flex;justify-content:space-between;align-items:center;gap:16px;z-index:5}
+.chip{display:inline-block;border:2px solid currentColor;border-radius:999px;padding:8px 18px;white-space:nowrap;font-family:"JetBrains Mono",monospace;font-size:24px;text-transform:uppercase;letter-spacing:.04em}
+.eng{position:absolute;left:72px;right:72px;z-index:4;background:var(--nw-surface);border:2px dashed var(--nw-line);border-radius:28px;padding:28px 36px}
+.eng .mono{color:var(--nw-muted);margin-bottom:12px;font-size:22px}
+.eng p{margin:0;font-size:30px;line-height:1.35}
+.frame{position:absolute;border-radius:36px;overflow:hidden;background:var(--nw-surface);border:2px solid var(--nw-line);box-shadow:0 30px 70px rgba(21,24,29,.12);z-index:2}
 .frame img{display:block;width:100%;height:auto}
-.caption{position:absolute;color:var(--muted)}
+.card{position:absolute;background:var(--nw-surface);border-radius:28px;padding:32px;z-index:3}
+</style></head><body class="">
+<div class="top"><div class="brand"><img src="../../../../brand/logo/nilwerk-mark.svg" alt="">nil<b>werk</b></div><div class="mono mut">1 / 5</div></div>
 
-.phone{left:470px;top:640px;width:520px;transform:rotate(-6deg);z-index:2}
-.beat{position:absolute;left:64px;right:64px;top:930px;height:260px;z-index:3}
-.beat .lbl{position:absolute;top:0;left:0}
-.tick{position:absolute;width:6px;background:var(--accent);top:70px;height:120px;border-radius:3px}
-.tick.miss{background:none;border:4px dashed var(--warn);width:40px;left:-17px}
-
-.steps{position:absolute;left:64px;right:64px;top:760px;z-index:3;font-size:36px;line-height:1.3}
-.steps div{display:flex;gap:24px;margin-bottom:26px}
-.steps i{font-style:normal;font-family:"Space Grotesk",sans-serif;font-weight:700;color:var(--accent);width:56px;flex:none}
-</style></head><body>
-
- <div class="top"><div class="brand"><img src="../../../../brand/app/assets/icon-1024.png" alt="">nil<b>werk</b></div><div class="mono count">1 / 5</div></div>
- <div class="hook" style="font-size:186px">CHECKED</div>
- <div class="head" style="top:400px;font-size:80px">Design a board. Then let the pipeline check it.</div>
- <div class="frame" style="left:330px;top:720px;width:560px;transform:rotate(-8deg);z-index:2;border-radius:28px;background:#fff"><img src="../../../../../projects/plant-monitor/v2/sensor-pcb/renders/pcba_render_top.png" alt="Render of 14 December 2026, pads and outline, not a photo; board still being routed" style="clip-path:inset(6% 0 0 0)"></div>
- <div style="position:absolute;left:64px;top:600px;z-index:6;display:flex;gap:16px;flex-wrap:wrap"><span class="chip w">Render of 14 Dec 2026 · pads and outline · not a photo</span><span class="chip w">Board still being routed</span></div>
-</body></html>
+<div class="head">Design a board. Then let the pipeline <span class="acc">check it.</span></div>
+<div class="frame" style="left:330px;top:720px;width:560px;transform:rotate(-7deg);background:#fff"><img src="../../../../../projects/plant-monitor/v2/sensor-pcb/renders/pcba_render_top.png" alt="" style="clip-path:inset(6% 0 0 0)"></div>
+<div style="position:absolute;left:72px;top:1060px;z-index:6;display:flex;gap:14px;flex-direction:column;align-items:flex-start">
+  <span class="chip wrn">Render of 14 Dec 2026 · not a photo</span><span class="chip wrn">Board still being routed</span></div></body></html>

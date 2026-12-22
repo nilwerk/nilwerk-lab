@@ -1,18 +1,19 @@
-<!-- INTERNAL (strip before posting): visuals rebuilt 22 Dec by Poppy. Files and sources:
+<!-- INTERNAL (strip before posting): visuals rebuilt 22 Dec by Poppy on the brand kit (showcase/brand/brand-kit.md, a PROPOSAL pending Arsany's approval).
+Fonts: Space Grotesk 700, Inter 400/600, JetBrains Mono 400/600, self-hosted woff2 from showcase/brand/web/fonts/ (SIL OFL 1.1, per that folder's README). Logo: showcase/brand/logo/nilwerk-mark.svg. Colours: kit tokens (light paper; dark variant on the CTA slides only).
 | Image | Type | Real file it uses |
 |---|---|---|
-| post1-heartbeat/slide-1.png | DIRECT CROP of app screen (mock) + stylised type | showcase/brand/app/screens/2026-11-26/v2-plant-detail.png |
-| post1-heartbeat/slide-2.png | DIRECT CROP of app screen (mock) | showcase/brand/app/screens/2026-11-26/v2-plants.png |
-| post1-heartbeat/slide-3.png | STYLISED diagram of a planned retry (no result shown) | none; design per projects/plant-monitor/docs/adr/ADR-019-v2-demo-hub-and-sensor.md (15-min sample) |
-| post1-heartbeat/slide-4.png | DIRECT CROP of board render (pads and outline) + stylised cards | projects/plant-monitor/v2/sensor-pcb/renders/pcba_render_top.png (header with file name cropped out) |
-| post1-heartbeat/slide-5.png | DIRECT CROP of app icon + stylised type | showcase/brand/app/assets/icon-1024.png |
-| post2-board/slide-1.png | DIRECT CROP of board render, rotated | projects/plant-monitor/v2/sensor-pcb/renders/pcba_render_top.png |
-| post2-board/slide-2.png | STYLISED typography on the four pipeline steps | pipeline description in this file; workflow .github/workflows/pcb-export.yml |
-| post2-board/slide-3.png | STYLISED card, text only, no number | CI on main, 19 Dec (see For engineers) |
-| post2-board/slide-4.png | STYLISED list of what is not done yet | this file, claim-check rows "Board still being routed" |
-| post2-board/slide-5.png | DIRECT CROP of app icon + stylised type | showcase/brand/app/assets/icon-1024.png |
-All app screens are mock builds (test values, fake sensor); the MOCK banner stays in every crop. Each slide's HTML source sits next to its PNG (re-render with Playwright). Alt text and "stylised / direct crop" labels: images/captions.md.
-Removed: ci-checks-main and hub-data-flow SVGs. The "21 of 22" headline is dropped: its count is not in a cited file.
+| post1-heartbeat/slide-1 | DIRECT CROP app screen (mock) + STYLISED type | showcase/brand/app/screens/2026-11-26/v2-plant-detail.png |
+| post1-heartbeat/slide-2 | DIRECT CROP app screen (mock) + STYLISED engineers block | showcase/brand/app/screens/2026-11-26/v2-plants.png |
+| post1-heartbeat/slide-3 | STYLISED diagram of a planned retry | design: projects/plant-monitor/docs/adr/ADR-019-v2-demo-hub-and-sensor.md |
+| post1-heartbeat/slide-4 | DIRECT CROP board render + STYLISED cards | projects/plant-monitor/v2/sensor-pcb/renders/pcba_render_top.png (file-name header cropped out) |
+| post1-heartbeat/slide-5 | STYLISED, real logo mark | showcase/brand/logo/nilwerk-mark.svg |
+| post2-board/slide-1 | DIRECT CROP board render, rotated | projects/plant-monitor/v2/sensor-pcb/renders/pcba_render_top.png |
+| post2-board/slide-2 | STYLISED steps + engineers block | pipeline description in this file; .github/workflows/pcb-export.yml |
+| post2-board/slide-3 | STYLISED card, text only | CI on main, 19 Dec (For engineers) |
+| post2-board/slide-4 | STYLISED list | this file, claim-check "Board still being routed" |
+| post2-board/slide-5 | STYLISED, real logo mark | showcase/brand/logo/nilwerk-mark.svg |
+Mock notice: all app screens are mock builds; the MOCK banner stays in every crop. Each slide's HTML source is next to its PNG. Alt text: images/captions.md.
+Removed: the two SVG visuals. The "21 of 22" count is not in a cited file and is not shown.
 -->
 
 # Content pack 20 Dec 2026: "The heartbeat is in, and the factory files build themselves"
