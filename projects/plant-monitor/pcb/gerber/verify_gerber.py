@@ -5,7 +5,7 @@ Parser: gerbonara 1.5.0 (pure Python, not KiCad) reads every Gerber and Excellon
 Expected values come from the .kicad_pcb files, read with a small S-expression reader in this file.
 Usage (scratch venv, outside the repo):
   <venv>/bin/python -I verify_gerber.py <gerber-dir> <pcb-dir>
-  <gerber-dir>: this folder (reads the two zips and gerber/panel/plant-monitor-panel.kicad_pcb)
+  <gerber-dir>: the output folder ($O) (reads the two zips and <gerber-dir>/panel/plant-monitor-panel.kicad_pcb)
   <pcb-dir>:    the folder holding plant-monitor.kicad_pcb
 KiCad writes y downwards; the Gerber and Excellon files carry y with the opposite sign, and this file applies it.
 Exit 1 on any FAIL. Emil (PCB Designer).
