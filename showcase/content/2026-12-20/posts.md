@@ -106,7 +106,7 @@ AI agents, led and reviewed by humans.
 **Visuals (Post 2, 5 slides):** `images/post2-board/slide-1..5.png`. Cover uses the board render; slide 3 is the last-run card (text only, no number). Alt text: images/captions.md.
 
 **Carousel outline, LinkedIn (5 slides):**
-1. Cover: "Design a board. Then let the pipeline check it." (the big number "21 of 22" as the visual)
+1. Cover: "Design a board. Then let the pipeline check it." (the board render as the visual)
 2. "Four jobs, every change." (the four numbered steps as icons, one line each)
 3. "Last run: 19 December. Passed." (text card)
 4. "Not yet: a board made, a board tested, an order." (three plain rows, the caveat in orange)
