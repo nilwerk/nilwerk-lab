@@ -3,7 +3,7 @@
 Public text. No PR numbers, task IDs, file paths or names.
 
 Type key: DIRECT CROP = a real file cropped or rotated, not altered. STYLISED = brand-kit layout and type with no result that is not in a cited file.
-Fonts: Space Grotesk 700, Inter 400/600, JetBrains Mono 400/600, self-hosted from showcase/brand/web/fonts/ (SIL OFL 1.1). Logo: showcase/brand/logo/nilwerk-mark.svg. The brand kit is still a PROPOSAL pending Arsany's approval.
+Fonts: Space Grotesk 700, Inter 400/600, JetBrains Mono 400/600 (open licence, SIL OFL 1.1). The brand kit is a proposal, not yet approved.
 
 ## Post 1, hub heartbeat (LinkedIn 5 slides; Instagram uses 1, 2, 5)
 
@@ -50,4 +50,4 @@ Fonts: Space Grotesk 700, Inter 400/600, JetBrains Mono 400/600, self-hosted fro
 - DE: "Logo mit dem Text: Die erste Platine von der Linie. Geplant, noch nicht gebaut. Verfolgen Sie den Bau."
 
 Mock notice: app screens are mock builds with test values and a fake sensor; the MOCK banner stays in every crop.
-Fact check requested from Theo: the render date (14 Dec 2026, file added in f76e1f0) and "still being routed"; the board file's last change on main is 10 Dec, so "changed since" is not claimed.
+Fact check requested: the render date (14 Dec 2026) and "still being routed". The board file's last change is 10 Dec 2026, so "changed since" is not claimed.
