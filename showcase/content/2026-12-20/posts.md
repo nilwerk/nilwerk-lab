@@ -103,7 +103,7 @@ AI agents, led and reviewed by humans.
 
 **Call to action:** Follow the build.
 
-**Visuals (Post 2, 5 slides):** `images/post2-board/slide-1..5.png`. Cover uses the board render; slide 3 is the last-run card (text only, no number). Alt text: images/captions.md.
+**Visuals (Post 2, 5 slides):** `images/post2-board/slide-1..5.png`. Cover uses the board render, dated 14 December 2026 and labelled "board still being routed"; slide 3 is the last-run card (text only, no number). Alt text and caption: images/captions.md. Fact check requested from Theo on the render date and the routing status.
 
 **Carousel outline, LinkedIn (5 slides):**
 1. Cover: "Design a board. Then let the pipeline check it." (the board render as the visual)

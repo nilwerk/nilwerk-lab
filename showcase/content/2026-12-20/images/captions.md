@@ -29,8 +29,11 @@ Slide 5 (CTA). DIRECT CROP of the app icon, with stylised type.
 ## Post 2, sensor board checks (LinkedIn carousel, 5 slides; Instagram uses slides 1, 3, 5)
 
 Slide 1 (cover). DIRECT CROP of the board render (pads and outline, not a photo), rotated.
-- EN alt: "Tilted render of the sensor board top view, pads and outline only, not a photo. Headline: Design a board. Then let the pipeline check it."
-- DE alt: "Schräge Darstellung der Sensorplatine von oben, nur Pads und Umriss, kein Foto. Überschrift: Platine entwerfen. Dann lässt die Pipeline sie prüfen."
+- Caption (EN): "Render of 14 December 2026: pads and outline, not a photo. The board is still being routed."
+- Caption (DE): "Darstellung vom 14. Dezember 2026: Pads und Umriss, kein Foto. Die Platine wird noch geroutet."
+- EN alt: "Tilted render of the sensor board top view, dated 14 December 2026, pads and outline only, not a photo; the board is still being routed. Headline: Design a board. Then let the pipeline check it."
+- DE alt: "Schräge Darstellung der Sensorplatine von oben, vom 14. Dezember 2026, nur Pads und Umriss, kein Foto; die Platine wird noch geroutet. Überschrift: Platine entwerfen. Dann lässt die Pipeline sie prüfen."
+- Fact check (Theo): the render file was added 14 Dec 2026 (commit f76e1f0). The board file's last change on main is 10 Dec 2026, so "changed since" is not supported; the caption says "still being routed" only.
 
 Slide 2. STYLISED typography on the four steps from the pipeline description.
 - EN alt: "Four numbered steps on dark background: electrical check, layout check, draft manufacturing files, parts list cross-check."
