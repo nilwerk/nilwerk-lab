@@ -71,3 +71,9 @@ Committed 11 items on 23 Nov: 3 agent builds (4.A6, 4.B5, 5.1) and 8 others (4.A
 - **Name a retro day in the plan, not "next planning".** *Why:* the retro slipped in S2, S4, V2-1 and V2-2. *Source:* Sprints tab, 18 Dec.
 - **Verify a live deploy against the version the team recorded.** *Why:* the 19 Dec redeploy was recorded as v9; the live function answers v10 on 21 Dec. *Source:* Supabase get_edge_function, A-247 (Kai, 21 Dec).
 - **Filter big sheet reads with a script, not in the context.** *Why:* a full Needs Arsany read (215 KB) overflowed the context on 21 Dec; a saved-file filter took one call. *Source:* Lead run 21 Dec.
+
+## V2-3 retro (25 Dec 2026): sprint close on a public holiday
+- **Commit a sprint goal only to Arsany decisions that land inside the sprint.** *Why:* V2-3 ("prove the hub path live") depended on A-204 (parts receipt), A-218 (gate 7.11 date) and A-249 (JLCPCB form); none moved in the sprint, so Done stayed at 0 of 10. *Source:* Sprints tab V2-3; reports 21 to 24 Dec.
+- **Reconcile "In review" Plan rows against open PRs on every report, a few rows at a time.** *Why:* the Plan showed 42 "In review" rows while only 1 to 3 PRs were open; the reconciliation was deferred day by day. *Source:* 23 Dec report, Plan hygiene note.
+- **Put a holiday default in the plan the day the question is raised.** *Why:* A-257 (sprint end on 25 Dec) was still open on 24 Dec; the default (Lead only, no builder run) was applied on the day. *Source:* A-257, 24 Dec report.
+- **Overdue Needs Arsany rows (due 24 Dec) go in the push notification the same run.** *Why:* A-256 and A-258 were due the day before and were only repeated in reports. *Source:* A-256, A-258.
