@@ -27,6 +27,10 @@ Updated in the Friday retro PR; max ~60 rules. Never relaxes TEAM.md §5 hard ru
 
 - Before writing any builder brief, check origin/main and branch ancestry: the task is not already merged (`git merge-base --is-ancestor <sha> origin/main`), the base is main, and the Plan row matches the PR state. *Why:* two S4 briefs (4.A6b, 4.F7b) came from stale Plan rows, and both runs were no-ops. *Source:* S4 report 27 Nov.
 - Count a feature Done only after its deploy and a smoke test, and give each deploy its own Plan row with an approval ID. *Why:* S4 merged 11 items with 0 Done, and the cloud deploys waited on owner decisions (A-146, A-152). *Source:* S4 reports 26 and 27 Nov.
+- Reconcile "In review" Plan rows on every report: run `gh api repos/nilwerk/nilwerk-lab/pulls?state=open --jq '.[].number'`, record how many rows (N) you checked, and move each to Done or In progress, or name its open PR, in the same run. *Why:* the Plan showed 42 "In review" rows while only 1 to 3 PRs were open; deferred checks let rows drift. *Source:* report PR #404 (23 Dec, Plan hygiene note); Plan tab status counts.
+- Apply a written default the day a holiday or sprint-end question is raised, and mark it as a default in the Needs Arsany row. *Why:* A-257 left the 25 Dec sprint end open on 24 Dec; a written default can be overruled. *Source:* Needs Arsany A-257 (sheet row 265); report PR #405 (24 Dec).
+- Push every Needs Arsany row past its needed-by date to Arsany in the same run (TEAM.md §9; see also the Needs Arsany row rule above). *Why:* A-256 and A-258 were past their dates and only repeated in reports. *Source:* Needs Arsany A-256 and A-258 (sheet rows 264 and 266); report PR #405 (24 Dec).
+- Commit a sprint goal only to Arsany decisions that land inside the sprint. *Why:* V2-3 ("prove the hub path live") depended on A-204, A-218 and A-249; none moved, so 0 of 10 were Done. *Source:* Sprints tab row V2-3 (sheet row 9); report PR #406 (25 Dec).
 
 ## Sprint S1 planning accuracy
 Committed 20; Arsany/agent tasks reached In review quickly (agents: ~1–10 min per slice, own human estimates 1–15 h per slice). Human tasks (2.5, 2.8→draft, 2.9, 3.x) are the sprint risk, not agent work.
@@ -71,9 +75,3 @@ Committed 11 items on 23 Nov: 3 agent builds (4.A6, 4.B5, 5.1) and 8 others (4.A
 - **Name a retro day in the plan, not "next planning".** *Why:* the retro slipped in S2, S4, V2-1 and V2-2. *Source:* Sprints tab, 18 Dec.
 - **Verify a live deploy against the version the team recorded.** *Why:* the 19 Dec redeploy was recorded as v9; the live function answers v10 on 21 Dec. *Source:* Supabase get_edge_function, A-247 (Kai, 21 Dec).
 - **Filter big sheet reads with a script, not in the context.** *Why:* a full Needs Arsany read (215 KB) overflowed the context on 21 Dec; a saved-file filter took one call. *Source:* Lead run 21 Dec.
-
-## V2-3 retro (25 Dec 2026): sprint close on a public holiday
-- **Commit a sprint goal only to Arsany decisions that land inside the sprint.** *Why:* V2-3 ("prove the hub path live") depended on A-204 (parts receipt), A-218 (gate 7.11 date) and A-249 (JLCPCB form); none moved in the sprint, so Done stayed at 0 of 10. *Source:* Sprints tab V2-3; reports 21 to 24 Dec.
-- **Reconcile "In review" Plan rows against open PRs on every report: every row must name an open PR, or move to Done or In progress in the same run.** *Why:* the Plan showed 42 "In review" rows while only 1 to 3 PRs were open; deferred reconciliation let the rows drift. *Source:* 23 Dec report, Plan hygiene note.
-- **Apply a stated default on the day a holiday or sprint-end question is raised, and mark it as a default in the Needs row.** *Why:* an open calendar question with no default left the day unplanned; a default that is written down can be overruled. *Source:* Needs Arsany holiday item (A-257), 24 Dec report.
-- **Push every Needs Arsany row that is past its needed-by date to Arsany in the same run.** *Why:* two rows past their dates were repeated in reports only and got no answer. *Source:* Needs Arsany A-256 and A-258 (Sheets), V2-3 retro review.
