@@ -27,6 +27,10 @@ Updated in the Friday retro PR; max ~60 rules. Never relaxes TEAM.md §5 hard ru
 
 - Before writing any builder brief, check origin/main and branch ancestry: the task is not already merged (`git merge-base --is-ancestor <sha> origin/main`), the base is main, and the Plan row matches the PR state. *Why:* two S4 briefs (4.A6b, 4.F7b) came from stale Plan rows, and both runs were no-ops. *Source:* S4 report 27 Nov.
 - Count a feature Done only after its deploy and a smoke test, and give each deploy its own Plan row with an approval ID. *Why:* S4 merged 11 items with 0 Done, and the cloud deploys waited on owner decisions (A-146, A-152). *Source:* S4 reports 26 and 27 Nov.
+- Apply a written default the day a holiday or sprint-end question is raised, and mark it as a default in the Needs Arsany row. *Why:* A-257 left the 25 Dec sprint end open on 24 Dec; a written default can be overruled. A default may not change the sprint goal (TEAM §7); goal changes need Arsany's approval. *Source:* Needs Arsany A-257 (sheet row 265); TEAM §7.
+- Push every Needs Arsany row past its needed-by date to Arsany in the same run (TEAM.md §9; see also "Create the Needs Arsany row (next A-ID)" above). *Why:* A-256 and A-258 were past their dates and only repeated in reports. *Source:* Needs Arsany A-256 and A-258 (sheet rows 264 and 266).
+- Set the sprint goal and the sprint-end day only from Arsany decisions that land inside the sprint, and by their due dates, not by the sprint end. A default does not change the goal (TEAM.md §7). *Why:* V2-3 ("prove the hub path live") depended on A-204 (sheet row 212), A-218 (row 226) and A-249 (row 257); none moved, so 0 of 10 were Done; A-256 and A-258 were due before the sprint end. *Source:* Sprints tab row V2-3 (sheet row 9); S5 report 3 Dec.
+- Re-query open PRs and reconcile "In review" Plan rows on every report. Run `gh api repos/nilwerk/nilwerk-lab/pulls?state=open --jq '.[].number'`, record N rows checked, and move each In review row to Done or In progress, or name its open PR, in the same run. *Why:* the 5 Dec report listed PRs that had already merged, and the Plan showed 42 "In review" rows while only 1 to 3 PRs were open. *Source:* `gh api repos/nilwerk/nilwerk-lab/pulls/{n}` on #294, #300 to #303, #305 and #320 to #323 (5 Dec daily report); Plan tab status counts (sheet, 23 Dec).
 
 ## Sprint S1 planning accuracy
 Committed 20; Arsany/agent tasks reached In review quickly (agents: ~1–10 min per slice, own human estimates 1–15 h per slice). Human tasks (2.5, 2.8→draft, 2.9, 3.x) are the sprint risk, not agent work.
@@ -53,14 +57,12 @@ Committed 11 items on 23 Nov: 3 agent builds (4.A6, 4.B5, 5.1) and 8 others (4.A
 - **Build every change list from a diff of the original playbook.** *Why:* "was N" labels were wrong in 4 of 6 drafts, though the text was right. *Source:* S5 retro re-review, 4 Dec (Theo, Ines).
 - **Send a fix round back to the same author (SendMessage), with the exact condition list.** *Why:* the author keeps its context, so each fix round took 5 to 10 minutes and nothing was re-explained. *Source:* S5 retro, 4 Dec.
 - **Check the Quality Gates tab and the latest Needs Arsany answer before writing a status line.** *Why:* the 3 Dec report read G5 before the A-182 waiver was recorded. *Source:* PR #290 review (Theo, Ines).
-- **Plan a sprint end by the Needs Arsany due dates, not by the sprint end.** *Why:* A-183 to A-186 fell due on the sprint's last day and blocked the review. *Source:* S5 report 3 Dec.
 
 ## Adopted from the Drive skills (5 Dec 2026)
 - Skip the heavy analysers (full EMC scoring, FEA, Monte Carlo SPICE) unless a specific board needs them.
 - Not adopted: kicad-tools CLI (unvalidated), Ultimaker pipeline (we do not print on Ultimaker), project-specific history from the folder (not rules).
 
 ## V2 kick-off learnings (5 Dec 2026)
-- **Re-query open PRs right before a report.** *Why:* the 5 Dec 07:43 Berlin report listed #301, #302, #303 and #305 as open; at 23:22 UTC on 5 Dec (00:22 Berlin, 6 Dec) all of them, and #294, were merged, so the open list was stale. *Source:* `gh api repos/nilwerk/nilwerk-lab/pulls/{n}` on #294, #300 to #303, #305 and #320 to #323; 5 Dec daily report.
 - **Write run times as date, timezone and clock time.** *Why:* "07:43 to 16:30 Berlin" and "23:22 UTC" are different days in the same report set, and a bare time does not say which. *Source:* 5 Dec daily report header; this lead run.
 - **Log each [proposed] constant as a Needs Arsany row the same day.** *Why:* the 24 h dry-soon value in the app and the 30 % moisture rule in the hub README are both [proposed], and no A-number for either could be found in the repo, so no owner decision was asked for. *Source:* `DRY_SOON_HOURS` test in the app (PR #302); `v2/hub/README.md` line 13 (PR #301); `team/reports/open-decisions-2026-12-05.md` row 2.
 
